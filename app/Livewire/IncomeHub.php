@@ -1430,8 +1430,8 @@ class IncomeHub extends Component
         $salary = $this->salaryDetailsContract((int) $salaryId);
         $payment = $this->salaryPaymentsQuery($salary)->findOrFail($paymentId);
 
-        if ($payment->status !== 'paid') {
-            $this->dispatch('toast', variant: 'error', text: 'Só podes editar pagamentos que já foram recebidos.');
+        if (! in_array($payment->status, ['paid', 'pending', 'late'], true)) {
+            $this->dispatch('toast', variant: 'error', text: 'Este pagamento não pode ser editado.');
 
             return;
         }
@@ -1500,10 +1500,10 @@ class IncomeHub extends Component
         $salary = $this->salaryDetailsContract((int) $salaryId);
         $payment = $this->salaryPaymentsQuery($salary)->findOrFail($this->editingSalaryPaymentId);
 
-        if ($payment->status !== 'paid') {
+        if (! in_array($payment->status, ['paid', 'pending', 'late'], true)) {
             $this->editingSalaryPaymentId = null;
             $this->salaryPaymentForm = [];
-            $this->dispatch('toast', variant: 'error', text: 'Só podes editar pagamentos que já foram recebidos.');
+            $this->dispatch('toast', variant: 'error', text: 'Este pagamento não pode ser editado.');
 
             return;
         }
