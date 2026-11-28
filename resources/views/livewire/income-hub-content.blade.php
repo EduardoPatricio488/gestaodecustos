@@ -2698,6 +2698,9 @@
                                     @php
                                         $historyPaymentTotal = (float) $payment->net_received + ($historyMealDestination === 'meal_card' ? 0 : (float) $payment->meal_allowance);
                                         $historyHasDuodecimos = (float) $payment->allowances_duodecimos > 0;
+                                        $historyDuodecimosPercentage = (float) $payment->salary_base_gross > 0
+                                            ? ((float) $payment->allowances_duodecimos / (float) $payment->salary_base_gross) * 100
+                                            : 0;
                                     @endphp
                                     <tr class="text-zinc-700 dark:text-zinc-200">
                                         <td class="whitespace-nowrap px-4 py-3 font-semibold capitalize">{{ \Carbon\Carbon::create($payment->payment_year, $payment->payment_month)->translatedFormat('F Y') }}</td>
@@ -2705,7 +2708,7 @@
                                         <td class="whitespace-nowrap px-4 py-3 text-right font-bold">{{ number_format($historyPaymentTotal, 2, ',', ' ') }} €<span class="ml-2 text-[9px] font-semibold uppercase text-zinc-400">{{ $payment->status === 'paid' ? 'Pago' : 'Por receber' }}</span></td>
                                         <td class="whitespace-nowrap px-4 py-3 text-center">
                                             <span class="inline-flex rounded-full px-3 py-1 text-[10px] font-black {{ $historyHasDuodecimos ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' }}">
-                                                {{ $historyHasDuodecimos ? 'Sim' : 'Não' }}
+                                                {{ number_format($historyDuodecimosPercentage, 2, ',', ' ') }}%
                                             </span>
                                         </td>
                                     </tr>
