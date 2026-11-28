@@ -2957,7 +2957,7 @@
                                                  </div>
                                         </td>
                                     </tr>
-                                    <?php endif; ?>
+                                    @endif
                                 @endforeach
                                 @else
                                     <tr>
