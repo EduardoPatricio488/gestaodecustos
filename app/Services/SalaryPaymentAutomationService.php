@@ -87,7 +87,7 @@ class SalaryPaymentAutomationService
 
                     $mealCard = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card';
                     $targetBalanceAmount = $payment->bank_account_id
-                        ? round(max(0, $payment->net_received + ($mealCard ? 0 : $payment->meal_allowance)), 2)
+                        ? round(max(0, (float) $payment->net_received), 2)
                         : 0;
                     $balanceDelta = round($targetBalanceAmount - $previousBalanceAmount, 2);
 
@@ -325,7 +325,7 @@ class SalaryPaymentAutomationService
 
             $balanceAmount = $due && $payment->bank_account_id
                 ? ($partialMonth
-                    ? (float) $payment->net_received + ($mealCard ? 0 : $mealAllowance)
+                    ? (float) $payment->net_received
                     : ($payment->net_received - ($mealCard ? $mealAllowance : 0)))
                 : 0;
             if ($payment->bank_account_id && $balanceAmount > 0) {
