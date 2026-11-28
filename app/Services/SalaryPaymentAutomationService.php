@@ -69,17 +69,48 @@ class SalaryPaymentAutomationService
                 ->lockForUpdate()
                 ->first();
 
+            $metadata = $salary->metadata ?? [];
+            $duodecimos = $salary->duodecimosOn($paymentDate);
+            $partialMonth = $this->calculatePartialMonth($metadata, $paymentDate, $duodecimos, 0);
+
             if ($payment?->status === 'paid') {
+                if ($payment->is_automatic && $partialMonth) {
+                    $previousBalanceAmount = (float) $payment->bank_balance_amount;
+                    $payment->salary_base_gross = $partialMonth['salary_gross'];
+                    $payment->social_security = $partialMonth['social_security'];
+                    $payment->irs = $partialMonth['irs'];
+                    $payment->meal_allowance = $partialMonth['meal_allowance'];
+                    $payment->net_received = $partialMonth['salary_net'];
+                    $payment->notes = $partialMonth['note'];
+
+                    $mealCard = ($metadata['meal_allowance_destination'] ?? null) === 'meal_card';
+                    $targetBalanceAmount = $payment->bank_account_id
+                        ? round(max(0, $payment->net_received + ($mealCard ? 0 : $payment->meal_allowance)), 2)
+                        : 0;
+                    $balanceDelta = round($targetBalanceAmount - $previousBalanceAmount, 2);
+
+                    if ($payment->bank_account_id && $balanceDelta > 0) {
+                        BankAccount::withoutGlobalScopes()
+                            ->where('workspace_id', $salary->workspace_id)
+                            ->whereKey($payment->bank_account_id)
+                            ->increment('balance', $balanceDelta);
+                    } elseif ($payment->bank_account_id && $balanceDelta < 0) {
+                        BankAccount::withoutGlobalScopes()
+                            ->where('workspace_id', $salary->workspace_id)
+                            ->whereKey($payment->bank_account_id)
+                            ->decrement('balance', abs($balanceDelta));
+                    }
+
+                    $payment->bank_balance_amount = $targetBalanceAmount;
+                    $payment->save();
+                }
+
                 return false;
             }
 
             if (! $payment && ! $this->isEligible($salary, $paymentDate)) {
                 return false;
             }
-
-            $metadata = $salary->metadata ?? [];
-            $duodecimos = $salary->duodecimosOn($paymentDate);
-            $partialMonth = $this->calculatePartialMonth($metadata, $paymentDate, $duodecimos, 0);
             $configuredDuodecimos = (float) ($metadata['monthly_duodecimos'] ?? 0);
             $bonus = $metadata['bonus'] ?? [];
             $monthlyBonus = ($bonus['type'] ?? null) === 'monthly' ? (float) ($bonus['gross'] ?? 0) : 0;
