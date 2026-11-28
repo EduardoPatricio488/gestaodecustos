@@ -1160,8 +1160,10 @@
                         <form wire:submit.prevent="saveSalaryPayment" class="mb-5 grid grid-cols-1 gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/20 sm:grid-cols-2 lg:grid-cols-4">
                             <label class="block text-[10px] font-bold text-zinc-500">Destino do subsídio de alimentação
                     <select wire:model="salaryPaymentForm.meal_allowance_destination" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
-                        <option value="meal_card">Cartão de refeição (predefinição)</option>
-                        <option value="bank">Cartão/conta bancária</option>
+                        <option value="meal_card">Cartão de refeição</option>
+                        @foreach($this->bankAccounts as $account)
+                            <option value="bank:{{ $account->id }}">Conta bancária — {{ $account->name }}</option>
+                        @endforeach
                     </select>
                     <span class="mt-1 block text-[9px] font-normal text-zinc-400">Define onde é creditado o subsídio de alimentação.</span>
                 </label>
@@ -2878,7 +2880,9 @@
                         <label class="block min-w-0 text-[10px] font-bold text-zinc-500">Destino do subsídio de alimentação
                             <select wire:model="salaryPaymentForm.meal_allowance_destination" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
                                 <option value="meal_card">Cartão de refeição</option>
-                                <option value="bank">Conta bancária</option>
+                                @foreach($this->bankAccounts as $account)
+                                    <option value="bank:{{ $account->id }}">Conta bancária — {{ $account->name }}</option>
+                                @endforeach
                             </select>
                         </label>
                     @endif
