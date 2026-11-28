@@ -2796,7 +2796,8 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
-                                @forelse($historyAllPayments as $payment)
+                                @if($historyAllPayments->isNotEmpty())
+                                @foreach($historyAllPayments as $payment)
                                     @php
                                         $historyPaymentDate = \Carbon\Carbon::create($payment->payment_year, $payment->payment_month);
                                         $legacyMealBankId = (int) ($salaryPaymentHistoryContract->metadata['meal_bank_account_id'] ?? 0);
@@ -2957,11 +2958,12 @@
                                         </td>
                                     </tr>
                                     @endif
-                                @empty
+                                @endforeach
+                                @else
                                     <tr>
                                         <td colspan="6" class="px-4 py-10 text-center text-sm text-zinc-500">Ainda não existem pagamentos recebidos registados.</td>
                                     </tr>
-                                @endforelse
+                                @endif
                             </tbody>
                         </table>
                     </div>
