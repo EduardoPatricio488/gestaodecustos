@@ -2998,21 +2998,24 @@
                         </table>
                     </div>
 
-                    <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
-                            <p class="text-[9px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Total ganho neste salário</p>
-                            <p class="mt-1 text-xl font-black tabular-nums text-emerald-800 dark:text-emerald-200">{{ number_format($historyTotalSalary, 2, ',', ' ') }} €</p>
-                        </div>
-                        <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
-                            <p class="text-[9px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">Total de sub. alimentação</p>
-                            <p class="mt-1 text-xl font-black tabular-nums text-amber-800 dark:text-amber-200">{{ number_format($historyTotalSubsidy, 2, ',', ' ') }} €</p>
-                        </div>
-                        <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/20">
-                            <p class="text-[9px] font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">Total dos dois</p>
-                            <p class="mt-1 text-xl font-black tabular-nums text-indigo-800 dark:text-indigo-200">{{ number_format($historyTotalCombined, 2, ',', ' ') }} €</p>
-                        </div>
-                    </div>
                 </div>
+
+                <footer class="shrink-0 border-t border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950 sm:p-5">
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+                                <p class="text-[9px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Total ganho neste salário</p>
+                                <p class="mt-1 text-xl font-black tabular-nums text-emerald-800 dark:text-emerald-200">{{ number_format($historyTotalSalary, 2, ',', ' ') }} €</p>
+                            </div>
+                            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
+                                <p class="text-[9px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">Total de sub. alimentação</p>
+                                <p class="mt-1 text-xl font-black tabular-nums text-amber-800 dark:text-amber-200">{{ number_format($historyTotalSubsidy, 2, ',', ' ') }} €</p>
+                            </div>
+                            <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/20">
+                                <p class="text-[9px] font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">Total dos dois</p>
+                                <p class="mt-1 text-xl font-black tabular-nums text-indigo-800 dark:text-indigo-200">{{ number_format($historyTotalCombined, 2, ',', ' ') }} €</p>
+                            </div>
+                        </div>
+                </footer>
 
             </section>
         </div>
