@@ -1450,8 +1450,8 @@ class IncomeHub extends Component
             'irs' => (float) $payment->irs,
             'other_deductions' => (float) $payment->other_deductions,
             'meal_allowance' => (float) $payment->meal_allowance,
-            'meal_allowance_destination' => ($salary->metadata['meal_allowance_destination'] ?? 'meal_card') === 'bank' && ! empty($salary->metadata['meal_bank_account_id'])
-                ? 'bank:'.(int) $salary->metadata['meal_bank_account_id']
+            'meal_allowance_destination' => ($payment->meal_allowance_destination ?? 'meal_card') === 'bank' && $payment->meal_allowance_bank_account_id
+                ? 'bank:'.(int) $payment->meal_allowance_bank_account_id
                 : 'meal_card',
             'net_received' => (float) $payment->net_received,
             'bank_balance_amount' => (float) $payment->bank_balance_amount,
@@ -1509,7 +1509,6 @@ class IncomeHub extends Component
         }
 
         DB::transaction(function () use ($payment, $salary): void {
-            $salaryMetadata = $salary->metadata ?? [];
             $mealDestination = $this->salaryPaymentForm['meal_allowance_destination'] ?? 'meal_card';
             $mealBankAccountId = str_starts_with($mealDestination, 'bank:') ? (int) substr($mealDestination, 5) : null;
             if ($mealBankAccountId) {
@@ -1517,26 +1516,31 @@ class IncomeHub extends Component
                     ->whereKey($mealBankAccountId)
                     ->exists(), 422, 'Conta bancária do subsídio inválida.');
             }
-            $salaryMetadata['meal_allowance_destination'] = $mealBankAccountId ? 'bank' : 'meal_card';
-            $salaryMetadata['meal_bank_account_id'] = $mealBankAccountId;
-            $salary->metadata = $salaryMetadata;
-            $salary->save();
 
             $previousAccountId = $payment->bank_account_id;
             $previousBankAmount = (float) $payment->bank_balance_amount;
+            $previousMealAccountId = $payment->meal_allowance_bank_account_id;
+            $previousMealBankAmount = (float) $payment->meal_allowance_bank_balance_amount;
             $wasAutomatic = (bool) $payment->is_automatic;
-            $nextAccountId = $mealBankAccountId ?: ($this->salaryPaymentForm['bank_account_id'] ?: null);
+            $nextAccountId = $this->salaryPaymentForm['bank_account_id'] ?: null;
+            $nextMealAccountId = $mealBankAccountId;
             $nextIsAutomatic = (bool) ($this->salaryPaymentForm['is_automatic'] ?? false);
-            $mustRebuildAutomaticBalance = $wasAutomatic && (! $nextIsAutomatic || (int) $previousAccountId !== (int) $nextAccountId);
+            $rebuildMainBalance = $wasAutomatic && (! $nextIsAutomatic || (int) $previousAccountId !== (int) $nextAccountId);
+            $rebuildMealBalance = $wasAutomatic && (! $nextIsAutomatic || (int) $previousMealAccountId !== (int) $nextMealAccountId);
 
-            if ($mustRebuildAutomaticBalance && $previousAccountId && $previousBankAmount > 0) {
-                $previousAccount = BankAccount::withoutGlobalScopes()
+            if ($rebuildMainBalance && $previousAccountId && $previousBankAmount > 0) {
+                BankAccount::withoutGlobalScopes()
                     ->where('workspace_id', $payment->workspace_id)
-                    ->find($previousAccountId);
-                $previousAccount?->decrement('balance', $previousBankAmount);
+                    ->whereKey($previousAccountId)
+                    ->decrement('balance', $previousBankAmount);
                 $payment->bank_balance_amount = 0;
-            } elseif (! $wasAutomatic && $nextIsAutomatic) {
-                $payment->bank_balance_amount = 0;
+            }
+            if ($rebuildMealBalance && $previousMealAccountId && $previousMealBankAmount > 0) {
+                BankAccount::withoutGlobalScopes()
+                    ->where('workspace_id', $payment->workspace_id)
+                    ->whereKey($previousMealAccountId)
+                    ->decrement('balance', $previousMealBankAmount);
+                $payment->meal_allowance_bank_balance_amount = 0;
             }
 
             $payment->fill([
@@ -1545,7 +1549,9 @@ class IncomeHub extends Component
                 'paid_at' => $this->salaryPaymentForm['paid_at'] ?: null,
                 'status' => $this->salaryPaymentForm['status'],
                 'bank_account_id' => $nextAccountId,
-                'is_automatic' => (bool) ($this->salaryPaymentForm['is_automatic'] ?? false),
+                'meal_allowance_destination' => $mealBankAccountId ? 'bank' : 'meal_card',
+                'meal_allowance_bank_account_id' => $mealBankAccountId,
+                'is_automatic' => $nextIsAutomatic,
                 'bank_balance_amount' => $this->salaryPaymentForm['bank_balance_amount'],
                 'salary_base_gross' => $this->salaryPaymentForm['salary_base_gross'],
                 'allowances_duodecimos' => $this->salaryPaymentForm['allowances_duodecimos'],
@@ -1559,13 +1565,15 @@ class IncomeHub extends Component
             ]);
 
             if ($nextIsAutomatic) {
-                $sameAutomaticAccount = $wasAutomatic && (int) $previousAccountId === (int) $nextAccountId;
-                $payment->bank_balance_amount = $sameAutomaticAccount ? $previousBankAmount : 0;
+                $sameMainAccount = $wasAutomatic && (int) $previousAccountId === (int) $nextAccountId;
+                $sameMealAccount = $wasAutomatic && (int) $previousMealAccountId === (int) $nextMealAccountId;
+                $payment->bank_balance_amount = $sameMainAccount ? $previousBankAmount : 0;
+                $payment->meal_allowance_bank_balance_amount = $sameMealAccount ? $previousMealBankAmount : 0;
             }
 
             $payment->save();
             $this->syncAutomaticSalaryPaymentBalance($payment, $salary);
-        });
+        });;
 
         $this->editingSalaryPaymentId = null;
         $this->salaryPaymentForm = [];
@@ -1602,37 +1610,52 @@ class IncomeHub extends Component
             return;
         }
 
-        $targetAmount = 0.0;
-        if ($payment->status === 'paid' && $payment->bank_account_id) {
-            $targetAmount = (float) $payment->net_received;
-            if (($salary->metadata['meal_allowance_destination'] ?? null) === 'meal_card') {
-                $targetAmount -= (float) $payment->meal_allowance;
+        $mealGoesToBank = ($payment->meal_allowance_destination ?? 'meal_card') === 'bank';
+        $targetMainAmount = 0.0;
+        $targetMealAmount = 0.0;
+
+        if ($payment->status === 'paid') {
+            if ($payment->bank_account_id) {
+                $targetMainAmount = (float) $payment->net_received
+                    - ($mealGoesToBank ? 0 : (float) $payment->meal_allowance);
+                $targetMainAmount = round(max(0, $targetMainAmount), 2);
             }
-            $targetAmount = round(max(0, $targetAmount), 2);
+            if ($mealGoesToBank && $payment->meal_allowance_bank_account_id) {
+                $targetMealAmount = round(max(0, (float) $payment->meal_allowance), 2);
+            }
         }
 
-        $account = $payment->bank_account_id
+        $mainAccount = $payment->bank_account_id
             ? BankAccount::withoutGlobalScopes()
                 ->where('workspace_id', $payment->workspace_id)
                 ->find($payment->bank_account_id)
             : null;
+        $mealAccount = $payment->meal_allowance_bank_account_id
+            ? BankAccount::withoutGlobalScopes()
+                ->where('workspace_id', $payment->workspace_id)
+                ->find($payment->meal_allowance_bank_account_id)
+            : null;
 
-        if (! $account) {
-            $payment->bank_balance_amount = 0;
-            $payment->bank_account_id = null;
-            $payment->save();
-
-            return;
+        $mainDelta = round($targetMainAmount - (float) $payment->bank_balance_amount, 2);
+        if ($mainAccount && $mainDelta > 0) {
+            $mainAccount->increment('balance', $mainDelta);
+        } elseif ($mainAccount && $mainDelta < 0) {
+            $mainAccount->decrement('balance', abs($mainDelta));
+        } elseif (! $mainAccount) {
+            $targetMainAmount = 0;
         }
 
-        $balanceDelta = round($targetAmount - (float) $payment->bank_balance_amount, 2);
-        if ($balanceDelta > 0) {
-            $account->increment('balance', $balanceDelta);
-        } elseif ($balanceDelta < 0) {
-            $account->decrement('balance', abs($balanceDelta));
+        $mealDelta = round($targetMealAmount - (float) $payment->meal_allowance_bank_balance_amount, 2);
+        if ($mealAccount && $mealDelta > 0) {
+            $mealAccount->increment('balance', $mealDelta);
+        } elseif ($mealAccount && $mealDelta < 0) {
+            $mealAccount->decrement('balance', abs($mealDelta));
+        } elseif (! $mealAccount) {
+            $targetMealAmount = 0;
         }
 
-        $payment->bank_balance_amount = $targetAmount;
+        $payment->bank_balance_amount = $targetMainAmount;
+        $payment->meal_allowance_bank_balance_amount = $targetMealAmount;
         $payment->save();
     }
 
