@@ -1411,6 +1411,11 @@ class IncomeHub extends Component
 
         $this->editingSalaryPaymentId = $payment->id;
         $this->salaryPaymentForm = [
+            'payment_month' => (int) $payment->payment_month,
+            'payment_year' => (int) $payment->payment_year,
+            'paid_at' => $payment->paid_at?->format('Y-m-d') ?? '',
+            'status' => $payment->status,
+            'bank_account_id' => $payment->bank_account_id,
             'salary_base_gross' => (float) $payment->salary_base_gross,
             'allowances_duodecimos' => (float) $payment->allowances_duodecimos,
             'other_complements' => (float) $payment->other_complements,
@@ -1419,6 +1424,8 @@ class IncomeHub extends Component
             'other_deductions' => (float) $payment->other_deductions,
             'meal_allowance' => (float) $payment->meal_allowance,
             'net_received' => (float) $payment->net_received,
+            'bank_balance_amount' => (float) $payment->bank_balance_amount,
+            'is_automatic' => (bool) $payment->is_automatic,
             'notes' => $payment->notes ?? '',
         ];
         $this->salaryDetailsTab = 'payments';
@@ -1439,6 +1446,11 @@ class IncomeHub extends Component
         }
 
         $this->validate([
+            'salaryPaymentForm.payment_month' => 'required|integer|between:1,12',
+            'salaryPaymentForm.payment_year' => 'required|integer|min:2000|max:2100',
+            'salaryPaymentForm.paid_at' => 'nullable|date',
+            'salaryPaymentForm.status' => 'required|in:pending,paid,late',
+            'salaryPaymentForm.bank_account_id' => 'nullable|integer',
             'salaryPaymentForm.salary_base_gross' => 'required|numeric|min:0',
             'salaryPaymentForm.allowances_duodecimos' => 'required|numeric|min:0',
             'salaryPaymentForm.other_complements' => 'required|numeric|min:0',
@@ -1447,6 +1459,8 @@ class IncomeHub extends Component
             'salaryPaymentForm.other_deductions' => 'required|numeric|min:0',
             'salaryPaymentForm.meal_allowance' => 'required|numeric|min:0',
             'salaryPaymentForm.net_received' => 'required|numeric|min:0',
+            'salaryPaymentForm.bank_balance_amount' => 'required|numeric|min:0',
+            'salaryPaymentForm.is_automatic' => 'boolean',
             'salaryPaymentForm.notes' => 'nullable|string|max:2000',
         ]);
 
@@ -1456,6 +1470,13 @@ class IncomeHub extends Component
         $payment = $this->salaryPaymentsQuery($salary)->findOrFail($this->editingSalaryPaymentId);
         DB::transaction(function () use ($payment, $salary): void {
             $payment->fill([
+                'payment_month' => $this->salaryPaymentForm['payment_month'],
+                'payment_year' => $this->salaryPaymentForm['payment_year'],
+                'paid_at' => $this->salaryPaymentForm['paid_at'] ?: null,
+                'status' => $this->salaryPaymentForm['status'],
+                'bank_account_id' => $this->salaryPaymentForm['bank_account_id'] ?: null,
+                'is_automatic' => (bool) ($this->salaryPaymentForm['is_automatic'] ?? false),
+                'bank_balance_amount' => $this->salaryPaymentForm['bank_balance_amount'],
                 'salary_base_gross' => $this->salaryPaymentForm['salary_base_gross'],
                 'allowances_duodecimos' => $this->salaryPaymentForm['allowances_duodecimos'],
                 'other_complements' => $this->salaryPaymentForm['other_complements'],
