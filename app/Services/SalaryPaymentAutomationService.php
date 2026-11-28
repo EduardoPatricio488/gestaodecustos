@@ -79,12 +79,6 @@ class SalaryPaymentAutomationService
             $metadata = $salary->metadata ?? [];
             $duodecimos = $salary->duodecimosOn($paymentDate);
             $partialMonth = $this->calculatePartialMonth($metadata, $paymentDate, $duodecimos, 0);
-
-            if ($partialMonth) {
-                $metadataForPayroll = $partialMonth['metadata'];
-            } else {
-                $metadataForPayroll = $metadata;
-            }
             $configuredDuodecimos = (float) ($metadata['monthly_duodecimos'] ?? 0);
             $bonus = $metadata['bonus'] ?? [];
             $monthlyBonus = ($bonus['type'] ?? null) === 'monthly' ? (float) ($bonus['gross'] ?? 0) : 0;
@@ -105,6 +99,16 @@ class SalaryPaymentAutomationService
             }
 
             if ($payment && ! $due) {
+                if ($payment->is_automatic && $partialMonth) {
+                    $payment->salary_base_gross = $partialMonth['salary_gross'];
+                    $payment->social_security = $partialMonth['social_security'];
+                    $payment->irs = $partialMonth['irs'];
+                    $payment->meal_allowance = $partialMonth['meal_allowance'];
+                    $payment->net_received = $partialMonth['salary_net'];
+                    $payment->notes = $partialMonth['note'];
+                    $payment->save();
+                }
+
                 return false;
             }
 
@@ -120,6 +124,15 @@ class SalaryPaymentAutomationService
                 ->sum(DB::raw('COALESCE(amount_converted, amount)'));
 
             if ($payment) {
+                if ($payment->is_automatic && $partialMonth) {
+                    $payment->salary_base_gross = $partialMonth['salary_gross'];
+                    $payment->social_security = $partialMonth['social_security'];
+                    $payment->irs = $partialMonth['irs'];
+                    $payment->meal_allowance = $partialMonth['meal_allowance'];
+                    $payment->net_received = $partialMonth['salary_net'];
+                    $payment->notes = $partialMonth['note'];
+                }
+
                 $previousAccountId = $payment->bank_account_id;
                 $previousBalanceAmount = (float) $payment->bank_balance_amount;
                 $baseComplements = (float) ($metadata['other_complements'] ?? 0)
@@ -138,7 +151,7 @@ class SalaryPaymentAutomationService
                 $payment->save();
 
                 $targetBalanceAmount = $payment->bank_account_id
-                    ? round(max(0, (float) $payment->net_received - ($mealCard ? (float) $payment->meal_allowance : 0)), 2)
+                    ? round(max(0, (float) $payment->net_received - ($partialMonth ? 0 : ($mealCard ? (float) $payment->meal_allowance : 0))), 2)
                     : 0;
 
                 if ($previousAccountId === $payment->bank_account_id && $payment->bank_account_id) {
@@ -207,7 +220,7 @@ class SalaryPaymentAutomationService
                 'other_deductions' => 0,
                 'meal_allowance' => $mealAllowance,
                 'net_received' => $partialMonth
-                    ? round(max(0, $payroll['gross'] - $payroll['social_security'] - $payroll['irs'] + $salaryServiceAdditions), 2)
+                    ? round(max(0, $payroll['gross'] - $payroll['social_security'] - $payroll['irs']), 2)
                     : round($depositAmount + $salaryServiceAdditions + ($mealCard ? $mealAllowance : 0), 2),
                 'paid_at' => $due ? $paymentDate->toDateString() : null,
                 'status' => $due ? 'paid' : 'pending',
