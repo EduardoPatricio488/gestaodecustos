@@ -83,7 +83,7 @@ class SalaryPaymentAutomationService
                     $payment->net_received = $partialMonth['salary_net'];
                     $payment->notes = $partialMonth['note'];
 
-                    $mealCard = ($metadata['meal_allowance_destination'] ?? null) === 'meal_card';
+                    $mealCard = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card';
                     $targetBalanceAmount = $payment->bank_account_id
                         ? round(max(0, $payment->net_received + ($mealCard ? 0 : $payment->meal_allowance)), 2)
                         : 0;
@@ -172,7 +172,7 @@ class SalaryPaymentAutomationService
                     + (float) ($metadata['overtime'] ?? 0)
                     + (float) ($metadata['other_income'] ?? 0);
                 $previousServiceAdditions = max(0, (float) $payment->other_complements - $baseComplements);
-                $mealCard = ($metadata['meal_allowance_destination'] ?? null) === 'meal_card';
+                $mealCard = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card';
                 $mealAllowance = (float) ($metadata['calculated_sa'] ?? $payment->meal_allowance);
                 $payment->status = 'paid';
                 $payment->is_automatic = true;
@@ -236,12 +236,15 @@ class SalaryPaymentAutomationService
                 ? 0
                 : (float) ($scheduledPayroll['irs'] ?? $metadata['calculated_irs'] ?? $payroll['irs']);
             $mealCard = ($metadata['meal_allowance_destination'] ?? null) === 'meal_card';
+            $mealBankAccountId = ($metadata['meal_allowance_destination'] ?? null) === 'bank' ? (int) ($metadata['meal_bank_account_id'] ?? 0) : null;
             $depositAmount = $salary->amountOnPaymentDate($paymentDate);
             $attributes = [
                 'recurring_income_id' => $salary->id,
                 'user_id' => $salary->user_id,
                 'workspace_id' => $salary->workspace_id,
                 'bank_account_id' => $salary->bank_account_id,
+                'meal_allowance_destination' => $mealBankAccountId ? 'bank' : 'meal_card',
+                'meal_allowance_bank_account_id' => $mealBankAccountId ?: null,
                 'payment_month' => $date->month,
                 'payment_year' => $date->year,
                 'salary_base_gross' => $partialMonth['salary_gross'] ?? (float) ($metadata['salary_gross'] ?? 0),
@@ -260,6 +263,7 @@ class SalaryPaymentAutomationService
                     ? $partialMonth['note']
                     : ($payment?->notes ?: 'Pagamento criado automaticamente pelo sistema.'),
                 'bank_balance_amount' => 0,
+                'meal_allowance_bank_balance_amount' => 0,
                 'is_automatic' => true,
             ];
             $payment = new SalaryPayment($attributes);
@@ -277,6 +281,17 @@ class SalaryPaymentAutomationService
                     ->increment('balance', $balanceAmount - (float) $payment->bank_balance_amount);
             }
             $payment->bank_balance_amount = round(max(0, $balanceAmount), 2);
+
+            $mealBankBalanceAmount = $due && $payment->meal_allowance_destination === 'bank' && $payment->meal_allowance_bank_account_id
+                ? round(max(0, (float) $payment->meal_allowance), 2)
+                : 0;
+            if ($payment->meal_allowance_bank_account_id && $mealBankBalanceAmount > 0) {
+                BankAccount::withoutGlobalScopes()
+                    ->where('workspace_id', $salary->workspace_id)
+                    ->whereKey($payment->meal_allowance_bank_account_id)
+                    ->increment('balance', $mealBankBalanceAmount - (float) $payment->meal_allowance_bank_balance_amount);
+            }
+            $payment->meal_allowance_bank_balance_amount = $mealBankBalanceAmount;
             $payment->save();
 
             return true;
