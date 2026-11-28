@@ -772,10 +772,6 @@
                                 {{ $job->notes ?: 'Vínculo laboral ativo' }}
                             </p>
                             <div class="mt-1">@include('livewire.partials.bank-source-badge', ['record' => $job])</div>
-                            <button type="button" wire:click="openSalaryPaymentHistory({{ $job->id }})" class="mt-3 inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[9px] font-black uppercase tracking-wider text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300 dark:hover:bg-indigo-950/60">
-                                <flux:icon name="clock" variant="micro" class="size-3" />
-                                Ver histórico de salários
-                            </button>
                         </div>
                     </div>
 
