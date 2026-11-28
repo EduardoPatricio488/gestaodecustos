@@ -2684,15 +2684,15 @@
                 @if($editingSalaryPaymentId)
                     <div
                         wire:key="salary-payment-editor-{{ $editingSalaryPaymentId }}"
-                        class="fixed inset-0 z-[170] flex items-center justify-center bg-zinc-950/70 p-3 sm:p-6"
+                        class="fixed inset-0 z-[170] flex items-center justify-center bg-zinc-950/60 p-2 sm:p-4"
                         role="dialog" aria-modal="true" aria-label="Editar pagamento salarial"
                     >
                         <form
                             wire:submit.prevent="saveSalaryPayment"
-                            class="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[1.4rem] border border-white/70 bg-white shadow-[0_25px_80px_-20px_rgba(0,0,0,0.55)] dark:border-zinc-700 dark:bg-zinc-950"
+                            class="relative flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-950"
                         >
-                            <div class="h-1 w-full shrink-0 bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500"></div>
-                            <header class="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-100 bg-gradient-to-r from-indigo-50/90 via-white to-violet-50/70 px-4 py-4 dark:border-zinc-800 dark:from-indigo-950/40 dark:via-zinc-950 dark:to-violet-950/20 sm:px-6">
+                            <div class="h-1 w-full shrink-0 bg-indigo-600"></div>
+                            <header class="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-100 bg-white px-4 py-4 dark:border-zinc-800 dark:from-indigo-950/40 dark:via-zinc-950 dark:to-violet-950/20 sm:px-6">
                                 <div class="flex min-w-0 items-center gap-3">
                                     <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/25"><flux:icon name="pencil-square" class="size-5" /></span>
                                     <div class="min-w-0">
@@ -2703,7 +2703,7 @@
                                 <span class="shrink-0 rounded-full border border-indigo-200 bg-indigo-100/80 px-3 py-1 text-[9px] font-black uppercase tracking-wider text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">Em edição</span>
                             </header>
 
-                            <div class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-6">
+                            <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 sm:p-5">
                                 <section>
                                     <div class="mb-3 flex items-center gap-2">
                                         <span class="flex size-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"><flux:icon name="calendar-days" class="size-4" /></span>
@@ -2770,8 +2770,8 @@
                             </div>
 
                             <footer class="flex shrink-0 flex-col-reverse gap-2 border-t border-zinc-100 bg-white/95 px-4 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-end sm:px-6 dark:border-zinc-800 dark:bg-zinc-950/95">
-                                <button type="button" wire:click="$set('editingSalaryPaymentId', null); $set('salaryPaymentForm', [])" class="rounded-xl border border-zinc-200 px-5 py-3 text-xs font-bold text-zinc-600 transition hover:border-zinc-300 hover:bg-zinc-50 active:scale-[0.98] dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900">Cancelar</button>
-                                <button type="submit" wire:loading.attr="disabled" wire:target="saveSalaryPayment" class="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 text-xs font-black text-white shadow-lg shadow-indigo-600/25 transition hover:-translate-y-0.5 hover:shadow-indigo-600/35 active:translate-y-0 disabled:cursor-wait disabled:opacity-60">
+                                <button type="button" wire:click="$set('editingSalaryPaymentId', null); $set('salaryPaymentForm', [])" class="rounded-xl border border-zinc-200 px-5 py-3 text-xs font-bold text-zinc-600  dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900">Cancelar</button>
+                                <button type="submit" wire:loading.attr="disabled" wire:target="saveSalaryPayment" class="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 text-xs font-black text-white shadow-md disabled:cursor-wait disabled:opacity-60">
                                     <span wire:loading.remove wire:target="saveSalaryPayment"><flux:icon name="check" class="mr-1 inline size-4" />Guardar alterações</span>
                                     <span wire:loading wire:target="saveSalaryPayment" class="inline-flex items-center gap-2"><span class="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>A guardar...</span>
                                 </button>
