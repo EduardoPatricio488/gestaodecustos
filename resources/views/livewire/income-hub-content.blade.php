@@ -1221,12 +1221,6 @@
                         <option value="pending">Pendente</option><option value="paid">Pago</option><option value="late">Atrasado</option>
                     </select>
                 </label>
-                <label class="col-span-2 block text-[10px] font-bold text-zinc-500 sm:col-span-1">Conta bancária
-                    <select wire:model="salaryPaymentForm.bank_account_id" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
-                        <option value="">Sem conta associada</option>
-                        @foreach($this->bankAccounts as $account)<option value="{{ $account->id }}">{{ $account->name }}</option>@endforeach
-                    </select>
-                </label>
             </div>
         </section>
 
@@ -2870,12 +2864,6 @@
                 <label class="block text-[10px] font-bold text-zinc-500">Estado
                     <select wire:model="salaryPaymentForm.status" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
                         <option value="pending">Pendente</option><option value="paid">Pago</option><option value="late">Atrasado</option>
-                    </select>
-                </label>
-                <label class="col-span-2 block text-[10px] font-bold text-zinc-500 sm:col-span-1">Conta bancária
-                    <select wire:model="salaryPaymentForm.bank_account_id" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
-                        <option value="">Sem conta associada</option>
-                        @foreach($this->bankAccounts as $account)<option value="{{ $account->id }}">{{ $account->name }}</option>@endforeach
                     </select>
                 </label>
             </div>
