@@ -241,7 +241,7 @@
             <tbody>
                 @foreach($salaryPayments as $payment)
                     @php
-                        $mealCard = ($payment->recurringIncome?->metadata['meal_allowance_destination'] ?? null) === 'meal_card';
+                        $mealCard = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card';
                         $paymentTotal = $salaryPaymentValue($payment);
                     @endphp
                     <tr>
