@@ -1158,7 +1158,14 @@
                     @endif
                     @if($salaryPaymentForm)
                         <form wire:submit.prevent="saveSalaryPayment" class="mb-5 grid grid-cols-1 gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/20 sm:grid-cols-2 lg:grid-cols-4">
-                            @foreach(['salary_base_gross' => 'Salário bruto', 'allowances_duodecimos' => 'Duodécimos', 'other_complements' => 'Complementos', 'social_security' => 'Segurança Social', 'irs' => 'IRS', 'other_deductions' => 'Outros descontos', 'meal_allowance' => 'Subsídio alimentação', 'net_received' => 'Líquido recebido'] as $field => $label)
+                            <label class="block text-[10px] font-bold text-zinc-500">Destino do subsídio de alimentação
+                    <select wire:model="salaryPaymentForm.meal_allowance_destination" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
+                        <option value="meal_card">Cartão de refeição (predefinição)</option>
+                        <option value="bank">Cartão/conta bancária</option>
+                    </select>
+                    <span class="mt-1 block text-[9px] font-normal text-zinc-400">Define onde é creditado o subsídio de alimentação.</span>
+                </label>
+                @foreach(['salary_base_gross' => 'Salário bruto', 'allowances_duodecimos' => 'Duodécimos', 'other_complements' => 'Complementos', 'social_security' => 'Segurança Social', 'irs' => 'IRS', 'other_deductions' => 'Outros descontos', 'meal_allowance' => 'Subsídio alimentação', 'net_received' => 'Líquido recebido'] as $field => $label)
                                 <label class="text-[9px] font-bold uppercase text-zinc-500">{{ $label }} (€)<input type="number" min="0" step="0.01" wire:model="salaryPaymentForm.{{ $field }}" class="mt-1 h-10 w-full rounded-lg border-zinc-200 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-900"></label>
                             @endforeach
                             <label class="text-[9px] font-bold uppercase text-zinc-500 sm:col-span-2">Observações<input type="text" wire:model="salaryPaymentForm.notes" class="mt-1 h-10 w-full rounded-lg border-zinc-200 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-900"></label>
