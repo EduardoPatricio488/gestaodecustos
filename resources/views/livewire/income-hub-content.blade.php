@@ -2738,9 +2738,6 @@
                     </div>
                 </div>
 
-                <footer class="flex shrink-0 justify-end border-t border-zinc-100 p-4 dark:border-zinc-800">
-                    <button type="button" wire:click="closeSalaryPaymentHistory" class="rounded-xl bg-zinc-900 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-white dark:bg-white dark:text-zinc-900">Fechar</button>
-                </footer>
             </section>
         </div>
     @endif
