@@ -2671,8 +2671,8 @@
         @endphp
 
         <div class="fixed inset-0 z-[150] flex items-center justify-center bg-zinc-950/75 p-3 backdrop-blur-md sm:p-6"
-             role="dialog" aria-modal="true" aria-label="Histórico de pagamentos salariais">
-            <button type="button" wire:click="closeSalaryPaymentHistory" class="absolute inset-0 h-full w-full cursor-default" aria-label="Fechar histórico"></button>
+             role="dialog" aria-modal="true" aria-label="Histórico de pagamentos salariais"
+             wire:click.self="closeSalaryPaymentHistory">
 
             <section class="relative z-10 flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
                 <header class="flex shrink-0 items-center justify-between gap-4 border-b border-zinc-100 p-5 dark:border-zinc-800">
