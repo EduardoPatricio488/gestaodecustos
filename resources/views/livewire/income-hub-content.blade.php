@@ -1271,7 +1271,7 @@
             <span wire:loading wire:target="saveSalaryPayment" class="inline-flex items-center gap-2"><span class="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>A guardar...</span>
         </button>
     </footer>
-       
+                                                </div>
                                         </td>
                                     </tr>
                                     @endif
