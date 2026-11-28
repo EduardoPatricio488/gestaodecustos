@@ -90,6 +90,13 @@ Schedule::command('salary:process-monthly-payments')
     ->withoutOverlapping(60)
     ->onOneServer();
 
+// Notifica os salários que ficaram registados como recebidos após o processamento diário.
+Schedule::call(function () {
+    User::query()
+        ->whereNotNull('email_verified_at')
+        ->each(fn (User $user) => NotificationService::checkSalaryPayments($user));
+})->dailyAt('08:55')->name('salary-payment-notifications')->withoutOverlapping(30);
+
 Schedule::command('subscriptions:process-company-payments')
     ->dailyAt('00:05')
     ->withoutOverlapping(60)
