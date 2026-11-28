@@ -298,7 +298,6 @@
                         <span class="flex size-11 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/20"><flux:icon name="briefcase" class="size-5" /></span>
                         <div><h3 class="text-lg font-black text-zinc-900 dark:text-white">Histórico do salário líquido</h3><p class="text-xs text-zinc-500">Contratos, pagamentos, serviços e prémios associados</p></div>
                     </div>
-                    <button type="button" @click="showSalaryHistory = false" class="rounded-xl p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white" aria-label="Fechar"><flux:icon name="x-mark" class="size-5" /></button>
                 </div>
                 <div class="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
