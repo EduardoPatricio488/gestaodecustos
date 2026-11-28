@@ -2886,6 +2886,15 @@
                 <span class="flex size-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"><flux:icon name="wallet" class="size-4" /></span>
                 <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Composição dos valores</h4><p class="text-[10px] text-zinc-400">Valores em euros (€)</p></div>
             </div>
+            <div class="mb-3 max-w-md">
+                <label class="block text-[10px] font-bold text-zinc-500">Destino do subsídio de alimentação
+                    <select wire:model="salaryPaymentForm.meal_allowance_destination" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
+                        <option value="meal_card">Cartão de refeição</option>
+                        <option value="bank">Conta bancária</option>
+                    </select>
+                    <span class="mt-1 block text-[9px] font-normal text-zinc-400">Escolhe onde foi recebido o subsídio de alimentação.</span>
+                </label>
+            </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 @foreach(['salary_base_gross' => 'Salário bruto','allowances_duodecimos' => 'Duodécimos','meal_allowance' => 'Subsídio de alimentação','social_security' => 'Segurança Social','irs' => 'IRS','net_received' => 'Valor líquido recebido','bank_balance_amount' => 'Valor lançado na conta'] as $field => $label)
                     <label class="block min-w-0 text-[10px] font-bold text-zinc-500">{{ $label }}
