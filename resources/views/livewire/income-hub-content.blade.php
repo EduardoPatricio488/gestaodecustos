@@ -2792,7 +2792,6 @@
                                     <th class="px-4 py-3 text-right">Salário</th>
                                     <th class="px-4 py-3 text-right">Sub. alimentação</th>
                                     <th class="px-4 py-3 text-right">Extras / prémios</th>
-                                    <th class="px-4 py-3 text-center">Duodécimos</th>
                                     <th class="px-4 py-3 text-right">Total</th>
                                 </tr>
                             </thead>
@@ -2861,19 +2860,6 @@
                                         </td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €<span class="mt-1 block text-[9px] font-medium text-zinc-500 dark:text-zinc-400">{{ $historyMealDestination === 'meal_card' ? 'Cartão de refeição' : 'Conta: '.($historyMealBankName ?: 'Conta bancária') }}</span></td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $historyExtrasTotal > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-zinc-400' }}">{{ number_format((float) $historyExtrasTotal, 2, ',', ' ') }} €</td>
-                                        <td class="whitespace-nowrap px-4 py-3 text-center">
-                                            <span class="group relative inline-flex items-center gap-1">
-                                                <span class="inline-flex rounded-full px-3 py-1 text-[10px] font-black {{ $historyHasDuodecimos ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' }}">
-                                                    {{ $historyHasDuodecimos ? 'Ativo · '.(int) ($salaryPaymentHistoryContract->metadata['duodecimos_percentage'] ?? (($salaryPaymentHistoryContract->metadata['allowances_in_duodecimos'] ?? false) ? 100 : 0)).'%' : 'Inativo' }}
-                                                </span>
-                                                @if($historyHasDuodecimos)
-                                                    <span class="relative">
-                                                        <button type="button" aria-label="Ver valor dos duodécimos" class="inline-flex size-4 items-center justify-center rounded-full border border-zinc-300 text-[9px] font-black text-zinc-500 dark:border-zinc-600 dark:text-zinc-300">i</button>
-                                                        <span role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-48 whitespace-normal rounded-lg border border-zinc-200 bg-white p-2.5 text-left text-[10px] font-medium leading-5 text-zinc-700 opacity-0 shadow-xl group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">Valor de duodécimos incluído neste pagamento: <strong>{{ number_format($historyDuodecimos, 2, ',', ' ') }} €</strong></span>
-                                                    </span>
-                                                @endif
-                                            </span>
-                                        </td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right">
                                             <span class="inline-flex items-center justify-end gap-1.5 text-base font-black tabular-nums {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">
                                                 {{ number_format($historyPaymentTotal, 2, ',', ' ') }} €
