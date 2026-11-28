@@ -2818,7 +2818,9 @@
                                         $historyOtherDeductions = (float) $payment->other_deductions;
                                         $historyCalculatedNet = $historyGross + $historyDuodecimos + $historyComplements - $historySocialSecurity - $historyIrs - $historyOtherDeductions;
                                         $historySalaryBankName = ($legacyMealDestination ? $salaryPaymentHistoryContract->bankAccount?->name : $payment->bankAccount?->name) ?? 'Conta bancária não identificada';
+                                        $historySalaryBankName = $historySalaryBankName !== 'Conta bancária não identificada' ? \\Illuminate\\Support\\Str::before($historySalaryBankName, ' - ') : $historySalaryBankName;
                                         $historyMealBankName = $payment->mealAllowanceBankAccount?->name;
+                                        $historyMealBankName = $historyMealBankName ? \\Illuminate\\Support\\Str::before($historyMealBankName, ' - ') : null;
                                         $historyMealDailyRate = (float) data_get($salaryPaymentHistoryContract->metadata ?? [], 'meal_allowance', 0);
                                         $historyMealWorkingDays = (int) data_get($salaryPaymentHistoryContract->metadata ?? [], 'working_days', 0);
                                         if (preg_match('/\\((\\d+)\\s+dias úteis\\)/u', (string) $payment->notes, $mealDaysMatch)) {
