@@ -2832,7 +2832,7 @@
                                                 @if($historyHasDuodecimos)
                                                     <span class="group relative inline-flex">
                                                         <span class="inline-flex size-5 items-center justify-center rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">
-                                                            <flux:icon name="percent" class="size-3" />
+                                                            <span class="text-[11px] font-black leading-none">%</span>
                                                         </span>
                                                         <span role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-48 whitespace-normal rounded-lg border border-indigo-200 bg-white p-2.5 text-left text-[10px] font-semibold leading-5 text-indigo-800 opacity-0 shadow-xl transition-opacity duration-150 group-hover:visible group-hover:opacity-100 dark:border-indigo-800 dark:bg-zinc-900 dark:text-indigo-200">
                                                             Este salário inclui duodécimos de {{ (int) ($salaryPaymentHistoryContract->metadata['duodecimos_percentage'] ?? (($salaryPaymentHistoryContract->metadata['allowances_in_duodecimos'] ?? false) ? 100 : 0)) }}%.
