@@ -928,9 +928,9 @@ class Dashboard extends Component
             ->get();
 
         $pendingSalaryIncome = (float) $pendingSalaryPayments->sum(function (SalaryPayment $payment): float {
-            $mealCard = ($payment->recurringIncome?->metadata['meal_allowance_destination'] ?? null) === 'meal_card';
+            $mealCard = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card';
 
-            return max(0, (float) $payment->net_received - ($mealCard ? (float) $payment->meal_allowance : 0));
+            return max(0, (float) $payment->net_received - ($mealCard ? (float) $payment->meal_allowance : 0)) + (float) $payment->meal_allowance_bank_balance_amount;
         });
 
         // Se a automação ainda não criou o registo salarial deste mês, prevê o
