@@ -1171,17 +1171,10 @@
                             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
                                 @forelse($salaryPayments as $payment)
                                     <tr><td class="p-3 font-semibold"><div class="flex items-center gap-2"><button type="button" @click="$wire.editingSalaryPaymentId === {{ $payment->id }} ? $wire.set('editingSalaryPaymentId', null) : $wire.openSalaryPaymentForm({{ $payment->id }})" aria-label="Expandir ou recolher edição do pagamento" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 transition-all duration-300 ease-in-out hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:text-zinc-300" :class="$wire.editingSalaryPaymentId === {{ $payment->id }} ? 'rotate-180 border-indigo-300 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40' : 'rotate-0'"><flux:icon name="chevron-down" class="size-4 transition-transform duration-300 ease-in-out" /></button><div>{{ \Carbon\Carbon::create($payment->payment_year, $payment->payment_month)->translatedFormat('F Y') }}<span class="block text-[9px] text-zinc-400">{{ $payment->paid_at?->format('d/m/Y') ?? 'Data prevista: '.$salaryDetails->day_of_month.'/'.str_pad((string) $payment->payment_month, 2, '0', STR_PAD_LEFT).'/'.$payment->payment_year }}</span>@if($payment->is_automatic)<span class="mt-1 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[8px] font-black uppercase text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300">Automático</span>@endif</div></div></td><td class="p-3">{{ number_format((float) $payment->salary_base_gross, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->social_security, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->irs, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</td><td class="p-3 font-bold">{{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</td><td class="p-3">{{ ['pending' => 'Pendente', 'paid' => 'Pago', 'late' => 'Atrasado'][$payment->status] ?? $payment->status }}</td></tr>
-                                    <tr
-                                        wire:key="salary-payment-inline-editor-{{ $payment->id }}"
-                                        x-show="$wire.editingSalaryPaymentId === {{ $payment->id }}"
-                                        x-transition:enter="transition ease-out duration-400"
-                                        x-transition:enter-start="opacity-0 -translate-y-3"
-                                        x-transition:enter-end="opacity-100 translate-y-0"
-                                        x-transition:leave="transition ease-in duration-300"
-                                        x-transition:leave-start="opacity-100 translate-y-0"
-                                        x-transition:leave-end="opacity-0 -translate-y-3"
-                                        style="display: none;"
-                                    ><td colspan="7" class="bg-indigo-50/50 p-3 dark:bg-indigo-950/20">
+                                    <tr wire:key="salary-payment-inline-editor-{{ $payment->id }}">
+                                        <td colspan="7" class="bg-indigo-50/50 p-0">
+                                            <div class="grid transition-[grid-template-rows] duration-500 ease-in-out" :style="$wire.editingSalaryPaymentId === {{ $payment->id }} ? 'grid-template-rows: 1fr' : 'grid-template-rows: 0fr'">
+                                                <div class="min-h-0 overflow-hidden transition-[opacity,transform,padding] duration-500 ease-in-out" :class="$wire.editingSalaryPaymentId === {{ $payment->id }} ? 'translate-y-0 p-3 opacity-100' : '-translate-y-2 p-0 opacity-0'">
 <form
     wire:submit.prevent="saveSalaryPayment"
     class="w-full rounded-xl border border-indigo-200 bg-white dark:border-indigo-900 dark:bg-zinc-950"
@@ -1271,7 +1264,10 @@
         </button>
     </footer>
        
-                                        </td></tr>
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
                                 @empty
                                     <tr><td colspan="7" class="p-8 text-center text-zinc-500">Ainda não existem pagamentos registados.</td></tr>
                                 @endforelse
