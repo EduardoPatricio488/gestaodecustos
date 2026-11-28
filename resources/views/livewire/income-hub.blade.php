@@ -2662,6 +2662,7 @@
     </footer>
 
 @endunless
+    @unless($dashboardMode)
     @if(isset($salaryPaymentHistoryPayments) && isset($salaryPaymentHistoryContract) && $salaryPaymentHistoryContract)
         @php
             $historyMeta = $salaryPaymentHistoryContract->metadata ?? [];
@@ -2801,6 +2802,6 @@
             </section>
         </div>
     @endif
-
+    @endunless
 
 </div> {{-- FECHA A DIV RAIZ DO FICHEIRO --}}
