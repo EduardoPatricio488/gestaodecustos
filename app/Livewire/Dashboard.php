@@ -971,7 +971,7 @@ class Dashboard extends Component
                     || ($startDate && $today->toDateString() < $startDate)
                     || ($endDate && $today->toDateString() > $endDate);
             })
-            ->sum(fn (RecurringIncome $salary): float => (float) $salary->amount);
+            ->sum(fn (RecurringIncome $salary): float => $salary->amountOnPaymentDate($salary->paymentDateInMonth($today)));
 
         // Dívidas com vencimento até ao fim do mês e ainda sem movimento associado.
         $futureDebts = Debt::where('workspace_id', $currentWs->id)
@@ -1191,11 +1191,11 @@ class Dashboard extends Component
             ->sort()
             ->first();
 
-        $dashboardProjectedSalaryNet = round($dashboardSalaryContracts->sum(function (RecurringIncome $income): float {
+        $dashboardProjectedSalaryNet = round($dashboardSalaryContracts->sum(function (RecurringIncome $income) use ($periodStart): float {
             $metadata = $income->metadata ?? [];
             $mealAllowance = (float) ($metadata['calculated_sa'] ?? 0);
 
-            return max(0, (float) $income->amount - (empty($metadata['meal_card_income_id']) ? $mealAllowance : 0));
+            return max(0, $income->amountOnPaymentDate($income->paymentDateInMonth($periodStart)) - (empty($metadata['meal_card_income_id']) ? $mealAllowance : 0));
         }), 2);
         // O cartão de alimentação respeita as datas de início e fim do contrato
         // que originou o subsídio, usando o período atualmente selecionado no dashboard.
@@ -1314,12 +1314,12 @@ class Dashboard extends Component
                 ->get()
             : collect();
 
-        $dashboardSalaryContracts->each(function (RecurringIncome $income): void {
+        $dashboardSalaryContracts->each(function (RecurringIncome $income) use ($periodStart): void {
             $metadata = $income->metadata ?? [];
             $mealAllowance = (float) ($metadata['calculated_sa'] ?? 0);
             $income->setAttribute(
                 'projected_salary_net',
-                round(max(0, (float) $income->amount - (empty($metadata['meal_card_income_id']) ? $mealAllowance : 0)), 2),
+                round(max(0, $income->amountOnPaymentDate($income->paymentDateInMonth($periodStart)) - (empty($metadata['meal_card_income_id']) ? $mealAllowance : 0)), 2),
             );
         });
 

@@ -465,15 +465,13 @@
         open: false,
         show() {
             this.open = true;
-            document.documentElement.classList.add('overflow-hidden');
         },
         close() {
             this.open = false;
-            document.documentElement.classList.remove('overflow-hidden');
         }
     }"
     x-on:modal-show-goal.window="show()"
-    x-on:open-mobile-goal-create.window="show(); $wire.openGoalModal()"
+    x-on:open-mobile-goal-create.window="$wire.openGoalModal()"
 
     x-on:modal-close-goal.window="close()"
 
@@ -495,6 +493,9 @@
     <div
         x-show="open"
         x-cloak
+        x-on:click.self="close()"
+        x-trap.inert.noscroll="open"
+        role="dialog" aria-modal="true" aria-labelledby="goal-form-title"
         class="fixed inset-0 z-50 flex items-center justify-center p-4"
     >
 
@@ -517,7 +518,7 @@
                         <flux:icon name="flag" class="size-6" />
                     </div>
 
-                    <h2 class="text-3xl font-black uppercase italic tracking-tight text-white">
+                    <h2 id="goal-form-title" class="text-3xl font-black uppercase italic tracking-tight text-white">
                         {{ $editingGoalId ? 'Editar Meta' : 'Nova Meta' }}
                     </h2>
 
@@ -561,6 +562,7 @@
         <flux:input
             type="text"
             inputmode="numeric"
+            aria-label="Valor alvo em euros"
             placeholder="Ex: 10 000"
             {{-- Formata ao carregar (edição) --}}
             x-init="$el.value = formatWithSpaces($wire.target_amount)"
@@ -568,10 +570,11 @@
             x-on:input="
                 let val = $event.target.value;
                 $el.value = formatWithSpaces(val);
-                $wire.set('target_amount', cleanValue($el.value));
+                $wire.set('target_amount', cleanValue($el.value), false);
             "
             class="rounded-2xl bg-white/10 border-white/10 text-white font-black placeholder-zinc-400"
         />
+        @error('target_amount') <p role="alert" class="mt-1 text-xs text-red-300">{{ $message }}</p> @enderror
     </div>
 
     {{-- VALOR ATUAL --}}
@@ -582,15 +585,17 @@
         <flux:input
             type="text"
             inputmode="numeric"
+            aria-label="Valor atual em euros"
             placeholder="Ex: 5 000"
             x-init="$el.value = formatWithSpaces($wire.current_amount)"
             x-on:input="
                 let val = $event.target.value;
                 $el.value = formatWithSpaces(val);
-                $wire.set('current_amount', cleanValue($el.value));
+                $wire.set('current_amount', cleanValue($el.value), false);
             "
             class="rounded-2xl bg-white/10 border-white/10 text-white font-black placeholder-zinc-400"
         />
+        @error('current_amount') <p role="alert" class="mt-1 text-xs text-red-300">{{ $message }}</p> @enderror
     </div>
 </div>
 

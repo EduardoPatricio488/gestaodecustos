@@ -22,6 +22,33 @@ class PortugueseNetPayCalculator
 
     public const IRS_JOVEM_ANNUAL_CAP = 55 * self::IAS_2026; // 29 542,15 €
 
+    public function calculateEmployment(array $metadata, float $duodecimos, float $additionalGross = 0): array
+    {
+        $result = $this->calculate(
+            gross: (float) ($metadata['salary_gross'] ?? 0)
+                + $duodecimos + $additionalGross
+                + (float) ($metadata['other_complements'] ?? 0)
+                + (float) ($metadata['productivity_bonus'] ?? 0)
+                + (float) ($metadata['overtime'] ?? 0)
+                + (float) ($metadata['other_income'] ?? 0),
+            civilStatus: $metadata['civil_status'] ?? 'solteiro',
+            dependents: (int) ($metadata['dependents'] ?? 0),
+            mealPerDay: (float) ($metadata['meal_allowance'] ?? 0),
+            workingDays: (int) ($metadata['working_days'] ?? 0),
+            mealPayment: ($metadata['meal_allowance_destination'] ?? null) === 'meal_card' ? 'cartao' : 'numerario',
+            irsJovem: (bool) ($metadata['irs_jovem'] ?? false),
+            irsJovemYear: (int) ($metadata['irs_jovem_year'] ?? 1),
+        );
+
+        if (($metadata['withholding_status'] ?? 'normal') === 'exempt') {
+            $result['irs'] = 0.0;
+            $result['effective_irs_rate'] = 0.0;
+            $result['net'] = round($result['gross'] - $result['social_security'] + $result['meal_total'], 2);
+        }
+
+        return $result;
+    }
+
     /**
      * @return array{
      *     gross: float,

@@ -9,7 +9,7 @@
     {{-- Página deliberadamente vazia: o registo acontece através dos modais, como nas páginas de categorias. --}}
 
     {{-- MODAL 1: ESCOLHA DA CATEGORIA --}}
-    <div x-show="categoryModal" x-cloak class="fixed inset-0 z-[70]" role="dialog" aria-modal="true" data-no-global-close>
+    <div x-show="categoryModal" x-cloak x-trap.inert.noscroll="categoryModal" x-on:keydown.escape.window="if (categoryModal) { categoryModal = false; $wire.cancel() }" aria-label="Escolhe uma categoria" class="fixed inset-0 z-[70]" role="dialog" aria-modal="true" data-no-global-close>
         <div x-show="categoryModal" x-transition.opacity class="absolute inset-0 bg-black/70 backdrop-blur-md" x-on:click="categoryModal = false; $wire.cancel()"></div>
         <div x-show="categoryModal" x-transition class="absolute inset-0 flex items-center justify-center p-4 lg:left-64">
         <div class="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl">
@@ -43,7 +43,7 @@
 
     {{-- MODAL 2: FORMULÁRIO DINÂMICO DA CATEGORIA --}}
     @if($category)
-        <div x-show="formModal" x-cloak class="fixed inset-0 z-[71]" role="dialog" aria-modal="true" data-no-global-close>
+        <div x-show="formModal" x-cloak x-trap.inert.noscroll="formModal" x-on:keydown.escape.window="if (formModal) { formModal = false; $wire.cancel() }" aria-label="Dados da despesa" class="fixed inset-0 z-[71]" role="dialog" aria-modal="true" data-no-global-close>
             <div x-show="formModal" x-transition.opacity class="absolute inset-0 bg-black/70 backdrop-blur-md" x-on:click="formModal = false; $wire.cancel()"></div>
             <div x-show="formModal" x-transition class="absolute inset-0 flex items-center justify-center p-4 lg:left-64">
             <div class="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl">
@@ -55,7 +55,7 @@
                             <div class="min-w-0"><p class="text-[9px] font-black uppercase tracking-[0.25em] text-brand-400">Nova despesa · {{ $category->name }}</p><h2 class="mt-1 text-lg sm:text-xl font-black uppercase italic tracking-tight text-white truncate">Dados da despesa</h2></div>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
-                            @if(!$isEditing)<button type="button" x-on:click="formModal = false; categoryModal = true" class="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition" title="Alterar categoria"><flux:icon name="arrow-path" class="size-5" /></button>@endif
+                            @if(!$isEditing)<button type="button" x-on:click="formModal = false; categoryModal = true" class="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition" title="Alterar categoria" aria-label="Alterar categoria"><flux:icon name="arrow-path" class="size-5" /></button>@endif
                             <button type="button" x-on:click="formModal = false; $wire.cancel()" aria-label="Fechar modal" title="Fechar" class="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition"><flux:icon name="x-mark" class="size-5" /></button>
                         </div>
                     </div>
@@ -66,9 +66,9 @@
                     <section>
                         <div class="flex items-center gap-3 mb-4"><div class="p-2 rounded-lg bg-brand-500/10 text-brand-600"><flux:icon name="banknotes" class="size-4" /></div><h3 class="text-[10px] font-black uppercase tracking-[0.2em] italic text-zinc-700 dark:text-zinc-300">Informação principal</h3></div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div class="space-y-2"><flux:label class="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Valor (€) *</flux:label><flux:input wire:model="amount" type="number" step="0.01" min="0.01" placeholder="0,00" icon="currency-euro" class="h-13 rounded-2xl font-black text-lg !bg-zinc-50 dark:!bg-zinc-950 border-none shadow-inner" />@error('amount')<p class="text-[9px] font-bold uppercase text-red-500 px-2">{{ $message }}</p>@enderror</div>
-                            <div class="space-y-2"><flux:label class="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Data *</flux:label><flux:input wire:model="spent_at" type="date" class="h-13 rounded-2xl font-bold !bg-zinc-50 dark:!bg-zinc-950 border-none shadow-inner" />@error('spent_at')<p class="text-[9px] font-bold uppercase text-red-500 px-2">{{ $message }}</p>@enderror</div>
-                            <div class="sm:col-span-2 space-y-2"><flux:label class="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Descrição</flux:label><flux:input wire:model="description" placeholder="Ex.: supermercado, combustível, jantar..." class="h-13 rounded-2xl font-bold !bg-zinc-50 dark:!bg-zinc-950 border-none shadow-inner" />@error('description')<p class="text-[9px] font-bold uppercase text-red-500 px-2">{{ $message }}</p>@enderror</div>
+                            <div class="space-y-2"><flux:label class="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Valor (€) *</flux:label><flux:input wire:model="amount" type="text" inputmode="decimal" aria-label="Valor em euros" required placeholder="0,00" icon="currency-euro" class="h-13 rounded-2xl font-black text-lg !bg-zinc-50 dark:!bg-zinc-950 border-none shadow-inner" />@error('amount')<p class="text-[9px] font-bold uppercase text-red-500 px-2">{{ $message }}</p>@enderror</div>
+                            <div class="space-y-2"><flux:label class="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Data *</flux:label><flux:input wire:model="spent_at" type="date" aria-label="Data" required class="h-13 rounded-2xl font-bold !bg-zinc-50 dark:!bg-zinc-950 border-none shadow-inner" />@error('spent_at')<p class="text-[9px] font-bold uppercase text-red-500 px-2">{{ $message }}</p>@enderror</div>
+                            <div class="sm:col-span-2 space-y-2"><flux:label class="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Descrição</flux:label><flux:input wire:model="description" aria-label="Descrição" placeholder="Ex.: supermercado, combustível, jantar..." class="h-13 rounded-2xl font-bold !bg-zinc-50 dark:!bg-zinc-950 border-none shadow-inner" />@error('description')<p class="text-[9px] font-bold uppercase text-red-500 px-2">{{ $message }}</p>@enderror</div>
                         </div>
                     </section>
 

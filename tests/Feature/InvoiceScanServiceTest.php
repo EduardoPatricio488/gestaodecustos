@@ -50,7 +50,7 @@ test('invoice scanner uses only openrouter free and returns normalised data', fu
     Http::assertSentCount(2);
 });
 
-test('invoice scanner rejects an unreadable response after trying the free routes', function () {
+test('invoice scanner reports an unreadable invoice after a valid JSON response', function () {
     Http::fake([
         'https://openrouter.ai/api/v1/key' => Http::response([
             'data' => ['free_model_daily_requests' => ['used' => 0, 'limit' => 50, 'remaining' => 50]],
@@ -67,9 +67,9 @@ test('invoice scanner rejects an unreadable response after trying the free route
         'fake image bytes',
         'fatura.jpg',
         'image/jpeg',
-    ))->toThrow(RuntimeException::class);
+    ))->toThrow(RuntimeException::class, 'não conseguiu ler dados essenciais');
 
-    Http::assertSentCount(6);
+    Http::assertSentCount(2);
 });
 
 test('invoice scanner extracts selectable pdf text locally without a hosted parser', function () {

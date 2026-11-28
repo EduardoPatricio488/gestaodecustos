@@ -10,6 +10,7 @@ use App\Livewire\IncomeHub;
 use App\Livewire\InvestmentsHub;
 use App\Livewire\MobileQuickActions;
 use App\Livewire\MobileRecentRecords;
+use App\Livewire\MobileShortcutSettings;
 use App\Livewire\BankTransactionsHub;
 use App\Livewire\PersonalCalendar;
 use App\Livewire\SubscriptionHub;
@@ -22,6 +23,7 @@ use App\Models\Income;
 use App\Models\Investment;
 use App\Models\InvestmentIncome;
 use App\Models\RecurringIncome;
+use App\Models\Reminder;
 use App\Models\SalaryPayment;
 use App\Models\Subscription;
 use App\Models\User;
@@ -195,8 +197,19 @@ class DashboardQuickCreateTest extends TestCase
     {
         [$user, $workspace] = $this->signInWithWorkspace();
         $category = $this->createCategory($user, $workspace, 'Streaming');
+        $account = BankAccount::create([
+            'user_id' => $user->id,
+            'workspace_id' => $workspace->id,
+            'name' => 'Conta de teste',
+            'type' => 'corrente',
+            'balance' => 500,
+            'currency' => 'EUR',
+        ]);
 
         Livewire::test(SubscriptionHub::class, ['dashboardMode' => true])
+            ->dispatch('open-mobile-subscription-create')
+            ->assertSet('showExtraModal', true)
+            ->set('bank_account_id', $account->id)
             ->set('name', 'Video Teste')
             ->set('amount', '9.99')
             ->set('category_id', $category->id)
@@ -204,6 +217,7 @@ class DashboardQuickCreateTest extends TestCase
             ->set('billing_cycle', 'monthly')
             ->call('save')
             ->assertSet('showExtraModal', false)
+            ->assertDispatched('modal-close-subscription')
             ->assertDispatched('toast')
             ->assertDispatched('dashboard-quick-create-saved');
 
@@ -248,6 +262,30 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee('Plano mobile')
             ->assertSee(route('hub.subscriptions', ['highlight' => $subscription->id]))
             ->assertDontSee('Em breve');
+    }
+
+    public function test_mobile_reminder_saves_category_and_notes_and_updates_recent_records(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+
+        Livewire::test(RemindersHub::class, ['dashboardMode' => true])
+            ->call('openReminderModal')
+            ->set('title', 'Lembrete móvel')
+            ->set('remind_at', now()->addDay()->format('Y-m-d\TH:i'))
+            ->set('category', 'work')
+            ->set('notes', 'Notas de teste')
+            ->call('saveReminder')
+            ->assertHasNoErrors()
+            ->assertSet('openModal', false)
+            ->assertDispatched('dashboard-record-created');
+
+        $this->assertDatabaseHas(Reminder::class, [
+            'user_id' => $user->id,
+            'workspace_id' => $workspace->id,
+            'title' => 'Lembrete móvel',
+            'category' => 'work',
+            'notes' => 'Notas de teste',
+        ]);
     }
 
     public function test_mobile_goal_and_investment_creation_refresh_recent_records(): void
@@ -295,6 +333,74 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee(route('hub.fitness'), false)
             ->assertSee(route('hub.calendar'), false)
             ->assertSee(route('social.hub'), false);
+    }
+
+    public function test_mobile_mode_accepts_a_real_livewire_update(): void
+    {
+        $this->signInWithWorkspace();
+        $initial = Livewire::test(MobileQuickActions::class);
+        preg_match('/wire:snapshot="([^"]+)"/', $initial->html(), $matches);
+        $snapshot = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
+
+        $this->withSession(['mobile_access_mode' => 'mobile'])
+            ->postJson(route('default-livewire.update'), ['components' => [[
+                'snapshot' => $snapshot,
+                'updates' => [],
+                'calls' => [['path' => '', 'method' => 'loadAction', 'params' => ['expense']]],
+            ]]], ['X-Livewire' => 'true'])
+            ->assertOk()
+            ->assertJsonPath('components.0.effects.dispatches.0.name', 'open-mobile-expense-picker');
+
+        $this->get(route('dashboard'))->assertRedirect(route('mobile.home'));
+        $this->get(route('expenses.pending-scan.preview'))->assertNotFound();
+    }
+
+    public function test_mobile_fitness_shortcut_respects_plan_access_and_opens_pricing(): void
+    {
+        [$user] = $this->signInWithWorkspace();
+        $user->forceFill(['plan' => 'free'])->save();
+
+        $this->withSession(['mobile_access_mode' => 'mobile'])
+            ->get(route('hub.fitness'))
+            ->assertRedirect(route('hub.pricing'));
+
+        $this->get(route('hub.pricing'))->assertOk();
+
+        $user->forceFill(['plan' => 'pro'])->save();
+        $this->get(route('hub.fitness'))->assertOk();
+    }
+
+    public function test_mobile_shortcut_preferences_apply_after_saving_and_cancel_discards_changes(): void
+    {
+        [$user] = $this->signInWithWorkspace();
+
+        Livewire::test(MobileShortcutSettings::class)
+            ->call('openSettings')
+            ->set('shortcuts.expense.label', 'Despesa rápida')
+            ->call('move', 'expense', 1)
+            ->set('shortcuts.goal.enabled', false)
+            ->set('dividerEnabled', false)
+            ->call('save')
+            ->assertRedirect(route('mobile.home'));
+
+        $saved = $user->fresh()->mobile_shortcuts;
+        $this->assertSame('Despesa rápida', $saved['expense']['label']);
+        $this->assertGreaterThan($saved['income']['order'], $saved['expense']['order']);
+        $this->assertFalse($saved['goal']['enabled']);
+        $this->assertFalse($saved['_divider']['enabled']);
+
+        $this->get(route('mobile.home'))
+            ->assertOk()
+            ->assertSeeInOrder(['Nova receita', 'Despesa rápida'])
+            ->assertDontSee('Novo objetivo');
+
+        Livewire::test(MobileShortcutSettings::class)
+            ->call('openSettings')
+            ->set('shortcuts.expense.label', 'Descartar')
+            ->call('closeSettings')
+            ->assertSet('open', false);
+
+        $this->assertSame($saved, $user->fresh()->mobile_shortcuts);
     }
 
     public function test_mobile_page_can_be_opened_and_selected_on_desktop_for_testing(): void
@@ -346,7 +452,7 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee('wire:name="expenses"', false)
             ->assertSee('wire:name="expense-form"', false)
             ->assertDontSee('wire:name="income-hub"', false)
-            ->assertDispatched('open-expense-category-picker')
+            ->assertDispatched('open-mobile-expense-picker')
             ->dispatch('mobile-load-action', action: 'income', rect: ['left' => 16, 'top' => 20, 'bottom' => 120])
             ->assertSet('loaded.income', true)
             ->assertSee('wire:name="income-hub"', false)
@@ -410,7 +516,7 @@ class DashboardQuickCreateTest extends TestCase
         Livewire::test(ExpenseForm::class, ['dashboardMode' => true])
             ->call('openDashboardCreate')
             ->set('category_id', $category->id)
-            ->set('amount', '18.50')
+            ->set('amount', '18,50')
             ->set('description', 'Almoço')
             ->set('spent_at', '2026-11-12')
             ->call('save')
@@ -420,6 +526,7 @@ class DashboardQuickCreateTest extends TestCase
 
         $expense = Expense::where('workspace_id', $workspace->id)->firstOrFail();
         $this->assertSame('Almoço', $expense->description);
+        $this->assertSame(18.5, (float) $expense->amount);
         $this->assertSame($category->id, $expense->category_id);
     }
 

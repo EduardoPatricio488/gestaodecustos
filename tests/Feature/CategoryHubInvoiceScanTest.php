@@ -47,15 +47,18 @@ class CategoryHubInvoiceScanTest extends TestCase
             'category_slug' => 'alimentacao',
         ], now()->addMinutes(10));
 
-        Livewire::test(Expenses::class)
-            ->set('isScanningInvoice', true)
-            ->set('invoiceScanId', $scanId)
-            ->call('checkInvoiceScan')
-            ->assertRedirect(route('hub.category', [
-                'slug' => 'alimentacao',
-                'open_scan_review' => 1,
-                'scan_id' => $scanId,
-            ]));
+        $review = ['open_scan_review' => 1, 'scan_id' => $scanId, 'slug' => 'alimentacao'];
+
+        foreach ([false => 'hub.category', true => 'mobile.home'] as $dashboardMode => $route) {
+            Livewire::test(Expenses::class, ['dashboardMode' => (bool) $dashboardMode])
+                ->set('isScanningInvoice', true)
+                ->set('invoiceScanId', $scanId)
+                ->call('checkInvoiceScan')
+                ->assertSet('invoiceScanCompleted', true)
+                ->assertNoRedirect()
+                ->call('acceptInvoiceScan')
+                ->assertRedirect(route($route, $review));
+        }
 
         session()->forget('pending_expense_scan:'.$workspace->id.':'.$user->id);
 
@@ -70,6 +73,12 @@ class CategoryHubInvoiceScanTest extends TestCase
             ->assertDispatched('open-scanned-expense-form')
             ->assertSee('formOpen: true')
             ->assertSee('O que comprei')
+            ->assertSee('Confirmar Gasto');
+
+        $this->withSession(['mobile_access_mode' => 'mobile'])
+            ->get(route('mobile.home', $review))
+            ->assertOk()
+            ->assertSee('Rever dados da fatura')
             ->assertSee('Confirmar Gasto');
     }
 

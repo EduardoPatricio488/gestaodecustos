@@ -1,19 +1,36 @@
 <div class="{{ $dashboardMode ? '' : 'space-y-10 pb-20' }}">
 
     @if($dashboardMode)
-        <div x-data="{ sourceMenu: false, menuStyle: '' }" x-on:open-mobile-income-menu.window="const r = $event.detail.rect; const w = Math.min(360, window.innerWidth - 32); const left = Math.max(16, Math.min(r.left, window.innerWidth - w - 16)); const below = window.innerHeight - r.bottom - 16; const h = Math.min(520, window.innerHeight - 32); const top = below >= 260 ? r.bottom + 8 : Math.max(16, r.top - h - 8); menuStyle = 'position:fixed;left:' + left + 'px;top:' + top + 'px;width:' + w + 'px;max-height:calc(100vh - ' + (top + 16) + 'px);overflow-y:auto;'; sourceMenu = true" x-bind:style="menuStyle" @click.outside="sourceMenu = false" class="z-[9999] rounded-2xl border border-zinc-200 bg-white p-3 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900" x-cloak x-show="sourceMenu">
-            <p class="px-2 pb-2 text-[10px] font-black uppercase tracking-widest text-zinc-400">Adicionar Rendimento</p>
+        <div
+            x-data="{ sourceMenu: false }"
+            x-on:open-mobile-income-menu.window="sourceMenu = true"
+            x-on:keydown.escape.window="if (sourceMenu) sourceMenu = false"
+            x-on:click.self="sourceMenu = false"
+            x-cloak
+            x-show="sourceMenu"
+            x-trap.inert.noscroll="sourceMenu"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-income-title"
+            class="fixed inset-0 z-[9999] flex items-center justify-center bg-zinc-950/60 p-4"
+        >
+            <div class="max-h-[88vh] w-full max-w-md space-y-2 overflow-y-auto overscroll-contain rounded-3xl bg-white p-4 shadow-2xl dark:bg-zinc-900">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 id="mobile-income-title" class="text-lg font-bold">Adicionar rendimento</h2>
+                    <button type="button" x-on:click="sourceMenu = false" aria-label="Fechar" class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800"><flux:icon name="x-mark" class="size-5" /></button>
+                </div>
             <div class="grid grid-cols-1 gap-2">
-            <button type="button" x-on:click.stop.prevent="sourceMenu = false; window.dispatchEvent(new CustomEvent('open-mobile-income-extra')); $wire.call('openExtraModal')" class="mb-2 w-full rounded-xl bg-emerald-600 px-4 py-3 text-left text-sm font-black text-white">Receita Extra</button>
-                <button type="button" wire:click="openIncomeSource('emprego')" x-on:click="sourceMenu = false; window.dispatchEvent(new CustomEvent('modal-show-emprego'))" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Salário / Contrato de Trabalho</button>
-                <button type="button" wire:click="openIncomeSource('renda')" x-on:click="sourceMenu = false; window.dispatchEvent(new CustomEvent('modal-show-renda'))" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Renda Imobiliária</button>
-                <button type="button" wire:click="openIncomeSource('freelance')" x-on:click="sourceMenu = false; window.dispatchEvent(new CustomEvent('modal-show-freelance'))" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Freelance / Trabalho Independente</button>
-                <button type="button" wire:click="openIncomeSource('investimento')" x-on:click="sourceMenu = false; window.dispatchEvent(new CustomEvent('modal-show-investimento'))" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Rendimento de Investimento</button>
-                <button type="button" wire:click="openIncomeSource('reforma')" x-on:click="sourceMenu = false; window.dispatchEvent(new CustomEvent('modal-show-reforma'))" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Reforma / Pensão</button>
-                <button type="button" wire:click="openIncomeSource('bolsa')" x-on:click="sourceMenu = false; window.dispatchEvent(new CustomEvent('modal-show-bolsa'))" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Bolsa de Estudo</button>
-                <button type="button" wire:click="openIncomeSource('outro')" x-on:click="sourceMenu = false; window.dispatchEvent(new CustomEvent('modal-show-outro'))" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Outra Fonte</button>
+            <button type="button" x-on:click.stop.prevent="sourceMenu = false; $wire.openExtraModal()" class="mb-2 w-full rounded-xl bg-emerald-600 px-4 py-3 text-left text-sm font-black text-white">Receita Extra</button>
+                <button type="button" wire:click="openIncomeSource('emprego')" x-on:click="sourceMenu = false" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Salário / Contrato de Trabalho</button>
+                <button type="button" wire:click="openIncomeSource('renda')" x-on:click="sourceMenu = false" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Renda Imobiliária</button>
+                <button type="button" wire:click="openIncomeSource('freelance')" x-on:click="sourceMenu = false" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Freelance / Trabalho Independente</button>
+                <button type="button" wire:click="openIncomeSource('investimento')" x-on:click="sourceMenu = false" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Rendimento de Investimento</button>
+                <button type="button" wire:click="openIncomeSource('reforma')" x-on:click="sourceMenu = false" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Reforma / Pensão</button>
+                <button type="button" wire:click="openIncomeSource('bolsa')" x-on:click="sourceMenu = false" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Bolsa de Estudo</button>
+                <button type="button" wire:click="openIncomeSource('outro')" x-on:click="sourceMenu = false" class="w-full rounded-xl bg-zinc-50 px-4 py-3 text-left text-sm font-bold text-zinc-800 dark:bg-zinc-800 dark:text-white">Outra Fonte</button>
             </div>
 
+            </div>
         </div>
     @endif
 
@@ -285,7 +302,7 @@
                 <div class="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                         <div class="rounded-2xl border border-indigo-100 bg-indigo-50 p-4 dark:border-indigo-900/50 dark:bg-indigo-950/30"><p class="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-300">Projeção mensal</p><p class="mt-1 text-xl font-black tabular-nums text-zinc-900 dark:text-white">{{ number_format($projectedSalaryNetTotal, 2, ',', ' ') }} €</p><p class="mt-1 text-[10px] text-zinc-500">Salário líquido estimado, sem subsídio de alimentação</p></div>
-                        <div class="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/50"><p class="text-[10px] font-black uppercase tracking-wider text-zinc-500">Projeção anual</p><p class="mt-1 text-xl font-black tabular-nums text-zinc-900 dark:text-white">{{ number_format($projectedSalaryAnnualTotal, 2, ',', ' ') }} €</p><p class="mt-1 text-[10px] text-zinc-500">Projeção mensal multiplicada por 12</p></div>
+                        <div class="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/50"><p class="text-[10px] font-black uppercase tracking-wider text-zinc-500">Projeção anual</p><p class="mt-1 text-xl font-black tabular-nums text-zinc-900 dark:text-white">{{ number_format($projectedSalaryAnnualTotal, 2, ',', ' ') }} €</p><p class="mt-1 text-[10px] text-zinc-500">Estimativa dos próximos 12 meses</p></div>
                         <div class="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/50"><p class="text-[10px] font-black uppercase tracking-wider text-zinc-500">Registos de pagamento</p><p class="mt-1 text-xl font-black tabular-nums text-zinc-900 dark:text-white">{{ $projectedSalaryHistoryPayments->count() }}</p><p class="mt-1 text-[10px] text-zinc-500">Pagamentos guardados no histórico</p></div>
                     </div>
                     <div class="rounded-2xl border border-indigo-100 p-4 dark:border-indigo-900/50">
@@ -671,7 +688,7 @@
             </span>
             <span class="mt-4 grid grid-cols-2 gap-3">
                 <span><span class="block text-[9px] font-bold uppercase text-zinc-400">Bruto mensal</span><span class="text-sm font-bold text-zinc-800 dark:text-zinc-100">{{ number_format((float) ($fixedMeta['salary_gross'] ?? 0), 2, ',', ' ') }} €</span></span>
-                <span><span class="block text-[9px] font-bold uppercase text-zinc-400">Líquido estimado</span><span class="text-sm font-bold text-emerald-600">{{ number_format((float) $fixed->amount, 2, ',', ' ') }} €</span></span>
+                <span><span class="block text-[9px] font-bold uppercase text-zinc-400">Líquido estimado</span><span class="text-sm font-bold text-emerald-600">{{ number_format((float) ($fixed->estimated_salary_amount ?? $fixed->amount), 2, ',', ' ') }} €</span></span>
                 <span><span class="block text-[9px] font-bold uppercase text-zinc-400">Subsídio de alimentação</span><span class="text-sm font-bold text-amber-600">{{ number_format($mealTotal, 2, ',', ' ') }} €/mês</span></span>
                 <span><span class="block text-[9px] font-bold uppercase text-zinc-400">Contrato · início</span><span class="text-sm font-bold text-zinc-800 dark:text-zinc-100">{{ $contractLabels[$fixedMeta['contract_type'] ?? ''] ?? 'Não indicado' }} · {{ ! empty($fixedMeta['start_date']) ? \Carbon\Carbon::parse($fixedMeta['start_date'])->format('d/m/Y') : '—' }}</span></span>
             </span>
@@ -771,7 +788,7 @@
                         $mealAllowanceMonthly = (float) ($job->metadata['calculated_sa']
                             ?? ((float) ($job->metadata['meal_allowance'] ?? 0) * (int) ($job->metadata['working_days'] ?? 22)));
                         $hasSeparateMealCard = ! empty($job->metadata['meal_card_income_id']);
-                        $availableReal = (float) $job->amount + ($hasSeparateMealCard ? $mealAllowanceMonthly : 0);
+                        $availableReal = (float) $job->estimated_salary_amount + ($hasSeparateMealCard ? $mealAllowanceMonthly : 0);
                         $salaryBonus = $job->metadata['bonus'] ?? [];
                     @endphp
                     <div class="text-right">
@@ -978,7 +995,7 @@
         ];
         $detailContractLabels = ['sem_termo' => 'Sem termo', 'termo_certo' => 'Termo certo', 'termo_incerto' => 'Termo incerto', 'estagio' => 'Estágio', 'prestacao_servicos' => 'Prestação de serviços', 'outro' => 'Outro'];
         $detailAnnualPayments = (int) ($detailMeta['annual_payments'] ?? 14);
-        $detailMonthlyDuodecimos = (float) ($detailMeta['monthly_duodecimos'] ?? 0);
+        $detailMonthlyDuodecimos = $salaryDetailsDuodecimos;
         $detailGross = (float) ($detailMeta['salary_gross'] ?? 0);
         $detailMealTotal = (float) ($detailMeta['calculated_sa'] ?? ((float) ($detailMeta['meal_allowance'] ?? 0) * (int) ($detailMeta['working_days'] ?? 0)));
         $detailStatus = $detailMeta['contract_status'] ?? ($salaryDetails->is_active ? 'active' : 'suspended');
@@ -1014,7 +1031,7 @@
                 @if($salaryDetailsTab === 'overview')
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         <div class="rounded-2xl bg-indigo-50 p-4 dark:bg-indigo-950/40"><p class="text-[9px] font-black uppercase text-indigo-500">Bruto mensal</p><p class="mt-1 text-xl font-black text-indigo-700 dark:text-indigo-300">{{ number_format($detailGross, 2, ',', ' ') }} €</p></div>
-                        <div class="rounded-2xl bg-emerald-50 p-4 dark:bg-emerald-950/30"><p class="text-[9px] font-black uppercase text-emerald-600">Líquido mensal estimado</p><p class="mt-1 text-xl font-black text-emerald-700 dark:text-emerald-300">{{ number_format((float) $salaryDetails->amount, 2, ',', ' ') }} €</p></div>
+                        <div class="rounded-2xl bg-emerald-50 p-4 dark:bg-emerald-950/30"><p class="text-[9px] font-black uppercase text-emerald-600">Líquido mensal estimado</p><p class="mt-1 text-xl font-black text-emerald-700 dark:text-emerald-300">{{ number_format($salaryDetailsAmount, 2, ',', ' ') }} €</p></div>
                         <div class="rounded-2xl bg-rose-50 p-4 dark:bg-rose-950/30"><p class="text-[9px] font-black uppercase text-rose-600">Segurança Social estimada</p><p class="mt-1 text-xl font-black text-rose-700 dark:text-rose-300">{{ number_format((float) ($salaryDetailsPayroll['social_security'] ?? 0), 2, ',', ' ') }} €</p></div>
                         <div class="rounded-2xl bg-amber-50 p-4 dark:bg-amber-950/30"><p class="text-[9px] font-black uppercase text-amber-600">Alimentação estimada</p><p class="mt-1 text-xl font-black text-amber-700 dark:text-amber-300">{{ number_format($detailMealTotal, 2, ',', ' ') }} €</p></div>
                     </div>
@@ -1158,7 +1175,7 @@
                         </table>
                     </div>
                     <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div class="rounded-xl bg-zinc-100 p-3 dark:bg-zinc-800"><p class="text-[9px] font-black uppercase text-zinc-500">Líquido estimado por mês</p><p class="mt-1 text-sm font-bold">{{ number_format((float) $salaryDetails->amount, 2, ',', ' ') }} €</p></div>
+                        <div class="rounded-xl bg-zinc-100 p-3 dark:bg-zinc-800"><p class="text-[9px] font-black uppercase text-zinc-500">Líquido estimado por mês</p><p class="mt-1 text-sm font-bold">{{ number_format($salaryDetailsAmount, 2, ',', ' ') }} €</p></div>
                         <div class="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/30"><p class="text-[9px] font-black uppercase text-emerald-600">Líquido recebido registado em {{ now()->year }}</p><p class="mt-1 text-sm font-bold text-emerald-700 dark:text-emerald-300">{{ number_format((float) $salaryPayments->where('payment_year', now()->year)->sum('net_received'), 2, ',', ' ') }} €</p></div>
                     </div>
                 @elseif($salaryDetailsTab === 'documents')
@@ -2220,7 +2237,7 @@
 </div>
     @endunless
 @teleport('body')
-    <div x-data="{ open: false }" x-on:open-mobile-income-extra.window="open = true" x-on:modal-show-receita-extra.window="open = true" x-on:modal-close-receita-extra.window="open = false" x-show="open" x-cloak class="fixed inset-0 z-[99999] flex items-center justify-center p-4" wire:click.self="closeExtraModal" x-on:keydown.escape.window="$wire.closeExtraModal()">
+    <div x-data="{ open: false }" x-on:modal-show-receita-extra.window="open = true" x-on:modal-close-receita-extra.window="open = false" x-show="open" x-cloak class="fixed inset-0 z-[99999] flex items-center justify-center p-4" wire:click.self="closeExtraModal" x-on:keydown.escape.window="if (open) $wire.closeExtraModal()" x-trap.inert.noscroll="open" role="dialog" aria-modal="true" aria-label="Receita extra">
         <div class="absolute inset-0 bg-zinc-950/80 backdrop-blur-sm" wire:click="closeExtraModal"></div>
         <div class="relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
 

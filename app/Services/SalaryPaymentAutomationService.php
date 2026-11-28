@@ -52,9 +52,7 @@ class SalaryPaymentAutomationService
                 return false;
             }
 
-            $paymentDate = $date->copy()
-                ->startOfMonth()
-                ->day(min((int) $salary->day_of_month, $date->daysInMonth));
+            $paymentDate = $salary->paymentDateInMonth($date);
             $due = $date->greaterThanOrEqualTo($paymentDate);
             $payment = SalaryPayment::query()
                 ->where('recurring_income_id', $salary->id)
@@ -67,15 +65,35 @@ class SalaryPaymentAutomationService
                 return false;
             }
 
-            if ($payment && ! $due) {
-                return false;
-            }
-
             if (! $payment && ! $this->isEligible($salary, $paymentDate)) {
                 return false;
             }
 
             $metadata = $salary->metadata ?? [];
+            $duodecimos = $salary->duodecimosOn($paymentDate);
+            $configuredDuodecimos = (float) ($metadata['monthly_duodecimos'] ?? 0);
+            $bonus = $metadata['bonus'] ?? [];
+            $monthlyBonus = ($bonus['type'] ?? null) === 'monthly' ? (float) ($bonus['gross'] ?? 0) : 0;
+
+            if ($payment?->is_automatic && array_key_exists('duodecimos_start_date', $metadata)
+                && (float) $payment->allowances_duodecimos !== $duodecimos) {
+                $oldPayroll = $this->calculator->calculateEmployment($metadata, (float) $payment->allowances_duodecimos, $monthlyBonus);
+                $newPayroll = $this->calculator->calculateEmployment($metadata, $duodecimos, $monthlyBonus);
+
+                $payment->allowances_duodecimos = $duodecimos;
+                $payment->social_security = round(max(0, (float) $payment->social_security + $newPayroll['social_security'] - $oldPayroll['social_security']), 2);
+                $payment->irs = round(max(0, (float) $payment->irs + $newPayroll['irs'] - $oldPayroll['irs']), 2);
+                $payment->net_received = round(max(0, (float) $payment->net_received + $newPayroll['net'] - $oldPayroll['net']), 2);
+
+                if (! $due) {
+                    $payment->save();
+                }
+            }
+
+            if ($payment && ! $due) {
+                return false;
+            }
+
             $serviceMonth = $date->copy()->subMonthNoOverflow();
             $salaryServiceAdditions = (float) Income::query()
                 ->where('workspace_id', $salary->workspace_id)
@@ -143,29 +161,21 @@ class SalaryPaymentAutomationService
                 return true;
             }
 
-            $duodecimos = (float) ($metadata['monthly_duodecimos'] ?? 0);
             $otherComplements = (float) ($metadata['other_complements'] ?? 0)
                 + (float) ($metadata['productivity_bonus'] ?? 0)
                 + (float) ($metadata['overtime'] ?? 0)
                 + (float) ($metadata['other_income'] ?? 0)
                 + $salaryServiceAdditions;
-            $payroll = $this->calculator->calculate(
-                gross: (float) ($metadata['salary_gross'] ?? 0) + $duodecimos + $otherComplements,
-                civilStatus: $metadata['civil_status'] ?? 'solteiro',
-                dependents: (int) ($metadata['dependents'] ?? 0),
-                mealPerDay: (float) ($metadata['meal_allowance'] ?? 0),
-                workingDays: (int) ($metadata['working_days'] ?? 0),
-                mealPayment: ($metadata['meal_allowance_destination'] ?? null) === 'meal_card' ? 'cartao' : 'numerario',
-                irsJovem: (bool) ($metadata['irs_jovem'] ?? false),
-                irsJovemYear: (int) ($metadata['irs_jovem_year'] ?? 1),
-            );
+            $payroll = $this->calculator->calculateEmployment($metadata, $duodecimos, $salaryServiceAdditions);
+            $scheduledPayroll = $duodecimos !== $configuredDuodecimos
+                ? $this->calculator->calculateEmployment($metadata, $duodecimos, $monthlyBonus)
+                : null;
             $mealAllowance = (float) ($metadata['calculated_sa'] ?? $payroll['meal_total']);
-            $irs = (float) ($metadata['calculated_irs'] ?? $payroll['irs']);
-            if (($metadata['withholding_status'] ?? 'normal') === 'exempt') {
-                $irs = 0;
-            }
+            $irs = ($metadata['withholding_status'] ?? 'normal') === 'exempt'
+                ? 0
+                : (float) ($scheduledPayroll['irs'] ?? $metadata['calculated_irs'] ?? $payroll['irs']);
             $mealCard = ($metadata['meal_allowance_destination'] ?? null) === 'meal_card';
-            $depositAmount = round((float) $salary->amount, 2);
+            $depositAmount = $salary->amountOnPaymentDate($paymentDate);
             $attributes = [
                 'recurring_income_id' => $salary->id,
                 'user_id' => $salary->user_id,
@@ -176,7 +186,7 @@ class SalaryPaymentAutomationService
                 'salary_base_gross' => (float) ($metadata['salary_gross'] ?? 0),
                 'allowances_duodecimos' => $duodecimos,
                 'other_complements' => $otherComplements,
-                'social_security' => (float) ($metadata['calculated_ss'] ?? $payroll['social_security']),
+                'social_security' => (float) ($scheduledPayroll['social_security'] ?? $metadata['calculated_ss'] ?? $payroll['social_security']),
                 'irs' => (float) $irs,
                 'other_deductions' => 0,
                 'meal_allowance' => $mealAllowance,

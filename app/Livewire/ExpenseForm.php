@@ -85,7 +85,7 @@ class ExpenseForm extends Component
         $this->amount = '';
         $this->description = '';
         $this->category_id = null;
-        $this->spent_at = $date ?: ($this->spent_at ?: now()->toDateString());
+        $this->spent_at = $date ?: now()->toDateString();
         $this->fieldValues = [];
         $this->setCategory($categoryId);
         $this->modalOpen = true;
@@ -103,6 +103,11 @@ class ExpenseForm extends Component
 
     public function save(): void
     {
+        abort_if(auth()->user()->isViewer(), 403);
+
+        $this->amount = str_replace(',', '.', trim($this->amount));
+        $this->validate(['category_id' => 'required|integer']);
+
         $category = $this->categoryQuery()
             ->with(['fields' => fn ($query) => $query->orderBy('order')])
             ->findOrFail($this->category_id);

@@ -98,23 +98,19 @@ class RemindersHub extends Component
      */
     public function saveReminder()
     {
-        $this->validate([
-            'title' => 'required|min:3|max:100',
-            'remind_at' => 'required',
+        abort_if(auth()->user()->isViewer(), 403);
+
+        $data = $this->validate([
+            'title' => 'required|string|min:3|max:100',
+            'remind_at' => 'required|date',
             'priority' => 'required|in:low,medium,high',
-            'category' => 'required',
+            'frequency' => 'required|in:once,daily,weekly,monthly',
+            'category' => 'required|in:finance,personal,work,health',
+            'notes' => 'nullable|string',
         ]);
 
-        $data = [
-            'user_id' => Auth::id(),
-            'workspace_id' => Auth::user()->current_workspace_id,
-            'title' => $this->title,
-            'remind_at' => $this->remind_at,
-            'priority' => $this->priority,
-            'frequency' => $this->frequency,
-            'category' => $this->category,
-            'notes' => $this->notes,
-        ];
+        $data['user_id'] = Auth::id();
+        $data['workspace_id'] = Auth::user()->current_workspace_id;
 
         if ($this->editingReminderId) {
             Reminder::where('workspace_id', auth()->user()->current_workspace_id)
@@ -202,6 +198,7 @@ class RemindersHub extends Component
 
     private function resetForm()
     {
+        $this->resetValidation();
         $this->reset(['title', 'remind_at', 'priority', 'frequency', 'category', 'notes', 'editingReminderId', 'openModal']);
     }
 

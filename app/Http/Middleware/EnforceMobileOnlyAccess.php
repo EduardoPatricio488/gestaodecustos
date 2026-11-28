@@ -21,6 +21,7 @@ class EnforceMobileOnlyAccess
                 'app.launch',
                 'app.launch.choose',
                 'expenses.edit',
+                'expenses.pending-scan.preview',
                 'hub.category',
                 'hub.incomes',
                 'hub.investments',
@@ -29,10 +30,14 @@ class EnforceMobileOnlyAccess
                 'hub.subscriptions',
                 'hub.banco',
                 'hub.fitness',
+                'hub.pricing',
+                'fitness.activity.photo',
                 'hub.calendar',
                 'social.hub',
+                '*livewire.update',
+                'livewire.upload-file',
+                'livewire.preview-file',
             )
-            && ! $request->is('livewire/*')
             && ! $request->is('api/*')
         ) {
             return redirect()->route('mobile.home');

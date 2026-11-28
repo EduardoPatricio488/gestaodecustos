@@ -423,6 +423,7 @@ class SubscriptionHub extends Component
 
     public function openExtraModal()
     {
+        $this->resetValidation();
         $this->reset(['name', 'amount', 'billing_day', 'category_id', 'billing_cycle', 'bank_account_id', 'status', 'started_at', 'renewal_date', 'notes', 'notify_before_billing', 'notify_days_before', 'editingId']);
         $this->syncRenewalDate();
         $this->transportPassMode = false;
@@ -558,8 +559,9 @@ class SubscriptionHub extends Component
         $isCreating = ! $this->editingId;
         $this->reset(['name', 'amount', 'category_id', 'billing_day', 'bank_account_id', 'started_at', 'renewal_date', 'notes', 'notify_days_before', 'editingId']);
 
+        $this->closeExtraModal();
+
         if ($this->dashboardMode && $isCreating) {
-            $this->showExtraModal = false;
             $this->dispatch('dashboard-record-created');
             $this->dispatch('dashboard-quick-create-saved');
             $this->dispatch('toast', variant: 'success', text: $msg);
@@ -567,7 +569,6 @@ class SubscriptionHub extends Component
             return;
         }
 
-        $this->showExtraModal = false;
         $this->dispatch('modal-close-add-sub');
         $this->dispatch('toast', text: $msg);
     }
@@ -646,7 +647,7 @@ class SubscriptionHub extends Component
         Illuminate\Support\Facades\Cache::forget("dashboard:subscriptions-monthly:{$workspaceId}:{$user->id}");
         $this->reset(['transportPassName', 'transportPassAmount', 'transportPassStartedAt', 'transportPassPaymentMethod', 'transportPassPaidByCompany', 'editingId']);
         $this->transportPassMode = false;
-        $this->showExtraModal = false;
+        $this->closeExtraModal();
 
         if ($this->dashboardMode) {
             $this->dispatch('dashboard-record-created');

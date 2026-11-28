@@ -4,15 +4,12 @@
         open: false,
         show() {
             this.open = true;
-            document.documentElement.classList.add('overflow-hidden');
         },
         close() {
             this.open = false;
-            document.documentElement.classList.remove('overflow-hidden');
         }
     }"
     x-on:{{ !empty($onboardingModal) ? 'onboarding-' : '' }}modal-show-add-investment.window="show()"
-    x-on:open-mobile-investment-create.window="show()"
     x-on:{{ !empty($onboardingModal) ? 'onboarding-' : '' }}modal-close-add-investment.window="close()"
     x-on:keydown.escape.window="close()">
 
@@ -30,6 +27,8 @@
         x-show="open"
         x-cloak
         @click.self="close()"
+        x-trap.inert.noscroll="open"
+        role="dialog" aria-modal="true" aria-label="Formulário de investimento"
         class="fixed inset-0 z-50 flex items-center justify-center p-4">
 
         {{-- CAIXA DO MODAL --}}

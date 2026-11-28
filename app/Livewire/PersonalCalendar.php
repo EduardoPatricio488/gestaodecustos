@@ -1172,7 +1172,7 @@ class PersonalCalendar extends Component
             ->flatMap(function ($income) use ($start) {
                 $day = max(1, min($start->daysInMonth, (int) ($income->day_of_month ?: 1)));
                 $metadata = $income->metadata ?? [];
-                $amount = (float) $income->amount;
+                $amount = $income->amountOnPaymentDate($start->copy()->day($day));
 
                 if (
                     ($metadata['meal_allowance_destination'] ?? null) === 'meal_card'
@@ -1218,7 +1218,7 @@ class PersonalCalendar extends Component
                     ?? ((float) ($metadata['meal_allowance'] ?? 0) * (int) ($metadata['working_days'] ?? 0)))), 2);
                 $mealAlreadySeparated = ($metadata['meal_allowance_destination'] ?? null) === 'meal_card'
                     && ! empty($metadata['meal_card_income_id']);
-                $netSalary = round(max(0, (float) $income->amount - ($mealAlreadySeparated ? 0 : $mealAllowance)), 2);
+                $netSalary = round(max(0, $income->amountOnPaymentDate($paymentDate) - ($mealAlreadySeparated ? 0 : $mealAllowance)), 2);
 
                 return collect([[
                     'event_key' => 'payday:'.$income->id.':'.$start->format('Y-m'),
@@ -1229,7 +1229,9 @@ class PersonalCalendar extends Component
                     'label' => 'Dia habitual de pagamento · '.($income->description ?: 'Salário'),
                     'payday_net_salary' => $netSalary,
                     'payday_meal_allowance' => $mealAllowance,
-                    'payday_deposit_amount' => $payment
+                    'payday_deposit_amount' => $payment && ($payment->status === 'paid'
+                        || ! array_key_exists('duodecimos_start_date', $metadata)
+                        || (float) $payment->allowances_duodecimos === $income->duodecimosOn($paymentDate))
                         ? round(max(0, (float) $payment->net_received - (($metadata['meal_allowance_destination'] ?? null) === 'meal_card' ? (float) $payment->meal_allowance : 0)), 2)
                         : round($netSalary + (($metadata['meal_allowance_destination'] ?? null) === 'meal_card' ? 0 : $mealAllowance), 2),
                     'payday_paid' => $payment && $payment->status === 'paid' && $payment->paid_at && $payment->paid_at->toDateString() <= now()->toDateString(),

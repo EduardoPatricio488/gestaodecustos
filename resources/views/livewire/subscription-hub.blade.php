@@ -122,14 +122,14 @@
     @endunless
 
     @teleport('body')
-        <div x-data="{ open: false }" x-on:open-mobile-subscription-create.window="open = true" x-on:modal-show-subscription.window="open = true" x-on:modal-close-subscription.window="open = false" x-show="open" x-cloak class="fixed inset-0 z-[99999] flex items-center justify-center p-4" wire:click.self="closeExtraModal" x-on:keydown.escape.window="$wire.closeExtraModal()">
+        <div x-data="{ open: false }" x-on:modal-show-subscription.window="open = true" x-on:modal-close-subscription.window="open = false" x-show="open" x-cloak class="fixed inset-0 z-[99999] flex items-center justify-center p-4" wire:click.self="closeExtraModal" x-on:keydown.escape.window="if (open) $wire.closeExtraModal()" x-trap.inert.noscroll="open" role="dialog" aria-modal="true" aria-labelledby="subscription-form-title">
             <div class="absolute inset-0 bg-zinc-950/70" wire:click="closeExtraModal"></div>
             <div class="relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
                 <form wire:submit.prevent="save" class="flex min-h-0 flex-1 flex-col">
                     <div class="flex shrink-0 items-center gap-4 border-b border-zinc-100 px-6 py-5 dark:border-zinc-800">
                         <div class="rounded-2xl bg-brand-600 p-3 text-white shadow"><span class="text-xl leading-none" aria-hidden="true">{{ $transportPassMode ? '🚆' : '💳' }}</span></div>
                         <div class="min-w-0 flex-1">
-                            <h2 class="text-xl font-black uppercase italic tracking-tight text-zinc-900 dark:text-white">{{ $transportPassMode ? ($editingId ? 'Editar Passe Mensal' : 'Novo Passe Mensal') : ($editingId ? 'Editar Assinatura' : 'Nova Assinatura') }}</h2>
+                            <h2 id="subscription-form-title" class="text-xl font-black uppercase italic tracking-tight text-zinc-900 dark:text-white">{{ $transportPassMode ? ($editingId ? 'Editar Passe Mensal' : 'Novo Passe Mensal') : ($editingId ? 'Editar Assinatura' : 'Nova Assinatura') }}</h2>
                             <p class="mt-1.5 text-[10px] font-black uppercase italic tracking-widest text-zinc-400">{{ $transportPassMode ? 'Configuração do passe mensal de transporte' : 'Configuração completa de custo recorrente' }}</p>
                         </div>
                         <button type="button" wire:click="closeExtraModal" aria-label="Fechar janela" class="rounded-full p-2 text-zinc-400 transition-all hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white"><flux:icon name="x-mark" class="size-5" /></button>

@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Services\PortugueseNetPayCalculator;
 use App\Traits\BelongsToWorkspace;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -64,6 +66,40 @@ class RecurringIncome extends Model
                 app(\App\Services\BusinessAccessService::class)->assert('manage_financials', $actor, $workspace);
             }
         });
+    }
+
+    public function paymentDateInMonth(CarbonInterface $month): CarbonInterface
+    {
+        return $month->copy()->startOfMonth()->day(max(1, min($month->daysInMonth, (int) $this->day_of_month)));
+    }
+
+    public function duodecimosOn(CarbonInterface $paymentDate): float
+    {
+        $start = $this->metadata['duodecimos_start_date'] ?? null;
+
+        return $start && $paymentDate->toDateString() < $start
+            ? 0.0
+            : (float) ($this->metadata['monthly_duodecimos'] ?? 0);
+    }
+
+    public function amountOnPaymentDate(CarbonInterface $paymentDate): float
+    {
+        $amount = (float) $this->amount;
+        $metadata = $this->metadata ?? [];
+        $configuredDuodecimos = (float) ($metadata['monthly_duodecimos'] ?? 0);
+
+        if ($configuredDuodecimos <= 0 || $this->duodecimosOn($paymentDate) > 0) {
+            return $amount;
+        }
+
+        // Keep the configured net amount and remove the net effect of the instalments before their start.
+        $calculator = app(PortugueseNetPayCalculator::class);
+        $bonus = $metadata['bonus'] ?? [];
+        $monthlyBonus = ($bonus['type'] ?? null) === 'monthly' ? (float) ($bonus['gross'] ?? 0) : 0;
+        $withDuodecimos = $calculator->calculateEmployment($metadata, $configuredDuodecimos, $monthlyBonus);
+        $withoutDuodecimos = $calculator->calculateEmployment($metadata, 0, $monthlyBonus);
+
+        return round(max(0, $amount + $withoutDuodecimos['net'] - $withDuodecimos['net']), 2);
     }
 
     public function user(): BelongsTo

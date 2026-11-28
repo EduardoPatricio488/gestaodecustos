@@ -92,6 +92,8 @@ class IncomeHub extends Component
 
     public int $recDuodecimosPercentage = 0;
 
+    public string $recDuodecimosStartDate = '';
+
     public string $recCivilStatus = 'solteiro';
 
     public int $recDependents = 0;
@@ -565,7 +567,7 @@ class IncomeHub extends Component
             'recChristmasAllowanceSameAsSalary' => 'boolean',
             'recChristmasAllowanceGross' => 'required|numeric|min:0',
             'recAllowancesInDuodecimos' => 'boolean',
-            'recDuodecimosPercentage' => 'required|integer|in:0,50,100',
+            'recDuodecimosStartDate' => 'nullable|date_format:Y-m-d',
             'recSalaryDestination' => [
                 'required',
                 'string',
@@ -588,7 +590,7 @@ class IncomeHub extends Component
                         ->all(),
                 )),
             ],
-        ]);
+        ], ['recDuodecimosStartDate.date_format' => 'Indica uma data de início válida para os duodécimos.']);
 
         $isSeparateMealCard = $this->recMealDestination === 'meal_card';
         $mealCardIncomeId = null;
@@ -599,14 +601,19 @@ class IncomeHub extends Component
             : null;
         $bonusData = $existingSalary?->metadata['bonus'] ?? null;
         $monthlyBonusGross = ($bonusData['type'] ?? null) === 'monthly' ? (float) ($bonusData['gross'] ?? 0) : 0;
+        $configuredDuodecimos = $this->configuredMonthlyDuodecimos();
+        $scheduled = $this->recAllowancesInDuodecimos && $this->recDuodecimosStartDate !== '';
+        $configuredPayroll = $scheduled ? $this->calculateEmploymentPayroll(duodecimos: $configuredDuodecimos) : null;
         $monthlyBonusPayroll = $monthlyBonusGross > 0
-            ? $this->calculateEmploymentPayroll($monthlyBonusGross)
+            ? $this->calculateEmploymentPayroll($monthlyBonusGross, $configuredDuodecimos)
             : null;
         if ($monthlyBonusPayroll) {
-            $bonusData['net'] = round(max(0, $monthlyBonusPayroll['net'] - $this->calculateEmploymentPayroll()['net']), 2);
+            $baseNet = ($configuredPayroll ?? $this->calculateEmploymentPayroll())['net'];
+            $bonusData['net'] = round(max(0, $monthlyBonusPayroll['net'] - $baseNet), 2);
         }
         $monthlyBonusNet = ($bonusData['type'] ?? null) === 'monthly' ? (float) ($bonusData['net'] ?? 0) : 0;
-        $salaryAmount = max(0, (float) $this->recAmount - ($isSeparateMealCard ? (float) $this->calculatedSA : 0) + $monthlyBonusNet);
+        $configuredNet = $configuredPayroll['net'] ?? (float) $this->recAmount;
+        $salaryAmount = max(0, $configuredNet - ($isSeparateMealCard ? (float) $this->calculatedSA : 0) + $monthlyBonusNet);
 
         // 2. Preparar os dados
         $data = [
@@ -655,13 +662,14 @@ class IncomeHub extends Component
                 'christmas_allowance_same_as_salary' => $this->recChristmasAllowanceSameAsSalary,
                 'christmas_allowance_gross' => $this->recChristmasAllowanceGross,
                 'allowances_in_duodecimos' => $this->recDuodecimosPercentage > 0 || $this->recAllowancesInDuodecimos,
-                'monthly_duodecimos' => $this->calculateMonthlyDuodecimos(),
-                'calculated_irs' => $monthlyBonusPayroll['irs'] ?? $this->calculatedIRS,
+                'monthly_duodecimos' => $configuredDuodecimos,
+                'duodecimos_start_date' => $scheduled ? $this->recDuodecimosStartDate : null,
+                'calculated_irs' => $monthlyBonusPayroll['irs'] ?? $configuredPayroll['irs'] ?? $this->calculatedIRS,
                 'estimated_irs_jovem_savings' => $this->calculatedIRSJovemSavings,
                 'irs_jovem' => $this->recIrsJovem,
                 'irs_jovem_year' => $this->recIrsJovemYear,
                 'irs_jovem_start_year' => $this->recIrsJovemStartYear ?: null,
-                'calculated_ss' => $monthlyBonusPayroll['social_security'] ?? $this->calculatedSS,
+                'calculated_ss' => $monthlyBonusPayroll['social_security'] ?? $configuredPayroll['social_security'] ?? $this->calculatedSS,
                 'calculated_sa' => $this->calculatedSA,
                 'service_unit_price' => $existingSalary?->metadata['service_unit_price'] ?? null,
             ],
@@ -755,7 +763,7 @@ class IncomeHub extends Component
             'recMealDestination', 'recSalaryDestination', 'recSalaryReceivedThisMonth',
             'recBonusGross', 'recBonusNet',
             'recPosition', 'recDepartment', 'recContractType', 'recContractStatus',
-            'recStartDate', 'recEndDate', 'recAnnualPayments', 'recDuodecimosPercentage',
+            'recStartDate', 'recEndDate', 'recAnnualPayments', 'recDuodecimosPercentage', 'recDuodecimosStartDate',
             'recCivilStatus', 'recDependents', 'recTaxRegion', 'recWithholdingStatus',
             'recOtherComplements', 'recProductivityBonus', 'recOvertime', 'recOtherIncome',
             'recOriginalMonthlyTotal', 'recHealthInsurance', 'recExpenseAllowance',
@@ -1285,6 +1293,7 @@ class IncomeHub extends Component
         $this->recEndDate = '';
         $this->recAnnualPayments = 14;
         $this->recDuodecimosPercentage = 0;
+        $this->recDuodecimosStartDate = '';
         $this->recCivilStatus = 'solteiro';
         $this->recDependents = 0;
         $this->recTaxRegion = 'continente';
@@ -1633,6 +1642,7 @@ class IncomeHub extends Component
             $this->recEndDate = $meta['end_date'] ?? '';
             $this->recAnnualPayments = (int) ($meta['annual_payments'] ?? 14);
             $this->recDuodecimosPercentage = (int) ($meta['duodecimos_percentage'] ?? (! empty($meta['allowances_in_duodecimos']) ? 100 : 0));
+            $this->recDuodecimosStartDate = $meta['duodecimos_start_date'] ?? '';
             $this->recCivilStatus = $meta['civil_status'] ?? 'solteiro';
             $this->recDependents = (int) ($meta['dependents'] ?? 0);
             $this->recTaxRegion = $meta['tax_region'] ?? 'continente';
@@ -1744,6 +1754,7 @@ class IncomeHub extends Component
         $this->recEndDate = $metadata['end_date'] ?? '';
         $this->recAnnualPayments = (int) ($metadata['annual_payments'] ?? 14);
         $this->recDuodecimosPercentage = (int) ($metadata['duodecimos_percentage'] ?? (! empty($metadata['allowances_in_duodecimos']) ? 100 : 0));
+        $this->recDuodecimosStartDate = $metadata['duodecimos_start_date'] ?? '';
         $this->recCivilStatus = $metadata['civil_status'] ?? 'solteiro';
         $this->recDependents = (int) ($metadata['dependents'] ?? 0);
         $this->recTaxRegion = $metadata['tax_region'] ?? 'continente';
@@ -1831,7 +1842,7 @@ class IncomeHub extends Component
                 ];
             }
 
-            $basePayroll = $this->calculateEmploymentPayroll();
+            $basePayroll = $this->calculateEmploymentPayroll(duodecimos: $this->configuredMonthlyDuodecimos());
 
             $metadata['calculated_irs'] = $basePayroll['irs'];
             $metadata['calculated_ss'] = $basePayroll['social_security'];
@@ -1944,11 +1955,11 @@ class IncomeHub extends Component
         }
 
         // --- 1. LÓGICA DE SALÁRIO (EMPREGO) ---
-        if (in_array($propertyName, [
+        if (($propertyName === 'recDay' && $this->recDuodecimosStartDate !== '') || in_array($propertyName, [
             'recSalaryGross', 'recMealAllowance', 'recWorkingDays',
             'recHolidayAllowanceSameAsSalary', 'recHolidayAllowanceGross',
             'recChristmasAllowanceSameAsSalary', 'recChristmasAllowanceGross',
-            'recAllowancesInDuodecimos', 'recDuodecimosPercentage', 'recIrsJovem', 'recIrsJovemYear',
+            'recAllowancesInDuodecimos', 'recDuodecimosPercentage', 'recDuodecimosStartDate', 'recIrsJovem', 'recIrsJovemYear',
             'recIrsJovemStartYear', 'recCivilStatus', 'recDependents', 'recWithholdingStatus',
             'recOtherComplements', 'recProductivityBonus', 'recOvertime', 'recOtherIncome',
             'recMealDestination', 'recSalaryDestination',
@@ -2364,11 +2375,11 @@ class IncomeHub extends Component
         $this->recBonusNet = round(max(0, $gross - $this->recBonusIrsAmount - $this->recBonusSocialSecurityAmount), 2);
     }
 
-    private function calculateEmploymentPayroll(float $additionalGross = 0): array
+    private function calculateEmploymentPayroll(float $additionalGross = 0, ?float $duodecimos = null): array
     {
         $result = app(PortugueseNetPayCalculator::class)->calculate(
             gross: (float) $this->recSalaryGross
-                + $this->calculateMonthlyDuodecimos()
+                + ($duodecimos ?? $this->salaryPaymentDuodecimos())
                 + (float) $this->recOtherComplements
                 + (float) $this->recProductivityBonus
                 + (float) $this->recOvertime
@@ -2392,7 +2403,21 @@ class IncomeHub extends Component
         return $result;
     }
 
-    private function calculateMonthlyDuodecimos(): float
+    #[Computed]
+    public function salaryPaymentDuodecimos(): float
+    {
+        $month = now()->startOfMonth();
+        $paymentDate = $month->day(max(1, min($month->daysInMonth, (int) $this->recDay)));
+
+        if ($this->recDuodecimosStartDate !== '' && $paymentDate->toDateString() < $this->recDuodecimosStartDate) {
+            return 0;
+        }
+
+        return $this->configuredMonthlyDuodecimos();
+    }
+
+    #[Computed]
+    public function configuredMonthlyDuodecimos(): float
     {
         if (! $this->recAllowancesInDuodecimos) {
             return 0;
@@ -2520,33 +2545,24 @@ class IncomeHub extends Component
             ->where('user_id', $user->id);
     }
 
-    private function salaryPayrollForMetadata(array $metadata): array
+    private function projectedEmploymentDeposits(RecurringIncome $salary): float
     {
-        $monthlyDuodecimos = (float) ($metadata['monthly_duodecimos'] ?? 0);
-        $gross = (float) ($metadata['salary_gross'] ?? 0)
-            + $monthlyDuodecimos
-            + (float) ($metadata['other_complements'] ?? 0)
-            + (float) ($metadata['productivity_bonus'] ?? 0)
-            + (float) ($metadata['overtime'] ?? 0)
-            + (float) ($metadata['other_income'] ?? 0);
-        $result = app(PortugueseNetPayCalculator::class)->calculate(
-            gross: $gross,
-            civilStatus: $metadata['civil_status'] ?? 'solteiro',
-            dependents: (int) ($metadata['dependents'] ?? 0),
-            mealPerDay: (float) ($metadata['meal_allowance'] ?? 0),
-            workingDays: (int) ($metadata['working_days'] ?? 0),
-            mealPayment: ($metadata['meal_allowance_destination'] ?? null) === 'meal_card' ? 'cartao' : 'numerario',
-            irsJovem: (bool) ($metadata['irs_jovem'] ?? false),
-            irsJovemYear: (int) ($metadata['irs_jovem_year'] ?? 1),
-        );
+        $month = now()->startOfMonth();
+        $firstPayday = $salary->paymentDateInMonth($month);
+        $configuredAmount = (float) $salary->amount;
+        $startingAmount = $salary->amountOnPaymentDate($firstPayday);
 
-        if (($metadata['withholding_status'] ?? 'normal') === 'exempt') {
-            $result['irs'] = 0.0;
-            $result['effective_irs_rate'] = 0.0;
-            $result['net'] = round($result['gross'] - $result['social_security'] + $result['meal_total'], 2);
+        if ($startingAmount === $configuredAmount) {
+            return $configuredAmount * 12;
         }
 
-        return $result;
+        $total = 0;
+        for ($offset = 0; $offset < 12; $offset++) {
+            $payday = $salary->paymentDateInMonth($month->copy()->addMonths($offset));
+            $total += $salary->duodecimosOn($payday) > 0 ? $configuredAmount : $startingAmount;
+        }
+
+        return $total;
     }
 
     public function associateExtraWithSalary(int $incomeId, $salaryId): void
@@ -2757,8 +2773,10 @@ class IncomeHub extends Component
             ->get();
 
         $netPayCalculator = app(PortugueseNetPayCalculator::class);
-        $fixedIncomes->each(function (RecurringIncome $income) use ($netPayCalculator): void {
+        $currentMonth = now();
+        $fixedIncomes->each(function (RecurringIncome $income) use ($netPayCalculator, $currentMonth): void {
             if ($income->source === 'emprego' && ($income->metadata['income_type'] ?? null) !== 'meal_card_allowance') {
+                $income->setAttribute('estimated_salary_amount', $income->amountOnPaymentDate($income->paymentDateInMonth($currentMonth)));
                 $income->setAttribute('annual_net_estimate', $this->estimateAnnualEmploymentNet($income, $netPayCalculator));
             }
         });
@@ -2822,7 +2840,12 @@ class IncomeHub extends Component
             : collect();
 
         $salaryDetails = $this->salaryDetailsId ? $this->salaryDetailsContract($this->salaryDetailsId) : null;
-        $salaryDetailsPayroll = $salaryDetails ? $this->salaryPayrollForMetadata($salaryDetails->metadata ?? []) : [];
+        $salaryDetailsPayday = $salaryDetails?->paymentDateInMonth($currentMonth);
+        $salaryDetailsDuodecimos = $salaryDetails ? $salaryDetails->duodecimosOn($salaryDetailsPayday) : 0;
+        $salaryDetailsAmount = $salaryDetails ? $salaryDetails->amountOnPaymentDate($salaryDetailsPayday) : 0;
+        $salaryDetailsPayroll = $salaryDetails
+            ? $netPayCalculator->calculateEmployment($salaryDetails->metadata ?? [], $salaryDetailsDuodecimos)
+            : [];
         $salaryPayments = $salaryDetails
             ? $this->salaryPaymentsQuery($salaryDetails)->orderByDesc('payment_year')->orderByDesc('payment_month')->get()
             : collect();
@@ -2837,11 +2860,11 @@ class IncomeHub extends Component
             $mealAllowance = (float) ($metadata['calculated_sa'] ?? 0);
             $income->setAttribute(
                 'projected_salary_net',
-                round(max(0, (float) $income->amount - (empty($metadata['meal_card_income_id']) ? $mealAllowance : 0)), 2),
+                round(max(0, (float) $income->estimated_salary_amount - (empty($metadata['meal_card_income_id']) ? $mealAllowance : 0)), 2),
             );
         });
         $salaryActiveCount = $projectedSalaryContracts->count();
-        $salaryMonthlyTotal = $projectedSalaryContracts->sum('amount');
+        $salaryMonthlyTotal = $projectedSalaryContracts->sum('estimated_salary_amount');
         $projectedContractIds = $projectedSalaryContracts->modelKeys();
         $previousMonth = now()->copy()->subMonthNoOverflow();
         $salaryAdditionsThisMonth = $salaryExtraIncomes
@@ -2850,7 +2873,9 @@ class IncomeHub extends Component
             ->filter(fn (Income $income) => $income->received_at?->month === $previousMonth->month && $income->received_at?->year === $previousMonth->year)
             ->sum(fn (Income $income) => (float) ($income->amount_converted ?? $income->amount));
         $projectedSalaryNetTotal = $projectedSalaryContracts->sum('projected_salary_net') + $salaryAdditionsThisMonth;
-        $projectedSalaryAnnualTotal = round($projectedSalaryNetTotal * 12, 2);
+        $projectedSalaryAnnualTotal = round($projectedSalaryNetTotal * 12 + $projectedSalaryContracts->sum(
+            fn (RecurringIncome $income): float => $this->projectedEmploymentDeposits($income) - (float) $income->estimated_salary_amount * 12,
+        ), 2);
         $projectedMealAllowanceTotal = $projectedSalaryContracts->sum(fn (RecurringIncome $income) => (float) ($income->metadata['calculated_sa'] ?? 0));
         $salaryAnnualTotal = $projectedSalaryContracts->sum(fn (RecurringIncome $income) => (float) ($income->annual_net_estimate ?? ((float) $income->amount * (int) ($income->metadata['annual_payments'] ?? 12))));
 
@@ -2899,7 +2924,7 @@ class IncomeHub extends Component
             ->sortByDesc(fn (Income $income) => $income->received_at?->timestamp ?? 0)
             ->values();
 
-        $totalMonthly = $fixedIncomes->sum('amount') + $extraIncomes->sum(fn ($i) => (float) ($i->amount_converted ?? $i->amount));
+        $totalMonthly = $fixedIncomes->sum(fn (RecurringIncome $income) => (float) ($income->estimated_salary_amount ?? $income->amount)) + $extraIncomes->sum(fn ($i) => (float) ($i->amount_converted ?? $i->amount));
 
         // Estatísticas
         $allIncomes = Income::where('workspace_id', $workspaceId)
@@ -2907,10 +2932,8 @@ class IncomeHub extends Component
             ->get();
 
         // Salário fixo mensal (soma dos rendimentos recorrentes ativos)
-        $monthlySalary = (float) RecurringIncome::where('workspace_id', $workspaceId)
-            ->when($isPersonalWorkspace, fn ($q) => $q->where('user_id', $user->id))
-            ->where('is_active', true)
-            ->sum('amount');
+        $monthlySalary = $fixedIncomes->where('is_active', true)
+            ->sum(fn (RecurringIncome $income) => (float) ($income->estimated_salary_amount ?? $income->amount));
 
         $lastMonth = now()->startOfMonth()->subMonth();
         $lastMonthReceived = (float) Income::where('workspace_id', $workspaceId)
@@ -2960,7 +2983,7 @@ class IncomeHub extends Component
         $thisMonthPendingSalaryNet = (float) $receivedSalaryContracts->sum(function (RecurringIncome $income): float {
             $metadata = $income->metadata ?? [];
 
-            return (float) $income->amount + (float) ($metadata['calculated_sa'] ?? 0);
+            return (float) $income->estimated_salary_amount + (float) ($metadata['calculated_sa'] ?? 0);
         });
 
         $thisMonthSalaryExtras = (float) $salaryExtraIncomes
@@ -3017,6 +3040,8 @@ class IncomeHub extends Component
             'salaryContractOptions' => $allSalaryContracts,
             'salaryDetails' => $salaryDetails,
             'salaryDetailsPayroll' => $salaryDetailsPayroll,
+            'salaryDetailsDuodecimos' => $salaryDetailsDuodecimos,
+            'salaryDetailsAmount' => $salaryDetailsAmount,
             'salaryPayments' => $salaryPayments,
             'salaryDocuments' => $salaryDocuments,
             'salaryActiveCount' => $salaryActiveCount,
@@ -3064,7 +3089,7 @@ class IncomeHub extends Component
         $mealAllowance = (float) ($metadata['calculated_sa'] ?? 0);
         $hasSeparateMealCard = ! empty($metadata['meal_card_income_id']);
 
-        $annualNet = (float) $income->amount * 12;
+        $annualNet = $this->projectedEmploymentDeposits($income);
         $annualNet += $hasSeparateMealCard ? $mealAllowance * 11 : -$mealAllowance;
 
         $bonus = $metadata['bonus'] ?? [];

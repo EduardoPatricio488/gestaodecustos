@@ -81,9 +81,9 @@ class ApplyAnnualIncomeRaises extends Command
         $christmasGross = ($metadata['christmas_allowance_same_as_salary'] ?? true)
             ? $metadata['salary_gross']
             : (float) ($metadata['christmas_allowance_gross'] ?? 0);
-        $duodecimosGross = ($metadata['allowances_in_duodecimos'] ?? false)
-            ? ($holidayGross + $christmasGross) / 12
-            : 0;
+        $duodecimosPercentage = (int) ($metadata['duodecimos_percentage'] ?? (($metadata['allowances_in_duodecimos'] ?? false) ? 100 : 0));
+        $duodecimosGross = round(($holidayGross + $christmasGross) * $duodecimosPercentage / 1200, 2);
+        $metadata['monthly_duodecimos'] = $duodecimosGross;
 
         $mealDestination = $metadata['meal_allowance_destination'] ?? 'same';
         $mealPayment = $mealDestination === 'meal_card' ? 'cartao' : 'numerario';

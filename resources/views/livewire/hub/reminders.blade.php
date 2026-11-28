@@ -1,4 +1,4 @@
-<div class="{{ $dashboardMode ? '' : 'max-w-7xl mx-auto space-y-10 pb-20' }}" x-data="{ modal: @entangle('openModal') }" x-on:open-mobile-reminder-create.window="modal = true; $wire.openReminderModal()">
+<div class="{{ $dashboardMode ? '' : 'max-w-7xl mx-auto space-y-10 pb-20' }}" x-data="{ modal: @entangle('openModal') }" x-on:open-mobile-reminder-create.window="$wire.openReminderModal()">
 
     {{-- ── ESTILOS DE ALTA FIDELIDADE ── --}}
     @once
@@ -162,7 +162,9 @@
     @endunless
 
 {{-- ── 4. MODAL ALPINE (ULTRA FLUIDO + CAMPOS ESCUROS + TEXTO PRETO) ── --}}
-<div x-show="modal" x-cloak
+<div x-show="modal" x-cloak x-trap.inert.noscroll="modal"
+     x-on:keydown.escape.window="if (modal) modal = false"
+     role="dialog" aria-modal="true" aria-labelledby="reminder-form-title"
      class="fixed inset-0 z-[300] flex items-center justify-center p-4
             bg-zinc-950/50 transition-opacity duration-75">
 
@@ -189,7 +191,7 @@
         {{-- HEADER --}}
         <div class="shrink-0 px-6 py-5 border-b border-zinc-200 bg-zinc-50 flex justify-between items-center">
             <div>
-                <h2 class="text-xl font-black text-zinc-900 uppercase italic tracking-tighter">
+                <h2 id="reminder-form-title" class="text-xl font-black text-zinc-900 uppercase italic tracking-tighter">
                     Configurar Lembrete
                 </h2>
                 <p class="text-[9px] text-emerald-600 font-black uppercase mt-2 tracking-widest">
@@ -197,7 +199,7 @@
                 </p>
             </div>
 
-            <button @click="modal = false"
+            <button type="button" @click="modal = false" aria-label="Fechar"
                     class="p-3 bg-zinc-100 rounded-2xl shadow-sm text-zinc-500 hover:text-emerald-600 transition-all active:scale-95">
                 <flux:icon name="x-mark" class="size-6" />
             </button>
@@ -208,6 +210,7 @@
 
             {{-- BODY --}}
             <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar p-4 sm:p-6 space-y-6">
+                @include('livewire.partials.onboarding-validation-errors')
 
                 {{-- TÍTULO --}}
                 <div class="relative">

@@ -1,13 +1,32 @@
 <div
-    x-data="{ opening: false, label: 'formulário' }"
-    x-on:mobile-modal-opening.window="opening = true; label = $event.detail?.label || 'formulário'"
-    x-on:mobile-modal-ready.window="opening = false"
-    x-on:mobile-modal-failed.window="opening = false"
+    x-data="{
+        actions: @js(\App\Livewire\MobileQuickActions::ACTIONS),
+        loading: null,
+        async openAction({ action, label }) {
+            const target = this.actions[action];
+            if (!target || this.loading) return;
+            const [key, event] = target;
+            if ($wire.loaded[key]) {
+                $dispatch(event);
+                return;
+            }
+
+            this.loading = label;
+            try {
+                await $wire.loadAction(action);
+            } catch {
+                $dispatch('toast', { variant: 'error', text: 'Não foi possível abrir o formulário. Tenta novamente.' });
+            } finally {
+                this.loading = null;
+            }
+        }
+    }"
+    x-on:mobile-request-action.window="openAction($event.detail)"
 >
-    <div x-cloak x-show="opening" x-transition.opacity class="fixed inset-0 z-[100000] flex items-center justify-center bg-zinc-950/45 p-4" role="status" aria-live="polite">
-        <div class="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 text-sm font-bold text-zinc-800 shadow-xl dark:bg-zinc-900 dark:text-white">
+    <div x-cloak x-show="loading" class="fixed inset-0 z-[100000] flex items-center justify-center bg-zinc-950/45 p-4" role="status">
+        <div class="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 text-sm font-semibold text-zinc-900 shadow-xl dark:bg-zinc-900 dark:text-white">
             <span class="size-5 animate-spin rounded-full border-2 border-emerald-500/30 border-t-emerald-600" aria-hidden="true"></span>
-            A preparar formulário…
+            <span x-text="'A abrir: ' + loading"></span>
         </div>
     </div>
 
@@ -23,7 +42,7 @@
                     <p class="text-[9px] font-black uppercase tracking-widest text-emerald-600">Análise concluída</p>
                     <h2 class="text-sm font-black text-zinc-900 dark:text-white">Rever dados da fatura</h2>
                 </div>
-                <a href="{{ route('mobile.home') }}" wire:navigate class="flex size-9 items-center justify-center rounded-xl bg-zinc-100 text-xl text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300" aria-label="Fechar">×</a>
+                <a href="{{ route('mobile.home') }}" wire:navigate class="flex size-11 items-center justify-center rounded-xl bg-zinc-100 text-xl text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300" aria-label="Fechar">×</a>
             </div>
             <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 <livewire:category-hub :slug="request()->query('slug')" :key="'mobile-scan-review-'.request()->query('scan_id')" />
@@ -55,7 +74,11 @@
         <div
             x-data="{ statementImportOpen: false }"
             x-on:open-mobile-statement-import.window="statementImportOpen = true"
-            x-on:keydown.escape.window="statementImportOpen = false"
+            x-on:keydown.escape.window="if (statementImportOpen) statementImportOpen = false"
+            x-trap.inert.noscroll="statementImportOpen"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-statement-title"
             x-cloak
             x-show="statementImportOpen"
             x-transition.opacity
@@ -69,9 +92,9 @@
                 <div class="flex shrink-0 items-center justify-between border-b border-zinc-200 px-5 py-4 dark:border-zinc-800">
                     <div>
                         <p class="text-[10px] font-black uppercase tracking-[0.2em] text-blue-600">Importação bancária</p>
-                        <h2 class="mt-1 text-lg font-black text-zinc-900 dark:text-white">Importar Movimentos</h2>
+                        <h2 id="mobile-statement-title" class="mt-1 text-lg font-black text-zinc-900 dark:text-white">Importar Movimentos</h2>
                     </div>
-                    <button type="button" x-on:click="statementImportOpen = false" class="flex size-9 items-center justify-center rounded-xl bg-zinc-100 text-xl text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300" aria-label="Fechar">×</button>
+                    <button type="button" x-on:click="statementImportOpen = false" class="flex size-11 items-center justify-center rounded-xl bg-zinc-100 text-xl text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300" aria-label="Fechar">×</button>
                 </div>
                 <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
                     <livewire:statement-import-hub :key="'mobile-statement-import'" />

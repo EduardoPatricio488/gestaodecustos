@@ -10,6 +10,7 @@ use App\Models\SalaryPayment;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\PortugueseNetPayCalculator;
+use App\Services\SalaryPaymentAutomationService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -61,6 +62,81 @@ test('employment salary includes holiday and christmas allowances paid in duodec
         ->and($income->metadata['received_month'])->toBe(now()->format('Y-m'))
         ->and($income->metadata['meal_allowance_destination'])->toBe('bank')
         ->and($income->metadata['meal_bank_account_id'])->toBe($mealAccount->id);
+});
+
+test('scheduled duodecimos start on the first eligible payday and keep previous payments intact', function () {
+    $this->travelTo(now()->setDate(2026, 5, 10)->setTime(10, 0));
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+
+    $calculator = app(PortugueseNetPayCalculator::class);
+    $baseNet = $calculator->calculate(1500)['net'];
+    $withDuodecimos = $calculator->calculate(1750)['net'];
+    $service = app(SalaryPaymentAutomationService::class);
+
+    $component = Livewire::test(IncomeHub::class)
+        ->set('recDescription', 'Contrato com início de duodécimos')
+        ->set('recSalaryGross', 1500)
+        ->set('recAllowancesInDuodecimos', true)
+        ->set('recDay', 25)
+        ->call('saveEmployment')
+        ->assertHasNoErrors();
+
+    $salary = RecurringIncome::where('user_id', $user->id)->firstOrFail();
+    $service->processSalaryPayment($salary);
+    $mayPayment = $salary->salaryPayments()->where('payment_month', 5)->firstOrFail();
+    expect((float) $mayPayment->allowances_duodecimos)->toBe(250.0)
+        ->and($mayPayment->status)->toBe('pending');
+
+    $component->call('editFixed', $salary->id)
+        ->assertSee('Contar duodécimos a partir de')
+        ->set('recDuodecimosStartDate', '2026-05-26')
+        ->assertSee('A estimativa deste mês ainda não inclui duodécimos.')
+        ->assertSet('recAmount', $baseNet)
+        ->set('recDay', 26)
+        ->assertSet('recAmount', $withDuodecimos)
+        ->set('recDay', 25)
+        ->assertSet('recAmount', $baseNet)
+        ->set('recDuodecimosStartDate', '2026-02-30')
+        ->call('saveEmployment')
+        ->assertHasErrors('recDuodecimosStartDate')
+        ->set('recDuodecimosStartDate', '2026-05-26')
+        ->call('saveEmployment')
+        ->assertHasNoErrors()
+        ->call('editFixed', $salary->id)
+        ->assertSet('recDuodecimosStartDate', '2026-05-26')
+        ->assertSet('recAmount', $baseNet);
+
+    $salary->refresh();
+    expect($salary->metadata['duodecimos_start_date'])->toBe('2026-05-26')
+        ->and($salary->duodecimosOn(now()->setDate(2026, 5, 26)))->toBe(250.0);
+    $forecast = $component->viewData('fixedIncomes')->firstWhere('id', $salary->id);
+    expect((float) $forecast->estimated_salary_amount)->toBe((float) $baseNet)
+        ->and((float) $forecast->annual_net_estimate)->toBe(round($baseNet + 11 * $withDuodecimos, 2));
+
+    $service->processSalaryPayment($salary);
+    $mayPayment->refresh();
+    expect((float) $mayPayment->allowances_duodecimos)->toBe(0.0)
+        ->and((float) $mayPayment->net_received)->toBe((float) $baseNet)
+        ->and($mayPayment->status)->toBe('pending');
+
+    $service->processSalaryPayment($salary, now()->setDate(2026, 5, 25));
+    $service->processSalaryPayment($salary, now()->setDate(2026, 6, 25));
+    $junePayment = $salary->salaryPayments()->where('payment_month', 6)->firstOrFail();
+    expect((float) $junePayment->allowances_duodecimos)->toBe(250.0)
+        ->and((float) $junePayment->net_received)->toBe((float) $withDuodecimos)
+        ->and($junePayment->status)->toBe('paid');
+
+    $component->set('recDuodecimosStartDate', '')
+        ->assertSet('recAmount', $withDuodecimos)
+        ->call('saveEmployment')
+        ->assertHasNoErrors();
+
+    expect($salary->fresh()->metadata['duodecimos_start_date'])->toBeNull()
+        ->and((float) $mayPayment->fresh()->allowances_duodecimos)->toBe(0.0)
+        ->and((float) $mayPayment->fresh()->net_received)->toBe((float) $baseNet);
 });
 
 test('salary modal hides removed sections and uses named bank options with end date only for fixed-term contracts', function () {

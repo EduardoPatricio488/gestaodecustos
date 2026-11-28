@@ -9,7 +9,7 @@ class Reminder extends Model
 {
     protected $fillable = [
         'user_id', 'workspace_id', 'title', 'remind_at',
-        'priority', 'frequency', 'is_completed', 'completed_at',
+        'priority', 'frequency', 'category', 'notes', 'is_completed', 'completed_at',
     ];
 
     protected $casts = [

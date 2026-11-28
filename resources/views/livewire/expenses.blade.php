@@ -62,6 +62,8 @@
             if (window.__financeProExpenseModalOpen) open = true;
         "
         x-on:open-expense-category-picker.window="window.__financeProExpenseModalOpen = true; open = true; activeTab = 'scanner'; $wire.refreshOpenRouterQuota(false)"
+        x-on:open-mobile-expense-picker.window="window.__financeProExpenseModalOpen = true; open = true; activeTab = 'category'"
+        x-on:dashboard-expense-category-form-opened.window="open = false"
         x-on:toggle-expense-scan-modal.window="window.__financeProExpenseModalOpen = true; open = true; activeTab = 'scanner'"
         x-on:keydown.escape.window="if (receiptBusy || $wire.isScanningInvoice) $event.preventDefault(); else open = false"
         x-on:beforeunload.window="if (receiptBusy) { $event.preventDefault(); $event.returnValue = '' }"
@@ -93,25 +95,27 @@
             </button>
         @endif
         <template x-teleport="body">
-        <div x-show="open" x-cloak x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="fixed inset-0 {{ $dashboardMode ? 'z-[9998]' : 'z-[9999]' }}" aria-modal="true" role="dialog" data-no-global-close>
+        <div x-show="open" x-cloak x-transition:enter="transition ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="fixed inset-0 {{ $dashboardMode ? 'z-[9998]' : 'z-[9999]' }}" aria-modal="true" role="dialog" aria-label="Nova despesa" x-trap.inert.noscroll="open" data-no-global-close>
             <div x-show="open" x-transition:enter="transition-opacity ease-out duration-300" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition-opacity ease-in duration-200" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0" class="absolute inset-0 bg-black/60" x-on:click="if (!receiptBusy && !$wire.isScanningInvoice) open = false"></div>
 
             <div x-show="open" x-transition class="absolute inset-0 {{ $dashboardMode ? 'lg:left-64' : '' }} flex items-center justify-center p-4" x-on:click.self="if (!receiptBusy && !$wire.isScanningInvoice) open = false">
         <div x-show="open" x-transition:enter="transition-[opacity,transform] duration-400 ease-[cubic-bezier(0.16,1,0.3,1)]" x-transition:enter-start="opacity-0 translate-y-8 scale-[0.96]" x-transition:enter-end="opacity-100 translate-y-0 scale-100" x-transition:leave="transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.4,0,1,1)]" x-transition:leave-start="opacity-100 translate-y-0 scale-100" x-transition:leave-end="opacity-0 translate-y-5 scale-[0.97]" class="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl">
-            <div class="border-b border-zinc-100 px-6 py-5 dark:border-zinc-800">
+            <div class="flex items-start justify-between gap-3 border-b border-zinc-100 px-4 py-4 dark:border-zinc-800 sm:px-6">
                 <div class="min-w-0">
-                    <p class="text-[9px] font-black uppercase tracking-[0.2em] text-brand-500">Novo movimento</p>
                     <h2 class="mt-1 text-xl font-black italic tracking-tight text-zinc-900 dark:text-white">Nova despesa</h2>
-                    <p class="mt-1 text-xs font-medium text-zinc-500">Digitaliza uma fatura com IA ou escolhe manualmente a categoria.</p>
+                    <p class="mt-1 text-xs font-medium text-zinc-500">Escolhe a categoria ou lê os dados de uma fatura.</p>
                 </div>
+                <button type="button" x-on:click="open = false" x-bind:disabled="receiptBusy || $wire.isScanningInvoice" class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 disabled:opacity-50 dark:bg-zinc-800" aria-label="Fechar">
+                    <flux:icon name="x-mark" class="size-5" />
+                </button>
             </div>
 
             <div class="grid grid-cols-2 gap-2 p-3 sm:px-6 border-b border-zinc-100 dark:border-zinc-800">
-                <button type="button" x-on:click="activeTab = 'scanner'" x-bind:class="activeTab === 'scanner' ? 'bg-brand-600 text-white shadow-lg' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'" class="flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-[10px] sm:text-xs font-black uppercase tracking-wider transition-all">
+                <button type="button" x-on:click="activeTab = 'scanner'; if (!$wire.openRouterQuota) $wire.refreshOpenRouterQuota(false)" x-bind:aria-pressed="activeTab === 'scanner'" x-bind:class="activeTab === 'scanner' ? 'bg-brand-600 text-white shadow-lg' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'" class="flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-[10px] sm:text-xs font-black uppercase tracking-wider transition-all">
                     <flux:icon name="sparkles" class="size-4" />
                     Scanner de fatura
                 </button>
-                <button type="button" x-on:click="if (!receiptBusy) activeTab = 'category'" x-bind:disabled="receiptBusy" x-bind:class="activeTab === 'category' ? 'bg-brand-600 text-white shadow-lg' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'" class="flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-[10px] sm:text-xs font-black uppercase tracking-wider transition-all disabled:opacity-50">
+                <button type="button" x-on:click="if (!receiptBusy) activeTab = 'category'" x-bind:disabled="receiptBusy" x-bind:aria-pressed="activeTab === 'category'" x-bind:class="activeTab === 'category' ? 'bg-brand-600 text-white shadow-lg' : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500'" class="flex items-center justify-center gap-2 rounded-xl px-3 py-3 text-[10px] sm:text-xs font-black uppercase tracking-wider transition-all disabled:opacity-50">
                     <flux:icon name="tag" class="size-4" />
                     Escolher categoria
                 </button>
@@ -122,13 +126,14 @@
                     <div>
                         <p class="mb-4 text-xs font-medium text-zinc-500">Seleciona a categoria onde queres registar a despesa.</p>
                         @if($categories->isNotEmpty())
+                            <p wire:loading wire:target="selectCategory" role="status" class="mb-2 text-sm text-zinc-600 dark:text-zinc-300">A abrir formulário…</p>
                             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                                 @foreach($categories as $category)
-                                    <button type="button" wire:click="selectCategory({{ $category->id }})" wire:loading.attr="disabled" x-on:click="open = false" class="group flex min-h-28 flex-col items-center justify-center gap-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 p-4 text-center transition-all hover:-translate-y-0.5 hover:border-brand-500/50 hover:shadow-lg">
+                                    <button type="button" wire:click="selectCategory({{ $category->id }})" wire:target="selectCategory" wire:loading.attr="disabled" @unless($dashboardMode) x-on:click="open = false" @endunless class="group flex min-h-20 flex-col items-center justify-center gap-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/40 p-4 text-center transition-all hover:-translate-y-0.5 hover:border-brand-500/50 hover:shadow-lg">
                                         <span class="flex size-12 items-center justify-center rounded-2xl text-white shadow-md" style="background: {{ $category->color ?? '#71717a' }};">
                                             <flux:icon name="{{ $category->icon ?? 'tag' }}" class="size-5" />
                                         </span>
-                                        <span class="text-xs font-black uppercase tracking-tight text-zinc-800 dark:text-zinc-100">{{ $category->name }}</span>
+                                        <span class="break-words text-sm font-semibold text-zinc-800 dark:text-zinc-100">{{ $category->name }}</span>
                                     </button>
                                 @endforeach
                             </div>

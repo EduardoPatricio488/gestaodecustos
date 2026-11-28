@@ -148,15 +148,24 @@
                             <p class="text-[10px] text-zinc-500">Recebidos por inteiro nos meses correspondentes; não incluídos na estimativa mensal.</p>
                         @endunless
                         @if($recAllowancesInDuodecimos)
-                            @php
-                                $monthlyDuodecimos = (
-                                    ($recHolidayAllowanceSameAsSalary ? (float) $recSalaryGross : (float) $recHolidayAllowanceGross)
-                                    + ($recChristmasAllowanceSameAsSalary ? (float) $recSalaryGross : (float) $recChristmasAllowanceGross)
-                                ) / 12;
-                            @endphp
-                            <p class="text-[10px] font-bold text-sky-700 dark:text-sky-300">
-                                Acréscimo bruto mensal estimado: + {{ number_format($monthlyDuodecimos, 2, ',', ' ') }} €
+                            <label for="duodecimos-start-{{ $this->getId() }}" class="block text-xs font-bold text-zinc-700 dark:text-zinc-200">
+                                Contar duodécimos a partir de
+                            </label>
+                            <input id="duodecimos-start-{{ $this->getId() }}" type="date" wire:model.live="recDuodecimosStartDate"
+                                aria-describedby="duodecimos-start-help-{{ $this->getId() }}"
+                                class="h-11 w-full rounded-xl border border-sky-200 bg-white px-3 text-sm text-zinc-900 dark:border-sky-900/50 dark:bg-zinc-800 dark:text-white sm:max-w-xs">
+                            <p id="duodecimos-start-help-{{ $this->getId() }}" class="text-xs text-zinc-600 dark:text-zinc-300">
+                                Opcional. Conta a partir do primeiro pagamento nessa data ou depois dela. Vazio aplica os duodécimos desde o início do contrato.
                             </p>
+                            @error('recDuodecimosStartDate')
+                                <p role="alert" class="text-xs text-red-700 dark:text-red-300">{{ $message }}</p>
+                            @enderror
+                            <p class="text-xs font-bold text-sky-700 dark:text-sky-300">
+                                Acréscimo bruto mensal: + {{ number_format($this->configuredMonthlyDuodecimos, 2, ',', ' ') }} €
+                            </p>
+                            @if($recDuodecimosStartDate && $this->configuredMonthlyDuodecimos > 0 && $this->salaryPaymentDuodecimos === 0.0)
+                                <p role="status" class="text-xs font-semibold text-zinc-700 dark:text-zinc-200">A estimativa deste mês ainda não inclui duodécimos.</p>
+                            @endif
                         @endif
                     </div>
 
@@ -217,7 +226,7 @@
                             @if($recAllowancesInDuodecimos)
                                 <div class="flex justify-between text-zinc-400">
                                     <span>DUODÉCIMOS (BRUTO)</span>
-                                    <span class="font-bold text-emerald-400">+ {{ number_format($monthlyDuodecimos, 2, ',', ' ') }} €</span>
+                                    <span class="font-bold text-emerald-400">+ {{ number_format($this->salaryPaymentDuodecimos, 2, ',', ' ') }} €</span>
                                 </div>
                             @endif
                         </div>                    </div>
@@ -227,7 +236,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div class="relative">
                             <label class="absolute left-4 -top-2.5 px-2 bg-white dark:bg-zinc-900 text-[10px] font-black uppercase text-zinc-400 z-10">Dia de Recebimento</label>
-                            <input type="number" min="1" max="31" wire:model="recDay" class="w-full h-14 bg-zinc-50 dark:bg-zinc-950 border-2 border-zinc-100 dark:border-zinc-800 rounded-2xl px-5 text-xl font-black text-center text-zinc-900 dark:text-white">
+                            <input type="number" min="1" max="31" wire:model.live="recDay" class="w-full h-14 bg-zinc-50 dark:bg-zinc-950 border-2 border-zinc-100 dark:border-zinc-800 rounded-2xl px-5 text-xl font-black text-center text-zinc-900 dark:text-white">
                         </div>
                         <div class="relative">
                             <label class="absolute left-4 -top-2.5 px-2 bg-white dark:bg-zinc-900 text-[10px] font-black uppercase text-indigo-600 z-10">Onde entra este valor?</label>
