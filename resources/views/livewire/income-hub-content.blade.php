@@ -2712,7 +2712,7 @@
     
                     <section class="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
                         <div class="flex items-start gap-3">
-                            <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"><flux:icon name="info" class="size-4" /></span>
+                            <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"><flux:icon name="information-circle" class="size-4" /></span>
                             <div class="min-w-0">
                                 <h3 class="text-xs font-black uppercase tracking-widest text-amber-800 dark:text-amber-200">O que são os duodécimos?</h3>
                                 <p class="mt-2 text-xs leading-5 text-zinc-700 dark:text-zinc-300">Em Portugal, o subsídio de férias e o subsídio de Natal podem ser pagos por inteiro nos períodos habituais ou divididos em 12 partes mensais. Quando escolhes duodécimos, recebes todos os meses uma parte desses subsídios juntamente com o salário.</p>
