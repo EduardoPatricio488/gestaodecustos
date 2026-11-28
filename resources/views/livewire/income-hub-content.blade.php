@@ -2683,7 +2683,8 @@
                 </header>
 
                 @if($editingSalaryPaymentId)
-                    <form wire:submit.prevent="saveSalaryPayment" class="shrink-0 border-b border-zinc-200 bg-zinc-50/80 dark:border-zinc-800 dark:bg-zinc-900/50">
+                    <div class="fixed inset-0 z-[170] flex items-center justify-center bg-zinc-950/65 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label="Editar pagamento salarial">
+                    <form wire:submit.prevent="saveSalaryPayment" class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-950">
                         <div class="flex items-start justify-between gap-3 border-b border-zinc-200 px-4 py-3 dark:border-zinc-800 sm:px-5">
                             <div>
                                 <h3 class="text-sm font-black text-zinc-900 dark:text-white">Editar pagamento</h3>
@@ -2692,7 +2693,7 @@
                             <span class="rounded-full bg-indigo-100 px-2.5 py-1 text-[9px] font-black uppercase tracking-wide text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300">Edição</span>
                         </div>
 
-                        <div class="max-h-[52vh] space-y-4 overflow-y-auto p-4 sm:p-5">
+                        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
                             <section>
                                 <div class="mb-2 flex items-center gap-2">
                                     <span class="flex size-7 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"><flux:icon name="calendar-days" class="size-4" /></span>
@@ -2763,6 +2764,7 @@
                             </button>
                         </div>
                     </form>
+                    </div>
                 @endif
 
                 <div class="min-h-0 flex-1 overflow-auto p-4 sm:p-5">
