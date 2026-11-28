@@ -543,7 +543,7 @@ class IncomeHub extends Component
             'recDay' => 'required|integer|between:1,31',
             'recSalaryGross' => 'required|numeric|min:0',
             'recAnnualPayments' => 'required|integer|in:12,14',
-            'recDuodecimosPercentage' => 'required|integer|in:0,50,100',
+            'recDuodecimosPercentage' => 'required|integer|between:0,100',
             'recCivilStatus' => 'required|in:solteiro,casado_1,casado_2',
             'recDependents' => 'required|integer|min:0|max:20',
             'recTaxRegion' => 'required|in:continente,madeira,acores',
@@ -602,7 +602,7 @@ class IncomeHub extends Component
         $bonusData = $existingSalary?->metadata['bonus'] ?? null;
         $monthlyBonusGross = ($bonusData['type'] ?? null) === 'monthly' ? (float) ($bonusData['gross'] ?? 0) : 0;
         $configuredDuodecimos = $this->configuredMonthlyDuodecimos();
-        $scheduled = $this->recAllowancesInDuodecimos && $this->recDuodecimosStartDate !== '';
+        $scheduled = $this->recAllowancesInDuodecimos;
         $configuredPayroll = $scheduled ? $this->calculateEmploymentPayroll(duodecimos: $configuredDuodecimos) : null;
         $monthlyBonusPayroll = $monthlyBonusGross > 0
             ? $this->calculateEmploymentPayroll($monthlyBonusGross, $configuredDuodecimos)
@@ -638,7 +638,7 @@ class IncomeHub extends Component
                 'start_date' => $this->recStartDate ?: null,
                 'end_date' => $this->recEndDate ?: null,
                 'annual_payments' => $this->recAnnualPayments,
-                'duodecimos_percentage' => $this->recDuodecimosPercentage ?: ($this->recAllowancesInDuodecimos ? 100 : 0),
+                'duodecimos_percentage' => (int) $this->recDuodecimosPercentage,
                 'civil_status' => $this->recCivilStatus,
                 'dependents' => $this->recDependents,
                 'tax_region' => $this->recTaxRegion,
@@ -2424,9 +2424,6 @@ class IncomeHub extends Component
         }
 
         $percentage = max(0, min(100, $this->recDuodecimosPercentage));
-        if ($percentage === 0) {
-            $percentage = 100;
-        }
 
         $allowancesGross = ($this->recHolidayAllowanceSameAsSalary
             ? (float) $this->recSalaryGross
