@@ -873,8 +873,8 @@
                     </div>
 
                     <div class="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-                        <button type="button" wire:click="openSalaryDetails({{ $job->id }})" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[9px] font-black uppercase text-indigo-700 shadow-sm transition hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">
-                            Detalhes salariais
+                        <button type="button" wire:click="openSalaryPaymentHistory({{ $job->id }})" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[9px] font-black uppercase text-indigo-700 shadow-sm transition hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">
+                            Histórico de pagamentos
                         </button>
                         <button wire:click="openRaiseModal({{ $job->id }})" class="flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3 py-2 text-[9px] font-black uppercase text-emerald-600 shadow-sm transition-all hover:bg-emerald-600 hover:text-white">
                             <flux:icon name="rocket-launch" variant="micro" class="size-3" />
