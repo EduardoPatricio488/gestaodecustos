@@ -2802,6 +2802,5 @@
         </div>
     @endif
 
-    @endif
 
 </div> {{-- FECHA A DIV RAIZ DO FICHEIRO --}}
