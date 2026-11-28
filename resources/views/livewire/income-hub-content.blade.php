@@ -2763,7 +2763,6 @@
     @unless($dashboardMode)
     @if(isset($salaryPaymentHistoryPayments) && isset($salaryPaymentHistoryContract) && $salaryPaymentHistoryContract)
         @php
-            $historyMealDestination = $salaryPaymentHistoryContract->metadata['meal_allowance_destination'] ?? 'same';
             $historyAllPayments = $salaryPaymentHistoryPayments;
             $historyPaidPayments = $historyAllPayments->where('status', 'paid');
             $historyTotalSalary = (float) $historyPaidPayments->sum('net_received');
