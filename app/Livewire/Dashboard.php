@@ -1333,9 +1333,9 @@ class Dashboard extends Component
                 [$selectedYear, $selectedMonth] = array_map('intval', explode('-', $this->dashboardSelectedMonth));
                 $q->where('payment_year', $selectedYear)->where('payment_month', $selectedMonth);
             })
-            ->orderByDesc('payment_year')
-            ->orderByDesc('payment_month')
-            ->orderByDesc('paid_at')
+            ->orderBy('payment_year')
+            ->orderBy('payment_month')
+            ->orderBy('paid_at')
             ->get();
 
         // Valores efetivamente registados no cartão para o mês/ano selecionado.
