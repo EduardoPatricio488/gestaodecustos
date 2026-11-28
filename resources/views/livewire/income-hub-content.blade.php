@@ -2667,7 +2667,7 @@
     @if(isset($salaryPaymentHistoryPayments) && isset($salaryPaymentHistoryContract) && $salaryPaymentHistoryContract)
         @php
             $historyMealDestination = $salaryPaymentHistoryContract->metadata['meal_allowance_destination'] ?? 'same';
-            $historyPaidPayments = $salaryPaymentHistoryPayments->where('status', 'paid');
+            $historyAllPayments = $salaryPaymentHistoryPayments;
         @endphp
 
         <div class="fixed inset-0 z-[150] flex items-center justify-center bg-zinc-950/75 p-3 backdrop-blur-md sm:p-6"
@@ -2680,9 +2680,6 @@
                         <h2 class="truncate text-lg font-black text-zinc-900 dark:text-white">Histórico de pagamentos</h2>
                         <p class="mt-1 text-xs text-zinc-500">{{ $salaryPaymentHistoryContract->description }}</p>
                     </div>
-                    <button type="button" wire:click="closeSalaryPaymentHistory" aria-label="Fechar histórico" class="shrink-0 rounded-lg p-2 text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800">
-                        <flux:icon name="x-mark" class="size-5" />
-                    </button>
                 </header>
 
                 <div class="min-h-0 flex-1 overflow-auto p-4 sm:p-5">
@@ -2691,21 +2688,21 @@
                             <thead class="bg-zinc-50 text-[10px] font-black uppercase tracking-wider text-zinc-500 dark:bg-zinc-900">
                                 <tr>
                                     <th class="px-4 py-3">Mês</th>
-                                    <th class="px-4 py-3">Data de recebimento</th>
-                                    <th class="px-4 py-3 text-right">Valor recebido</th>
+                                    <th class="px-4 py-3">Data</th>
+                                    <th class="px-4 py-3 text-right">Valor</th>
                                     <th class="px-4 py-3 text-center">Duodécimos</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
-                                @forelse($historyPaidPayments as $payment)
+                                @forelse($historyAllPayments as $payment)
                                     @php
                                         $historyPaymentTotal = (float) $payment->net_received + ($historyMealDestination === 'meal_card' ? 0 : (float) $payment->meal_allowance);
                                         $historyHasDuodecimos = (float) $payment->allowances_duodecimos > 0;
                                     @endphp
                                     <tr class="text-zinc-700 dark:text-zinc-200">
                                         <td class="whitespace-nowrap px-4 py-3 font-semibold capitalize">{{ \Carbon\Carbon::create($payment->payment_year, $payment->payment_month)->translatedFormat('F Y') }}</td>
-                                        <td class="whitespace-nowrap px-4 py-3 text-zinc-500">{{ $payment->paid_at ? $payment->paid_at->format('d/m/Y') : '—' }}</td>
-                                        <td class="whitespace-nowrap px-4 py-3 text-right font-bold">{{ number_format($historyPaymentTotal, 2, ',', ' ') }} €</td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-zinc-500">{{ $payment->paid_at ? $payment->paid_at->format('d/m/Y') : $salaryPaymentHistoryContract->paymentDateInMonth(\\Carbon\\Carbon::create($payment->payment_year, $payment->payment_month))->format('d/m/Y') }}</td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right font-bold">{{ number_format($historyPaymentTotal, 2, ',', ' ') }} €<span class="ml-2 text-[9px] font-semibold uppercase text-zinc-400">{{ $payment->status === 'paid' ? 'Pago' : 'Por receber' }}</span></td>
                                         <td class="whitespace-nowrap px-4 py-3 text-center">
                                             <span class="inline-flex rounded-full px-3 py-1 text-[10px] font-black {{ $historyHasDuodecimos ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' }}">
                                                 {{ $historyHasDuodecimos ? 'Sim' : 'Não' }}
