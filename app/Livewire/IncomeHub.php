@@ -1450,7 +1450,7 @@ class IncomeHub extends Component
             'salaryPaymentForm.payment_year' => 'required|integer|min:2000|max:2100',
             'salaryPaymentForm.paid_at' => 'nullable|date',
             'salaryPaymentForm.status' => 'required|in:pending,paid,late',
-            'salaryPaymentForm.bank_account_id' => 'nullable|integer',
+            'salaryPaymentForm.bank_account_id' => ['nullable', 'integer', Rule::exists('bank_accounts', 'id')->where('workspace_id', auth()->user()->current_workspace_id)],
             'salaryPaymentForm.salary_base_gross' => 'required|numeric|min:0',
             'salaryPaymentForm.allowances_duodecimos' => 'required|numeric|min:0',
             'salaryPaymentForm.other_complements' => 'required|numeric|min:0',
@@ -1469,6 +1469,23 @@ class IncomeHub extends Component
         $salary = $this->salaryDetailsContract((int) $salaryId);
         $payment = $this->salaryPaymentsQuery($salary)->findOrFail($this->editingSalaryPaymentId);
         DB::transaction(function () use ($payment, $salary): void {
+            $previousAccountId = $payment->bank_account_id;
+            $previousBankAmount = (float) $payment->bank_balance_amount;
+            $wasAutomatic = (bool) $payment->is_automatic;
+            $nextAccountId = $this->salaryPaymentForm['bank_account_id'] ?: null;
+            $nextIsAutomatic = (bool) ($this->salaryPaymentForm['is_automatic'] ?? false);
+            $mustRebuildAutomaticBalance = $wasAutomatic && (! $nextIsAutomatic || (int) $previousAccountId !== (int) $nextAccountId);
+
+            if ($mustRebuildAutomaticBalance && $previousAccountId && $previousBankAmount > 0) {
+                $previousAccount = BankAccount::withoutGlobalScopes()
+                    ->where('workspace_id', $payment->workspace_id)
+                    ->find($previousAccountId);
+                $previousAccount?->decrement('balance', $previousBankAmount);
+                $payment->bank_balance_amount = 0;
+            } elseif (! $wasAutomatic && $nextIsAutomatic) {
+                $payment->bank_balance_amount = 0;
+            }
+
             $payment->fill([
                 'payment_month' => $this->salaryPaymentForm['payment_month'],
                 'payment_year' => $this->salaryPaymentForm['payment_year'],
