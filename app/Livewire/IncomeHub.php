@@ -1354,6 +1354,7 @@ class IncomeHub extends Component
     {
         $salary = $this->salaryDetailsContract($id);
         app(SalaryPaymentAutomationService::class)->processSalaryPayment($salary);
+        app(SalaryPaymentAutomationService::class)->scheduleUpcomingSalaryPayment($salary, now()->addMonthNoOverflow()->startOfMonth());
 
         $this->salaryDetailsId = null;
         $this->salaryPaymentHistoryContractId = $salary->id;
