@@ -2740,7 +2740,7 @@
 
                             <section class="border-t border-zinc-200 pt-4 dark:border-zinc-800">
                                 <div class="mb-2 flex items-center gap-2">
-                                    <span class="flex size-7 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"><flux:icon name="settings-2" class="size-4" /></span>
+                                    <span class="flex size-7 items-center justify-center rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"><flux:icon name="ellipsis-horizontal-circle" class="size-4" /></span>
                                     <h4 class="text-[10px] font-black uppercase tracking-wider text-zinc-500">Opções e observações</h4>
                                 </div>
                                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
