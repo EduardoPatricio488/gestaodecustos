@@ -1331,8 +1331,10 @@ test('salary contract history button opens all monthly payments for editing', fu
     Livewire::test(IncomeHub::class)
         ->assertSee('Ver histórico de salários')
         ->call('openSalaryPaymentHistory', $salary->id)
-        ->assertSet('salaryDetailsTab', 'payments')
-        ->assertSee('setSalaryDetailsTab')
+        ->assertSet('salaryPaymentHistoryContractId', $salary->id)
+        ->assertSet('salaryDetailsId', null)
+        ->assertSee('O que são os duodécimos?')
+        ->assertSee('Subsídio de alimentação')
         ->assertSee('setembro 2026')
         ->assertSee('outubro 2026')
         ->assertSee('Editar valores');
