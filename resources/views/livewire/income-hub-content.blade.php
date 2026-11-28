@@ -2829,6 +2829,16 @@
                                         <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">
                                             <div class="inline-flex items-center justify-end gap-1.5">
                                                 {{ number_format((float) $payment->net_received, 2, ',', ' ') }} €
+                                                @if($historyHasDuodecimos)
+                                                    <span class="group relative inline-flex">
+                                                        <span class="inline-flex size-5 items-center justify-center rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">
+                                                            <flux:icon name="percent" class="size-3" />
+                                                        </span>
+                                                        <span role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-48 whitespace-normal rounded-lg border border-indigo-200 bg-white p-2.5 text-left text-[10px] font-semibold leading-5 text-indigo-800 opacity-0 shadow-xl transition-opacity duration-150 group-hover:visible group-hover:opacity-100 dark:border-indigo-800 dark:bg-zinc-900 dark:text-indigo-200">
+                                                            Este salário inclui duodécimos de {{ (int) ($salaryPaymentHistoryContract->metadata['duodecimos_percentage'] ?? (($salaryPaymentHistoryContract->metadata['allowances_in_duodecimos'] ?? false) ? 100 : 0)) }}%.
+                                                        </span>
+                                                    </span>
+                                                @endif
                                                 <span class="group relative inline-flex">
                                                     <button type="button" aria-label="Ver cálculo do salário" class="inline-flex size-4 items-center justify-center rounded-full border border-zinc-300 text-[9px] font-black text-zinc-500 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800">i</button>
                                                     <span role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-64 whitespace-normal rounded-lg border border-zinc-200 bg-white p-3 text-left text-[10px] font-medium leading-5 text-zinc-700 opacity-0 shadow-xl transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
