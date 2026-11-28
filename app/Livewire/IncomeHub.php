@@ -2809,7 +2809,7 @@ class IncomeHub extends Component
 
         $salaryPaymentValue = fn (SalaryPayment $payment): float => round(
             (float) $payment->net_received
-                + (($payment->recurringIncome?->metadata['meal_allowance_destination'] ?? null) === 'meal_card'
+                + (($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card'
                     ? 0
                     : (float) $payment->meal_allowance),
             2
@@ -2950,13 +2950,11 @@ class IncomeHub extends Component
             fn (Income $income) => (float) ($income->amount_converted ?? $income->amount)
         );
         $bankTransactionsTotal += (float) $bankReceivedSalaryPayments->sum(function (SalaryPayment $payment): float {
-            if ((float) $payment->bank_balance_amount > 0) {
-                return (float) $payment->bank_balance_amount;
-            }
+            $mainAmount = (float) $payment->bank_balance_amount > 0
+                ? (float) $payment->bank_balance_amount
+                : max(0, (float) $payment->net_received - (($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card' ? (float) $payment->meal_allowance : 0));
 
-            $mealCard = ($payment->recurringIncome?->metadata['meal_allowance_destination'] ?? null) === 'meal_card';
-
-            return max(0, (float) $payment->net_received - ($mealCard ? (float) $payment->meal_allowance : 0));
+            return $mainAmount + (float) $payment->meal_allowance_bank_balance_amount;
         });
         $bankTransactionsTotal = round($bankTransactionsTotal, 2);
 
@@ -3112,7 +3110,7 @@ class IncomeHub extends Component
         $thisMonthPaidSalaryNet = (float) $paidSalaryPayments->sum(function (SalaryPayment $payment): float {
             // O subsídio já está incluído no líquido quando é pago em cartão.
             $contract = RecurringIncome::find($payment->recurring_income_id);
-            $mealCard = ($contract?->metadata['meal_allowance_destination'] ?? null) === 'meal_card';
+            $mealCard = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card';
 
             return (float) $payment->net_received + ($mealCard ? 0 : (float) $payment->meal_allowance);
         });
