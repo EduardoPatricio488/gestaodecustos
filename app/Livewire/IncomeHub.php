@@ -1353,8 +1353,16 @@ class IncomeHub extends Component
     public function openSalaryPaymentHistory(int $id): void
     {
         $salary = $this->salaryDetailsContract($id);
-        app(SalaryPaymentAutomationService::class)->processSalaryPayment($salary);
-        app(SalaryPaymentAutomationService::class)->scheduleUpcomingSalaryPayment($salary, now()->addMonthNoOverflow()->startOfMonth());
+        $automation = app(SalaryPaymentAutomationService::class);
+        $automation->processSalaryPayment($salary);
+
+        // Garante que os três meses seguintes aparecem como pagamentos pendentes.
+        for ($monthOffset = 1; $monthOffset <= 3; $monthOffset++) {
+            $automation->scheduleUpcomingSalaryPayment(
+                $salary,
+                now()->addMonthsNoOverflow($monthOffset)->startOfMonth()
+            );
+        }
 
         $this->salaryDetailsId = null;
         $this->salaryPaymentHistoryContractId = $salary->id;
