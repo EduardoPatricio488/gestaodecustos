@@ -2939,9 +2939,9 @@ class IncomeHub extends Component
             ->where('workspace_id', $workspaceId)
             ->where('user_id', $user->id)
             ->whereIn('recurring_income_id', $salaryContractIds)
-            ->orderByDesc('payment_year')
-            ->orderByDesc('payment_month')
-            ->orderByDesc('paid_at')
+            ->orderBy('payment_year')
+            ->orderBy('payment_month')
+            ->orderBy('paid_at')
             ->get();
 
         $projectedSalaryHistoryExtras = $salaryExtraIncomes
