@@ -1424,6 +1424,12 @@ class IncomeHub extends Component
         $salary = $this->salaryDetailsContract((int) $salaryId);
         $payment = $this->salaryPaymentsQuery($salary)->findOrFail($paymentId);
 
+        if ($payment->status !== 'paid') {
+            $this->dispatch('toast', variant: 'error', text: 'Só podes editar pagamentos que já foram recebidos.');
+
+            return;
+        }
+
         $this->editingSalaryPaymentId = $payment->id;
         $this->salaryPaymentForm = [
             'payment_month' => (int) $payment->payment_month,
@@ -1485,6 +1491,15 @@ class IncomeHub extends Component
         abort_unless($salaryId, 404);
         $salary = $this->salaryDetailsContract((int) $salaryId);
         $payment = $this->salaryPaymentsQuery($salary)->findOrFail($this->editingSalaryPaymentId);
+
+        if ($payment->status !== 'paid') {
+            $this->editingSalaryPaymentId = null;
+            $this->salaryPaymentForm = [];
+            $this->dispatch('toast', variant: 'error', text: 'Só podes editar pagamentos que já foram recebidos.');
+
+            return;
+        }
+
         DB::transaction(function () use ($payment, $salary): void {
             $salaryMetadata = $salary->metadata ?? [];
             $salaryMetadata['meal_allowance_destination'] = $this->salaryPaymentForm['meal_allowance_destination'] ?? 'meal_card';
