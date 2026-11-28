@@ -3105,11 +3105,10 @@ class IncomeHub extends Component
             ->where('status', 'paid')
             ->whereMonth('paid_at', $thisMonth->month)
             ->whereYear('paid_at', $thisMonth->year)
-            ->get(['recurring_income_id', 'net_received', 'meal_allowance']);
+            ->get(['recurring_income_id', 'net_received', 'meal_allowance', 'meal_allowance_destination']);
 
         $thisMonthPaidSalaryNet = (float) $paidSalaryPayments->sum(function (SalaryPayment $payment): float {
             // O subsídio já está incluído no líquido quando é pago em cartão.
-            $contract = RecurringIncome::find($payment->recurring_income_id);
             $mealCard = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card';
 
             return (float) $payment->net_received + ($mealCard ? 0 : (float) $payment->meal_allowance);
