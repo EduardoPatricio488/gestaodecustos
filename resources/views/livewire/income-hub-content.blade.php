@@ -1236,7 +1236,7 @@
                 <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Composição dos valores</h4><p class="text-[10px] text-zinc-400">Valores em euros (€)</p></div>
             </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                @foreach(['salary_base_gross' => 'Salário bruto','allowances_duodecimos' => 'Duodécimos','other_complements' => 'Outros complementos','meal_allowance' => 'Subsídio de alimentação','social_security' => 'Segurança Social','irs' => 'IRS','other_deductions' => 'Outras deduções','net_received' => 'Valor líquido recebido','bank_balance_amount' => 'Valor lançado na conta'] as $field => $label)
+                @foreach(['salary_base_gross' => 'Salário bruto','allowances_duodecimos' => 'Duodécimos','meal_allowance' => 'Subsídio de alimentação','social_security' => 'Segurança Social','irs' => 'IRS','net_received' => 'Valor líquido recebido','bank_balance_amount' => 'Valor lançado na conta'] as $field => $label)
                     <label class="block min-w-0 text-[10px] font-bold text-zinc-500">{{ $label }}
                         <div class="relative mt-1">
                             <input type="number" min="0" step="0.01" wire:model="salaryPaymentForm.{{ $field }}" class="h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 pl-3 pr-8 text-sm font-bold tabular-nums text-zinc-900 transition hover:border-zinc-300 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:focus:bg-zinc-800">
@@ -2887,7 +2887,7 @@
                 <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Composição dos valores</h4><p class="text-[10px] text-zinc-400">Valores em euros (€)</p></div>
             </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                @foreach(['salary_base_gross' => 'Salário bruto','allowances_duodecimos' => 'Duodécimos','other_complements' => 'Outros complementos','meal_allowance' => 'Subsídio de alimentação','social_security' => 'Segurança Social','irs' => 'IRS','other_deductions' => 'Outras deduções','net_received' => 'Valor líquido recebido','bank_balance_amount' => 'Valor lançado na conta'] as $field => $label)
+                @foreach(['salary_base_gross' => 'Salário bruto','allowances_duodecimos' => 'Duodécimos','meal_allowance' => 'Subsídio de alimentação','social_security' => 'Segurança Social','irs' => 'IRS','net_received' => 'Valor líquido recebido','bank_balance_amount' => 'Valor lançado na conta'] as $field => $label)
                     <label class="block min-w-0 text-[10px] font-bold text-zinc-500">{{ $label }}
                         <div class="relative mt-1">
                             <input type="number" min="0" step="0.01" wire:model="salaryPaymentForm.{{ $field }}" class="h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 pl-3 pr-8 text-sm font-bold tabular-nums text-zinc-900 transition hover:border-zinc-300 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:focus:bg-zinc-800">
