@@ -1,3 +1,4 @@
+<div wire:key="income-source-modals-root">
 {{-- MODAL: NOVA RENDA / IMOBILIÁRIO                               --}}
 {{-- ══════════════════════════════════════════════════════════════ --}}
 <div
@@ -620,3 +621,5 @@
 </div>
 
 
+
+</div>
