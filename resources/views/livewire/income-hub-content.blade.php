@@ -2796,8 +2796,8 @@
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
-                                <?php if ($historyAllPayments->isNotEmpty()) { ?>
-                                <?php foreach ($historyAllPayments as $payment) { ?>
+                                @if($historyAllPayments->isNotEmpty())
+                                @foreach($historyAllPayments as $payment)
                                     @php
                                         $historyPaymentDate = \Carbon\Carbon::create($payment->payment_year, $payment->payment_month);
                                         $legacyMealBankId = (int) ($salaryPaymentHistoryContract->metadata['meal_bank_account_id'] ?? 0);
@@ -2857,7 +2857,7 @@
                                         </td>
                                         
                                     </tr>
-<?php if ((int) $editingSalaryPaymentId === (int) $payment->id) { ?>
+@if((int) $editingSalaryPaymentId === (int) $payment->id)
                                     <tr wire:key="salary-payment-inline-editor-{{ $payment->id }}">
                                         <td colspan="6" class="p-0">
                                                 <div class="bg-indigo-50/50 p-3 dark:bg-indigo-950/20">
@@ -2957,12 +2957,13 @@
                                                  </div>
                                         </td>
                                     </tr>
-                                    <?php } ?>
-                                <?php } else { ?>
+                                    @endif
+                                @endforeach
+                                @else
                                     <tr>
                                         <td colspan="6" class="px-4 py-10 text-center text-sm text-zinc-500">Ainda não existem pagamentos recebidos registados.</td>
                                     </tr>
-                                <?php } ?>
+                                @endif
                             </tbody>
                         </table>
                     </div>
