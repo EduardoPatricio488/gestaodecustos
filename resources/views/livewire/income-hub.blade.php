@@ -1,3 +1,4 @@
+<div wire:key="income-hub-component-root">
 <div class="{{ $dashboardMode ? '' : 'space-y-10 pb-20' }}">
 
     @if($dashboardMode)
@@ -2805,3 +2806,4 @@
     @endunless
 
 </div> {{-- FECHA A DIV RAIZ DO FICHEIRO --}}
+</div>
