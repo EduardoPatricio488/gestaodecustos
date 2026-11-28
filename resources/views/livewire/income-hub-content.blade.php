@@ -2801,7 +2801,7 @@
                                             ->sum(fn ($extra) => (float) ($extra->amount_converted ?? $extra->amount));
                                     @endphp
                                     <tr class="{{ $payment->status === 'paid' ? 'bg-emerald-50/70 text-emerald-950 dark:bg-emerald-950/20 dark:text-emerald-100' : 'bg-orange-50/70 text-orange-950 dark:bg-orange-950/20 dark:text-orange-100' }}">
-                                        <td class="whitespace-nowrap px-4 py-3 font-bold capitalize"><div class="flex items-center justify-between gap-3"><span>{{ $historyPaymentDate->translatedFormat('F Y') }}</span><button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" aria-label="Expandir campos editáveis" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-indigo-950"><flux:icon name="chevron-down" class="size-4" /></button></div></td>
+                                        <td class="whitespace-nowrap px-4 py-3 font-bold capitalize"><div class="flex items-center justify-between gap-3"><span>{{ $historyPaymentDate->translatedFormat('F Y') }}</span><button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" aria-label="Expandir ou recolher campos editáveis" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition duration-200 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-indigo-950"><flux:icon name="chevron-down" class="size-4 transition-transform duration-300 ease-in-out" x-bind:class="{ 'rotate-180': $wire.editingSalaryPaymentId === {{ $payment->id }} }" /></button></div></td>
                                         <td class="whitespace-nowrap px-4 py-3 text-xs {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ $payment->paid_at ? $payment->paid_at->format('d/m/Y') : $salaryPaymentHistoryContract->paymentDateInMonth($historyPaymentDate)->format('d/m/Y') }}</td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right"><span class="text-base font-black tabular-nums {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format($historyPaymentTotal, 2, ',', ' ') }} €</span><span class="ml-2 inline-flex size-7 items-center justify-center rounded-full {{ $payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300' }}" title="{{ $payment->status === 'paid' ? 'Recebido' : 'Pendente' }}" aria-label="{{ $payment->status === 'paid' ? 'Recebido' : 'Pendente' }}"><flux:icon name="{{ $payment->status === 'paid' ? 'check' : 'clock' }}" class="size-4" /></span></td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</td>
@@ -2813,9 +2813,20 @@
                                         </td>
                                         
                                     </tr>
-                                    @if($editingSalaryPaymentId === $payment->id)
-                                        <tr wire:key="salary-payment-inline-editor-{{ $payment->id }}">
-                                            <td colspan="6" class="bg-indigo-50/50 p-3 dark:bg-indigo-950/20">
+                                    <tr wire:key="salary-payment-inline-editor-{{ $payment->id }}">
+                                        <td colspan="6" class="p-0">
+                                            <div
+                                                x-cloak
+                                                x-show="$wire.editingSalaryPaymentId === {{ $payment->id }}"
+                                                x-transition:enter="transition ease-out duration-300"
+                                                x-transition:enter-start="opacity-0 -translate-y-3 max-h-0"
+                                                x-transition:enter-end="opacity-100 translate-y-0 max-h-[1200px]"
+                                                x-transition:leave="transition ease-in duration-250"
+                                                x-transition:leave-start="opacity-100 translate-y-0 max-h-[1200px]"
+                                                x-transition:leave-end="opacity-0 -translate-y-2 max-h-0"
+                                                class="overflow-hidden"
+                                            >
+                                                <div class="bg-indigo-50/50 p-3 dark:bg-indigo-950/20">
 <form
     wire:submit.prevent="saveSalaryPayment"
     class="w-full rounded-xl border border-indigo-200 bg-white dark:border-indigo-900 dark:bg-zinc-950"
@@ -2905,9 +2916,10 @@
         </button>
     </footer>
        
-                                            </td>
-                                        </tr>
-                                    @endif
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
                                 @empty
                                     <tr>
                                         <td colspan="6" class="px-4 py-10 text-center text-sm text-zinc-500">Ainda não existem pagamentos recebidos registados.</td>
