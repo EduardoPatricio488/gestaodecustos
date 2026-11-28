@@ -2819,6 +2819,15 @@
                                         $historyCalculatedNet = $historyGross + $historyDuodecimos + $historyComplements - $historySocialSecurity - $historyIrs - $historyOtherDeductions;
                                         $historySalaryBankName = ($legacyMealDestination ? $salaryPaymentHistoryContract->bankAccount?->name : $payment->bankAccount?->name) ?? 'Conta bancária não identificada';
                                         $historyMealBankName = $payment->mealAllowanceBankAccount?->name;
+                                        $historyMealDailyRate = (float) data_get($salaryPaymentHistoryContract->metadata ?? [], 'meal_allowance', 0);
+                                        $historyMealWorkingDays = (int) data_get($salaryPaymentHistoryContract->metadata ?? [], 'working_days', 0);
+                                        if (preg_match('/\\((\\d+)\\s+dias úteis\\)/u', (string) $payment->notes, $mealDaysMatch)) {
+                                            $historyMealWorkingDays = (int) $mealDaysMatch[1];
+                                        }
+                                        $historyMealExpected = round($historyMealDailyRate * $historyMealWorkingDays, 2);
+                                        $historyMealCalculationMatches = $historyMealDailyRate > 0
+                                            && $historyMealWorkingDays > 0
+                                            && abs($historyMealExpected - (float) $payment->meal_allowance) < 0.01;
                                         $historyHasDuodecimos = (float) $payment->allowances_duodecimos > 1;
                                         $historyExtrasTotal = ($historyExtrasByMonth->get($historyPaymentDate->format('Y-m')) ?? collect())
                                             ->sum(fn ($extra) => (float) ($extra->amount_converted ?? $extra->amount));
@@ -2877,14 +2886,23 @@
                                             <span class="inline-flex items-center justify-end gap-1.5">
                                                 {{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €
                                                 <span x-data="{ open: false, position: '', showTip() { const r = this.$refs.trigger.getBoundingClientRect(); this.position = 'top:' + Math.min(r.bottom + 8, window.innerHeight - 190) + 'px;left:' + Math.max(12, Math.min(r.left - 280, window.innerWidth - 340)) + 'px'; this.open = !this.open; } }" class="inline-flex">
-                                                    <button x-ref="trigger" type="button" @click.stop="showTip()" @keydown.escape.window="open = false" :aria-expanded="open" aria-label="Ver conta de destino do subsídio de alimentação" class="inline-flex size-5 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-[10px] font-black text-amber-700 shadow-sm transition hover:scale-110 hover:border-amber-300 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-900">i</button>
+                                                    <button x-ref="trigger" type="button" @click.stop="showTip()" @keydown.escape.window="open = false" :aria-expanded="open" aria-label="Ver cálculo do subsídio de alimentação" class="inline-flex size-5 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-[10px] font-black text-amber-700 shadow-sm transition hover:scale-110 hover:border-amber-300 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-900">i</button>
                                                     <template x-teleport="body">
-                                                        <div x-show="open" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1 scale-95" x-transition:enter-end="opacity-100 translate-y-0 scale-100" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 scale-95" @click.outside="open = false" :style="position" class="fixed z-[99999] w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-amber-200 bg-white p-4 text-left font-normal normal-case tracking-normal shadow-2xl shadow-amber-950/15 dark:border-amber-900 dark:bg-zinc-900">
-                                                            <div class="mb-2 flex items-center gap-2">
-                                                                <span class="flex size-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"><flux:icon name="credit-card" class="size-4" /></span>
-                                                                <p class="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">Destino do subsídio</p>
+                                                        <div x-show="open" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1 scale-95" x-transition:enter-end="opacity-100 translate-y-0 scale-100" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 scale-95" @click.outside="open = false" :style="position" class="fixed z-[99999] w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-amber-200 bg-white p-4 text-left font-normal normal-case tracking-normal shadow-2xl shadow-amber-950/15 dark:border-amber-900 dark:bg-zinc-900">
+                                                            <div class="mb-3 flex items-center gap-2">
+                                                                <span class="flex size-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"><flux:icon name="calculator" class="size-4" /></span>
+                                                                <p class="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">Cálculo do subsídio</p>
                                                             </div>
-                                                            <p class="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">{{ $historyMealDestination === 'meal_card' ? 'Cartão de refeição' : 'Conta bancária: '.($historyMealBankName ?: 'Conta bancária não identificada') }}</p>
+                                                            <div class="space-y-2 text-xs">
+                                                                @if($historyMealCalculationMatches)
+                                                                    <div class="flex justify-between gap-3"><span class="text-zinc-500">Valor por dia</span><strong class="tabular-nums text-zinc-800 dark:text-zinc-100">{{ number_format($historyMealDailyRate, 2, ',', ' ') }} €</strong></div>
+                                                                    <div class="flex justify-between gap-3"><span class="text-zinc-500">Dias úteis considerados</span><strong class="tabular-nums text-zinc-800 dark:text-zinc-100">{{ $historyMealWorkingDays }}</strong></div>
+                                                                    <div class="rounded-xl bg-amber-50 p-2.5 dark:bg-amber-950/40"><p class="text-[10px] font-semibold text-amber-800 dark:text-amber-200"> {{ number_format($historyMealDailyRate, 2, ',', ' ') }} € × {{ $historyMealWorkingDays }} dias</p><p class="mt-1 text-base font-black tabular-nums text-amber-700 dark:text-amber-300">= {{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</p></div>
+                                                                @else
+                                                                    <div class="rounded-xl bg-zinc-50 p-2.5 dark:bg-zinc-800/70"><p class="text-[10px] leading-relaxed text-zinc-600 dark:text-zinc-300">Montante registado para este pagamento. O valor diário e os dias úteis não ficaram guardados de forma suficiente para reconstruir o cálculo.</p><p class="mt-1 text-base font-black tabular-nums text-zinc-800 dark:text-zinc-100">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</p></div>
+                                                                @endif
+                                                                <div class="border-t border-zinc-200 pt-2 dark:border-zinc-700"><p class="mb-1 text-[10px] font-black uppercase tracking-wider text-zinc-500">Destino do valor</p><p class="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">{{ $historyMealDestination === 'meal_card' ? 'Cartão de refeição' : 'Conta bancária: '.($historyMealBankName ?: 'Conta bancária não identificada') }}</p></div>
+                                                            </div>
                                                         </div>
                                                     </template>
                                                 </span>
