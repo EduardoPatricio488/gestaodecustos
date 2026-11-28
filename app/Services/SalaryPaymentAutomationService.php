@@ -76,6 +76,8 @@ class SalaryPaymentAutomationService
             if ($payment?->status === 'paid') {
                 if ($payment->is_automatic && $partialMonth) {
                     $previousBalanceAmount = (float) $payment->bank_balance_amount;
+                $previousMealAccountId = $payment->meal_allowance_bank_account_id;
+                $previousMealBalanceAmount = (float) $payment->meal_allowance_bank_balance_amount;
                     $payment->salary_base_gross = $partialMonth['salary_gross'];
                     $payment->social_security = $partialMonth['social_security'];
                     $payment->irs = $partialMonth['irs'];
@@ -215,6 +217,31 @@ class SalaryPaymentAutomationService
                 }
 
                 $payment->bank_balance_amount = $targetBalanceAmount;
+
+                $targetMealBalanceAmount = ($payment->meal_allowance_destination ?? 'meal_card') === 'bank'
+                    && $payment->meal_allowance_bank_account_id
+                    ? round(max(0, (float) $payment->meal_allowance), 2)
+                    : 0;
+                if ($previousMealAccountId === $payment->meal_allowance_bank_account_id && $payment->meal_allowance_bank_account_id) {
+                    $mealDelta = round($targetMealBalanceAmount - $previousMealBalanceAmount, 2);
+                    if ($mealDelta > 0) {
+                        BankAccount::withoutGlobalScopes()->where('workspace_id', $salary->workspace_id)
+                            ->whereKey($payment->meal_allowance_bank_account_id)->increment('balance', $mealDelta);
+                    } elseif ($mealDelta < 0) {
+                        BankAccount::withoutGlobalScopes()->where('workspace_id', $salary->workspace_id)
+                            ->whereKey($payment->meal_allowance_bank_account_id)->decrement('balance', abs($mealDelta));
+                    }
+                } else {
+                    if ($previousMealAccountId && $previousMealBalanceAmount > 0) {
+                        BankAccount::withoutGlobalScopes()->where('workspace_id', $salary->workspace_id)
+                            ->whereKey($previousMealAccountId)->decrement('balance', $previousMealBalanceAmount);
+                    }
+                    if ($payment->meal_allowance_bank_account_id && $targetMealBalanceAmount > 0) {
+                        BankAccount::withoutGlobalScopes()->where('workspace_id', $salary->workspace_id)
+                            ->whereKey($payment->meal_allowance_bank_account_id)->increment('balance', $targetMealBalanceAmount);
+                    }
+                }
+                $payment->meal_allowance_bank_balance_amount = $targetMealBalanceAmount;
                 $payment->save();
 
                 return true;
