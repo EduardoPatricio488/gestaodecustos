@@ -2662,7 +2662,7 @@
     </footer>
 
 @endunless
-    @if(!$dashboardMode && ($salaryPaymentHistoryContract ?? null))
+    @if(isset($salaryPaymentHistoryPayments) && isset($salaryPaymentHistoryContract) && $salaryPaymentHistoryContract)
         @php
             $historyMeta = $salaryPaymentHistoryContract->metadata ?? [];
             $historyDuodecimosPercentage = (int) ($historyMeta['duodecimos_percentage'] ?? (($historyMeta['allowances_in_duodecimos'] ?? false) ? 100 : 0));
