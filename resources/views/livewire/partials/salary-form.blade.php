@@ -148,18 +148,37 @@
                             <p class="text-[10px] text-zinc-500">Recebidos por inteiro nos meses correspondentes; não incluídos na estimativa mensal.</p>
                         @endunless
                         @if($recAllowancesInDuodecimos)
-                            <label for="duodecimos-start-{{ $this->getId() }}" class="block text-xs font-bold text-zinc-700 dark:text-zinc-200">
-                                Contar duodécimos a partir de
-                            </label>
-                            <input id="duodecimos-start-{{ $this->getId() }}" type="date" wire:model.live="recDuodecimosStartDate"
-                                aria-describedby="duodecimos-start-help-{{ $this->getId() }}"
-                                class="h-11 w-full rounded-xl border border-sky-200 bg-white px-3 text-sm text-zinc-900 dark:border-sky-900/50 dark:bg-zinc-800 dark:text-white sm:max-w-xs">
-                            <p id="duodecimos-start-help-{{ $this->getId() }}" class="text-xs text-zinc-600 dark:text-zinc-300">
-                                Opcional. Conta a partir do primeiro pagamento nessa data ou depois dela. Vazio aplica os duodécimos desde o início do contrato.
-                            </p>
-                            @error('recDuodecimosStartDate')
-                                <p role="alert" class="text-xs text-red-700 dark:text-red-300">{{ $message }}</p>
-                            @enderror
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <div class="space-y-1">
+                                    <label for="duodecimos-start-{{ $this->getId() }}" class="block text-xs font-bold text-zinc-700 dark:text-zinc-200">
+                                        Data de início dos duodécimos
+                                    </label>
+                                    <input id="duodecimos-start-{{ $this->getId() }}" type="date" wire:model.live="recDuodecimosStartDate"
+                                        aria-describedby="duodecimos-start-help-{{ $this->getId() }}"
+                                        class="h-11 w-full rounded-xl border border-sky-200 bg-white px-3 text-sm text-zinc-900 dark:border-sky-900/50 dark:bg-zinc-800 dark:text-white">
+                                    <p id="duodecimos-start-help-{{ $this->getId() }}" class="text-[10px] text-zinc-600 dark:text-zinc-300">
+                                        Só são incluídos nos pagamentos cuja data seja igual ou posterior à data escolhida. Se ficar vazio, contam desde o início do contrato.
+                                    </p>
+                                    @error('recDuodecimosStartDate')
+                                        <p role="alert" class="text-xs text-red-700 dark:text-red-300">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                                <div class="space-y-1">
+                                    <label for="duodecimos-percentage-{{ $this->getId() }}" class="block text-xs font-bold text-zinc-700 dark:text-zinc-200">
+                                        Percentagem dos subsídios a dividir
+                                    </label>
+                                    <div class="relative">
+                                        <input id="duodecimos-percentage-{{ $this->getId() }}" type="number" min="1" max="100" step="1"
+                                            wire:model.live="recDuodecimosPercentage"
+                                            class="h-11 w-full rounded-xl border border-sky-200 bg-white px-3 pr-9 text-sm font-bold text-zinc-900 dark:border-sky-900/50 dark:bg-zinc-800 dark:text-white">
+                                        <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-zinc-500">%</span>
+                                    </div>
+                                    <p class="text-[10px] text-zinc-600 dark:text-zinc-300">Ex.: 50% divide metade dos subsídios em 12 meses; 100% divide a totalidade.</p>
+                                    @error('recDuodecimosPercentage')
+                                        <p role="alert" class="text-xs text-red-700 dark:text-red-300">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                            </div>
                             <p class="text-xs font-bold text-sky-700 dark:text-sky-300">
                                 Acréscimo bruto mensal: + {{ number_format($this->configuredMonthlyDuodecimos, 2, ',', ' ') }} €
                             </p>
