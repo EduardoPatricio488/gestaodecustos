@@ -35,7 +35,20 @@ class NotificationService
             $monthLabel = Carbon::create($payment->payment_year, $payment->payment_month, 1)->locale('pt_PT')->translatedFormat('F Y');
             $title = "Salário recebido: {$salaryName} — {$monthLabel}";
 
-            if (AppNotification::where('user_id', $user->id)->where('title', $title)->exists()) {
+            // O centro de notificações só permite navegação para caminhos relativos.
+            // Usar route() sem absolute evita que o URL completo seja rejeitado.
+            $link = route('hub.incomes', ['salary_history' => $payment->recurring_income_id], false);
+
+            $notification = AppNotification::where('user_id', $user->id)
+                ->where('title', $title)
+                ->first();
+
+            if ($notification) {
+                // Corrige também notificações já existentes que tenham sido guardadas com URL absoluto.
+                if ($notification->link !== $link) {
+                    $notification->update(['link' => $link]);
+                }
+
                 continue;
             }
 
@@ -49,7 +62,7 @@ class NotificationService
                 'title' => $title,
                 'message' => $message,
                 'type' => 'success',
-                'link' => route('hub.incomes', ['salary_history' => $payment->recurring_income_id]),
+                'link' => $link,
             ]);
         }
     }
