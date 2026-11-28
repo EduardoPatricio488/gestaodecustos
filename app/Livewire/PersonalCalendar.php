@@ -1129,7 +1129,7 @@ class PersonalCalendar extends Component
             ->get();
         $salaryPaymentEvents = $salaryPayments->flatMap(function (SalaryPayment $payment) use ($start) {
             $metadata = $payment->recurringIncome?->metadata ?? [];
-            $mealCardAllowance = ($metadata['meal_allowance_destination'] ?? null) === 'meal_card'
+            $mealCardAllowance = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card'
                 ? (float) $payment->meal_allowance
                 : 0;
             $salaryAmount = round(max(0, (float) $payment->net_received - $mealCardAllowance), 2);
@@ -1232,7 +1232,7 @@ class PersonalCalendar extends Component
                     'payday_deposit_amount' => $payment && ($payment->status === 'paid'
                         || ! array_key_exists('duodecimos_start_date', $metadata)
                         || (float) $payment->allowances_duodecimos === $income->duodecimosOn($paymentDate))
-                        ? round(max(0, (float) $payment->net_received - (($metadata['meal_allowance_destination'] ?? null) === 'meal_card' ? (float) $payment->meal_allowance : 0)), 2)
+                        ? round(max(0, (float) $payment->net_received - (($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card' ? (float) $payment->meal_allowance : 0)), 2)
                         : round($netSalary + (($metadata['meal_allowance_destination'] ?? null) === 'meal_card' ? 0 : $mealAllowance), 2),
                     'payday_paid' => $payment && $payment->status === 'paid' && $payment->paid_at && $payment->paid_at->toDateString() <= now()->toDateString(),
                     'payday_in_balance' => $payment && (float) $payment->bank_balance_amount > 0,
@@ -1674,7 +1674,7 @@ class PersonalCalendar extends Component
             ->whereDate('paid_at', '<=', $today)
             ->get()
             ->sum(function (SalaryPayment $payment): float {
-                $mealCard = ($payment->recurringIncome?->metadata['meal_allowance_destination'] ?? null) === 'meal_card';
+                $mealCard = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card';
 
                 return max(0, (float) $payment->net_received - ($mealCard ? (float) $payment->meal_allowance : 0));
             });
