@@ -2901,9 +2901,9 @@ class IncomeHub extends Component
             : null;
         $salaryPaymentHistoryPayments = $salaryPaymentHistoryContract
             ? $this->salaryPaymentsQuery($salaryPaymentHistoryContract)
-                ->orderByDesc('payment_year')
-                ->orderByDesc('payment_month')
-                ->orderByDesc('id')
+                ->orderBy('payment_year')
+                ->orderBy('payment_month')
+                ->orderBy('id')
                 ->get()
             : collect();
 
@@ -2915,7 +2915,7 @@ class IncomeHub extends Component
             ? $netPayCalculator->calculateEmployment($salaryDetails->metadata ?? [], $salaryDetailsDuodecimos)
             : [];
         $salaryPayments = $salaryDetails
-            ? $this->salaryPaymentsQuery($salaryDetails)->orderByDesc('payment_year')->orderByDesc('payment_month')->get()
+            ? $this->salaryPaymentsQuery($salaryDetails)->orderBy('payment_year')->orderBy('payment_month')->orderBy('id')->get()
             : collect();
         $salaryDocuments = $salaryDetails
             ? $this->salaryDocumentsQuery($salaryDetails)->latest()->get()
