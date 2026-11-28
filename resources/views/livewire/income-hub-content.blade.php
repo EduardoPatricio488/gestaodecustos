@@ -2782,7 +2782,7 @@
                     </div>
                 </header>
 
-                <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+                <div class="min-h-0 flex-1 overflow-y-hidden p-4 sm:p-5">
                     <div class="overflow-x-auto rounded-xl border border-zinc-200 dark:border-zinc-800">
                         <table class="w-full min-w-[980px] text-left text-sm">
                             <thead class="bg-zinc-50 text-[10px] font-black uppercase tracking-wider text-zinc-500 dark:bg-zinc-900">
