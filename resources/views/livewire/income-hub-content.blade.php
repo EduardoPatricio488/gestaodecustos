@@ -266,7 +266,7 @@
             </article>
 
             {{-- CARTÃO BANCÁRIO: SUBSÍDIO DE ALIMENTAÇÃO --}}
-            <article role="button" tabindex="0" aria-label="Consultar histórico do subsídio de alimentação" @click="showMealHistory = true" @keydown.enter.prevent="showMealHistory = true" @keydown.space.prevent="showMealHistory = true" class="group relative isolate min-h-56 cursor-pointer overflow-hidden rounded-[1.6rem] border border-emerald-300/20 bg-gradient-to-br from-[#075443] via-[#06382f] to-[#031e1a] p-6 text-white shadow-2xl shadow-emerald-950/25 transition-all duration-500 hover:-translate-y-1 hover:border-emerald-300/60 hover:shadow-emerald-950/40 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-zinc-950 motion-reduce:transition-none sm:p-7">
+            <article role="button" tabindex="0" aria-label="Consultar histórico do sub. alimentação" @click="showMealHistory = true" @keydown.enter.prevent="showMealHistory = true" @keydown.space.prevent="showMealHistory = true" class="group relative isolate min-h-56 cursor-pointer overflow-hidden rounded-[1.6rem] border border-emerald-300/20 bg-gradient-to-br from-[#075443] via-[#06382f] to-[#031e1a] p-6 text-white shadow-2xl shadow-emerald-950/25 transition-all duration-500 hover:-translate-y-1 hover:border-emerald-300/60 hover:shadow-emerald-950/40 focus:outline-none focus:ring-2 focus:ring-emerald-400 focus:ring-offset-2 focus:ring-offset-zinc-950 motion-reduce:transition-none sm:p-7">
                 <div class="pointer-events-none absolute -right-12 -top-20 size-64 rounded-full border border-white/10 transition-transform duration-700 group-hover:-rotate-12 group-hover:scale-110"></div>
                 <div class="pointer-events-none absolute -right-2 -top-12 size-44 rounded-full border border-emerald-100/10"></div>
                 <div class="pointer-events-none absolute inset-0 bg-gradient-to-tr from-emerald-300/10 via-transparent to-white/5"></div>
@@ -301,14 +301,14 @@
                 </div>
                 <div class="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                        <div class="rounded-2xl border border-indigo-100 bg-indigo-50 p-4 dark:border-indigo-900/50 dark:bg-indigo-950/30"><p class="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-300">Projeção mensal</p><p class="mt-1 text-xl font-black tabular-nums text-zinc-900 dark:text-white">{{ number_format($projectedSalaryNetTotal, 2, ',', ' ') }} €</p><p class="mt-1 text-[10px] text-zinc-500">Salário líquido estimado, sem subsídio de alimentação</p></div>
+                        <div class="rounded-2xl border border-indigo-100 bg-indigo-50 p-4 dark:border-indigo-900/50 dark:bg-indigo-950/30"><p class="text-[10px] font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-300">Projeção mensal</p><p class="mt-1 text-xl font-black tabular-nums text-zinc-900 dark:text-white">{{ number_format($projectedSalaryNetTotal, 2, ',', ' ') }} €</p><p class="mt-1 text-[10px] text-zinc-500">Salário líquido estimado, sem sub. alimentação</p></div>
                         <div class="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/50"><p class="text-[10px] font-black uppercase tracking-wider text-zinc-500">Projeção anual</p><p class="mt-1 text-xl font-black tabular-nums text-zinc-900 dark:text-white">{{ number_format($projectedSalaryAnnualTotal, 2, ',', ' ') }} €</p><p class="mt-1 text-[10px] text-zinc-500">Estimativa dos próximos 12 meses</p></div>
                         <div class="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/50"><p class="text-[10px] font-black uppercase tracking-wider text-zinc-500">Registos de pagamento</p><p class="mt-1 text-xl font-black tabular-nums text-zinc-900 dark:text-white">{{ $projectedSalaryHistoryPayments->count() }}</p><p class="mt-1 text-[10px] text-zinc-500">Pagamentos guardados no histórico</p></div>
                     </div>
                     <div class="rounded-2xl border border-indigo-100 p-4 dark:border-indigo-900/50">
                         <h4 class="text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">Como é calculado este cartão?</h4>
                         <div class="mt-3 space-y-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-                            <p>O valor mensal soma o líquido estimado de cada contrato de trabalho ativo. Quando o subsídio de alimentação já está configurado separadamente, esse valor é retirado do montante do contrato para não ser contado duas vezes.</p>
+                            <p>O valor mensal soma o líquido estimado de cada contrato de trabalho ativo. Quando o sub. alimentação já está configurado separadamente, esse valor é retirado do montante do contrato para não ser contado duas vezes.</p>
                             <p>Acrescentam-se os serviços ou prémios do mês anterior que estejam marcados para integrar o salário deste mês. A estimativa anual apresentada no cartão corresponde ao valor mensal projetado × 12; não representa uma previsão de todos os subsídios anuais.</p>
                             <p><strong>Importante:</strong> uma projeção não significa que o dinheiro já tenha sido recebido. Para confirmar um recebimento, consulta o estado e a data de cada pagamento abaixo.</p>
                         </div>
@@ -330,7 +330,7 @@
                             <div class="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
                                 <div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-sm font-bold text-zinc-900 dark:text-white">{{ $payment->recurringIncome?->description ?? 'Pagamento salarial' }}</p><p class="mt-1 text-[10px] text-zinc-500">Período: {{ str_pad((string) $payment->payment_month, 2, '0', STR_PAD_LEFT) }}/{{ $payment->payment_year }} · {{ $payment->paid_at?->format('d/m/Y') ?? 'Sem data de pagamento' }}</p></div><span class="rounded-full px-2.5 py-1 text-[9px] font-black uppercase {{ $payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' }}">{{ $payment->status === 'paid' ? 'Pago' : 'Pendente' }}</span></div>
                                 <div class="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4"><div><p class="text-[10px] text-zinc-500">Salário bruto</p><p class="mt-1 font-semibold text-zinc-800 dark:text-zinc-200">{{ number_format((float) $payment->salary_base_gross, 2, ',', ' ') }} €</p></div><div><p class="text-[10px] text-zinc-500">Segurança Social</p><p class="mt-1 font-semibold text-zinc-800 dark:text-zinc-200">− {{ number_format((float) $payment->social_security, 2, ',', ' ') }} €</p></div><div><p class="text-[10px] text-zinc-500">IRS</p><p class="mt-1 font-semibold text-zinc-800 dark:text-zinc-200">− {{ number_format((float) $payment->irs, 2, ',', ' ') }} €</p></div><div><p class="text-[10px] text-zinc-500">Líquido recebido</p><p class="mt-1 font-black text-emerald-600 dark:text-emerald-300">{{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</p></div></div>
-                                <p class="mt-3 text-[10px] text-zinc-500">Subsídio de alimentação: {{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} € · Outros complementos: {{ number_format((float) $payment->other_complements, 2, ',', ' ') }} € · Descontos adicionais: {{ number_format((float) $payment->other_deductions, 2, ',', ' ') }} €</p>
+                                <p class="mt-3 text-[10px] text-zinc-500">Sub. alimentação: {{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} € · Outros complementos: {{ number_format((float) $payment->other_complements, 2, ',', ' ') }} € · Descontos adicionais: {{ number_format((float) $payment->other_deductions, 2, ',', ' ') }} €</p>
                                 @if($payment->notes && trim($payment->notes) !== 'Pagamento criado automaticamente pelo sistema.')<p class="mt-2 rounded-lg bg-zinc-50 p-2 text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Observação: {{ $payment->notes }}</p>@endif
                             </div>
                         @empty
@@ -354,7 +354,7 @@
         <div x-show="showMealHistory" x-cloak x-transition.opacity class="fixed inset-0 z-[100] flex items-center justify-center bg-zinc-950/80 p-3 backdrop-blur-sm sm:p-6" @click.self="showMealHistory = false" @keydown.escape.window="showMealHistory = false">
             <div x-show="showMealHistory" x-transition.scale class="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-700 dark:bg-zinc-900" @click.stop>
                 <div class="flex items-center justify-between gap-4 border-b border-zinc-100 bg-gradient-to-r from-emerald-50 to-white p-5 dark:border-zinc-800 dark:from-emerald-950/40 dark:to-zinc-900 sm:p-6">
-                    <div class="flex items-center gap-3"><span class="flex size-11 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/20"><flux:icon name="cake" class="size-5" /></span><div><h3 class="text-lg font-black text-zinc-900 dark:text-white">Histórico do subsídio de alimentação</h3><p class="text-xs text-zinc-500">Valores configurados e subsídios registados nos pagamentos</p></div></div>
+                    <div class="flex items-center gap-3"><span class="flex size-11 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-lg shadow-emerald-600/20"><flux:icon name="cake" class="size-5" /></span><div><h3 class="text-lg font-black text-zinc-900 dark:text-white">Histórico do sub. alimentação</h3><p class="text-xs text-zinc-500">Valores configurados e subsídios registados nos pagamentos</p></div></div>
                     <button type="button" @click="showMealHistory = false" class="rounded-xl p-2 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-white" aria-label="Fechar"><flux:icon name="x-mark" class="size-5" /></button>
                 </div>
                 <div class="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
@@ -366,7 +366,7 @@
                     <div class="rounded-2xl border border-emerald-100 p-4 dark:border-emerald-900/50">
                         <h4 class="text-xs font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Como é calculado este cartão?</h4>
                         <div class="mt-3 space-y-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-                            <p>O valor mensal é a soma do campo de subsídio de alimentação configurado em cada contrato ativo. Nos contratos MIND, por exemplo, o cálculo pode resultar do valor diário multiplicado pelos dias de trabalho elegíveis definidos no contrato.</p>
+                            <p>O valor mensal é a soma do campo de sub. alimentação configurado em cada contrato ativo. Nos contratos MIND, por exemplo, o cálculo pode resultar do valor diário multiplicado pelos dias de trabalho elegíveis definidos no contrato.</p>
                             <p>A estimativa anual apresentada no cartão usa 11 meses, assumindo que o subsídio não é pago no mês de férias. É uma estimativa de configuração e não uma confirmação de pagamento.</p>
                             <p>Quando o destino é cartão de refeição, o subsídio é apresentado separadamente do salário transferido para a conta bancária. O valor efetivamente pago deve ser confirmado no histórico salarial e no respetivo registo.</p>
                         </div>
@@ -386,11 +386,11 @@
                         <div><h4 class="text-xs font-black uppercase tracking-wider text-zinc-500">Histórico de subsídios registados</h4><p class="mt-1 text-[10px] text-zinc-500">Valores guardados nos registos mensais de salário, incluindo pagamentos pendentes.</p></div>
                         @forelse($projectedSalaryHistoryPayments as $payment)
                             <div class="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
-                                <div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-sm font-bold text-zinc-900 dark:text-white">{{ $payment->recurringIncome?->description ?? 'Subsídio de alimentação' }}</p><p class="mt-1 text-[10px] text-zinc-500">Período: {{ str_pad((string) $payment->payment_month, 2, '0', STR_PAD_LEFT) }}/{{ $payment->payment_year }} · {{ $payment->paid_at?->format('d/m/Y') ?? 'Sem data de pagamento' }}</p></div><span class="rounded-full px-2.5 py-1 text-[9px] font-black uppercase {{ $payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' }}">{{ $payment->status === 'paid' ? 'Pago' : 'Pendente' }}</span></div>
+                                <div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-sm font-bold text-zinc-900 dark:text-white">{{ $payment->recurringIncome?->description ?? 'Sub. alimentação' }}</p><p class="mt-1 text-[10px] text-zinc-500">Período: {{ str_pad((string) $payment->payment_month, 2, '0', STR_PAD_LEFT) }}/{{ $payment->payment_year }} · {{ $payment->paid_at?->format('d/m/Y') ?? 'Sem data de pagamento' }}</p></div><span class="rounded-full px-2.5 py-1 text-[9px] font-black uppercase {{ $payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' }}">{{ $payment->status === 'paid' ? 'Pago' : 'Pendente' }}</span></div>
                                 <div class="mt-3 flex flex-wrap items-end justify-between gap-3"><div><p class="text-[10px] text-zinc-500">Subsídio registado</p><p class="mt-1 text-lg font-black text-emerald-600 dark:text-emerald-300">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</p></div><p class="text-[10px] text-zinc-500">O estado indica se o pagamento salarial associado foi marcado como pago.</p></div>
                             </div>
                         @empty
-                            <p class="rounded-xl bg-zinc-50 p-4 text-xs text-zinc-500 dark:bg-zinc-800">Ainda não existem registos mensais de pagamento com subsídio de alimentação.</p>
+                            <p class="rounded-xl bg-zinc-50 p-4 text-xs text-zinc-500 dark:bg-zinc-800">Ainda não existem registos mensais de pagamento com sub. alimentação.</p>
                         @endforelse
                     </div>
                 </div>
@@ -438,7 +438,7 @@
                                 <span class="shrink-0 font-bold tabular-nums text-white">{{ number_format($thisMonthIncomeTotal, 2, ',', ' ') }} €</span>
                             </div>
                             <div class="flex items-start justify-between gap-3">
-                                <span class="text-zinc-300">Salário líquido + subsídio de alimentação</span>
+                                <span class="text-zinc-300">Salário líquido + sub. alimentação</span>
                                 <span class="shrink-0 font-bold tabular-nums text-white">{{ number_format($thisMonthPaidSalaryTotal + $thisMonthPendingSalaryTotal, 2, ',', ' ') }} €</span>
                             </div>
                             <div class="flex items-start justify-between gap-3">
@@ -689,7 +689,7 @@
             <span class="mt-4 grid grid-cols-2 gap-3">
                 <span><span class="block text-[9px] font-bold uppercase text-zinc-400">Bruto mensal</span><span class="text-sm font-bold text-zinc-800 dark:text-zinc-100">{{ number_format((float) ($fixedMeta['salary_gross'] ?? 0), 2, ',', ' ') }} €</span></span>
                 <span><span class="block text-[9px] font-bold uppercase text-zinc-400">Líquido estimado</span><span class="text-sm font-bold text-emerald-600">{{ number_format((float) ($fixed->estimated_salary_amount ?? $fixed->amount), 2, ',', ' ') }} €</span></span>
-                <span><span class="block text-[9px] font-bold uppercase text-zinc-400">Subsídio de alimentação</span><span class="text-sm font-bold text-amber-600">{{ number_format($mealTotal, 2, ',', ' ') }} €/mês</span></span>
+                <span><span class="block text-[9px] font-bold uppercase text-zinc-400">Sub. alimentação</span><span class="text-sm font-bold text-amber-600">{{ number_format($mealTotal, 2, ',', ' ') }} €/mês</span></span>
                 <span><span class="block text-[9px] font-bold uppercase text-zinc-400">Contrato · início</span><span class="text-sm font-bold text-zinc-800 dark:text-zinc-100">{{ $contractLabels[$fixedMeta['contract_type'] ?? ''] ?? 'Não indicado' }} · {{ ! empty($fixedMeta['start_date']) ? \Carbon\Carbon::parse($fixedMeta['start_date'])->format('d/m/Y') : '—' }}</span></span>
             </span>
             <span class="mt-4 flex items-center justify-between border-t border-zinc-100 pt-3 text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:border-zinc-800 dark:text-indigo-300">
@@ -798,7 +798,7 @@
                         </span>
                         @if($mealAllowanceMonthly > 0)
                             <p class="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
-                                Subsídio de alimentação: {{ number_format($mealAllowanceMonthly, 2, ',', ' ') }}€/mês{{ $hasSeparateMealCard ? ' (somado ao total)' : ' (incluído no líquido)' }}
+                                Sub. alimentação: {{ number_format($mealAllowanceMonthly, 2, ',', ' ') }}€/mês{{ $hasSeparateMealCard ? ' (somado ao total)' : ' (incluído no líquido)' }}
                             </p>
                         @endif
                         @if($salaryAddedThisMonth > 0)
@@ -851,7 +851,7 @@
                             <div class="mb-3 flex items-center justify-between gap-2">
                                 <span class="text-[9px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">Subs. Alimentação</span>
                                 <div x-data="{ open: false }" @click.outside="open = false" @keydown.escape.window="open = false" class="relative">
-                                    <button type="button" @click.stop="open = !open" :aria-expanded="open" aria-label="Explicação do subsídio de alimentação" class="flex size-6 items-center justify-center rounded-full bg-white text-[11px] font-black text-amber-600 shadow-sm hover:bg-amber-100 dark:bg-zinc-900 dark:hover:bg-amber-900">i</button>
+                                    <button type="button" @click.stop="open = !open" :aria-expanded="open" aria-label="Explicação do sub. alimentação" class="flex size-6 items-center justify-center rounded-full bg-white text-[11px] font-black text-amber-600 shadow-sm hover:bg-amber-100 dark:bg-zinc-900 dark:hover:bg-amber-900">i</button>
                                     <span x-show="open" x-cloak role="tooltip" class="absolute right-0 top-full z-30 mt-2 w-56 rounded-xl bg-zinc-900 px-3 py-2 text-left text-[10px] font-medium normal-case leading-relaxed text-white shadow-xl">Estimativa mensal: valor diário do subsídio multiplicado pelos dias trabalhados.</span>
                                 </div>
                             </div>
@@ -1158,14 +1158,14 @@
                     @endif
                     @if($salaryPaymentForm)
                         <form wire:submit.prevent="saveSalaryPayment" class="mb-5 grid grid-cols-1 gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/20 sm:grid-cols-2 lg:grid-cols-4">
-                            <label class="block text-[10px] font-bold text-zinc-500">Destino do subsídio de alimentação
+                            <label class="block text-[10px] font-bold text-zinc-500">Destino do sub. alimentação
                     <select wire:model="salaryPaymentForm.meal_allowance_destination" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
                         <option value="meal_card">Cartão de refeição</option>
                         @foreach($this->bankAccounts as $account)
                             <option value="bank:{{ $account->id }}">Conta bancária — {{ $account->name }}</option>
                         @endforeach
                     </select>
-                    <span class="mt-1 block text-[9px] font-normal text-zinc-400">Define onde é creditado o subsídio de alimentação.</span>
+                    <span class="mt-1 block text-[9px] font-normal text-zinc-400">Define onde é creditado o sub. alimentação.</span>
                 </label>
                 @foreach(['salary_base_gross' => 'Salário bruto', 'allowances_duodecimos' => 'Duodécimos', 'other_complements' => 'Complementos', 'social_security' => 'Segurança Social', 'irs' => 'IRS', 'other_deductions' => 'Outros descontos', 'meal_allowance' => 'Subsídio alimentação', 'net_received' => 'Líquido recebido'] as $field => $label)
                                 <label class="text-[9px] font-bold uppercase text-zinc-500">{{ $label }} (€)<input type="number" min="0" step="0.01" wire:model="salaryPaymentForm.{{ $field }}" class="mt-1 h-10 w-full rounded-lg border-zinc-200 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-900"></label>
@@ -1230,7 +1230,7 @@
                 <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Composição dos valores</h4><p class="text-[10px] text-zinc-400">Valores em euros (€)</p></div>
             </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                @foreach(['salary_base_gross' => 'Salário bruto','allowances_duodecimos' => 'Duodécimos','meal_allowance' => 'Subsídio de alimentação','social_security' => 'Segurança Social','irs' => 'IRS','net_received' => 'Valor líquido recebido','bank_balance_amount' => 'Valor lançado na conta'] as $field => $label)
+                @foreach(['salary_base_gross' => 'Salário bruto','allowances_duodecimos' => 'Duodécimos','meal_allowance' => 'Sub. alimentação','social_security' => 'Segurança Social','irs' => 'IRS','net_received' => 'Valor líquido recebido','bank_balance_amount' => 'Valor lançado na conta'] as $field => $label)
                     <label class="block min-w-0 text-[10px] font-bold text-zinc-500">{{ $label }}
                         <div class="relative mt-1">
                             <input type="number" min="0" step="0.01" wire:model="salaryPaymentForm.{{ $field }}" class="h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 pl-3 pr-8 text-sm font-bold tabular-nums text-zinc-900 transition hover:border-zinc-300 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:focus:bg-zinc-800">
@@ -2790,7 +2790,7 @@
                                     <th class="px-4 py-3">Mês</th>
                                     <th class="px-4 py-3">Data</th>
                                     <th class="px-4 py-3 text-right">Salário</th>
-                                    <th class="px-4 py-3 text-right">Subsídio de alimentação</th>
+                                    <th class="px-4 py-3 text-right">Sub. alimentação</th>
                                     <th class="px-4 py-3 text-right">Extras / prémios</th>
                                     <th class="px-4 py-3 text-center">Duodécimos</th>
                                     <th class="px-4 py-3 text-right">Total</th>
@@ -2878,7 +2878,7 @@
                                                         <span class="block">IRS: − {{ number_format($historyIrs, 2, ',', ' ') }} €</span>
                                                         <span class="block">Outras deduções: − {{ number_format($historyOtherDeductions, 2, ',', ' ') }} €</span>
                                                         <span class="block font-semibold">Salário líquido registado: {{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</span>
-                                                        <span class="block">Subsídio de alimentação: + {{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Sub. alimentação: + {{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</span>
                                                         <span class="mt-1 block border-t border-zinc-200 pt-1 font-black dark:border-zinc-700">Total: {{ number_format($historyPaymentTotal, 2, ',', ' ') }} €</span>
                                                         <span class="mt-1 block text-indigo-600 dark:text-indigo-300">Salário depositado em: {{ $historySalaryBankName }}</span>
                                                         @if($historyMealDestination === 'bank')
@@ -2944,9 +2944,9 @@
                 <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Composição dos valores</h4><p class="text-[10px] text-zinc-400">Valores em euros (€)</p></div>
             </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                @foreach(['salary_base_gross' => 'Salário bruto','allowances_duodecimos' => 'Duodécimos','meal_allowance' => 'Subsídio de alimentação','social_security' => 'Segurança Social','irs' => 'IRS','net_received' => 'Valor líquido recebido','bank_balance_amount' => 'Valor lançado na conta'] as $field => $label)
+                @foreach(['salary_base_gross' => 'Salário bruto','allowances_duodecimos' => 'Duodécimos','meal_allowance' => 'Sub. alimentação','social_security' => 'Segurança Social','irs' => 'IRS','net_received' => 'Valor líquido recebido','bank_balance_amount' => 'Valor lançado na conta'] as $field => $label)
                     @if($field === 'meal_allowance')
-                        <label class="block min-w-0 text-[10px] font-bold text-zinc-500">Destino do subsídio de alimentação
+                        <label class="block min-w-0 text-[10px] font-bold text-zinc-500">Destino do sub. alimentação
                             <select wire:model="salaryPaymentForm.meal_allowance_destination" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
                                 <option value="meal_card">Cartão de refeição</option>
                                 @foreach($this->bankAccounts as $account)
@@ -3008,7 +3008,7 @@
                             <p class="mt-1 text-xl font-black tabular-nums text-emerald-800 dark:text-emerald-200">{{ number_format($historyTotalSalary, 2, ',', ' ') }} €</p>
                         </div>
                         <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
-                            <p class="text-[9px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">Total de subsídio de alimentação</p>
+                            <p class="text-[9px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">Total de sub. alimentação</p>
                             <p class="mt-1 text-xl font-black tabular-nums text-amber-800 dark:text-amber-200">{{ number_format($historyTotalSubsidy, 2, ',', ' ') }} €</p>
                         </div>
                         <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/20">
