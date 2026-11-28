@@ -2835,9 +2835,6 @@
 @if($payment->status === 'paid' && (int) $editingSalaryPaymentId === (int) $payment->id)
                                     <tr wire:key="salary-payment-inline-editor-{{ $payment->id }}">
                                         <td colspan="6" class="p-0">
-                                            <div
-                                                :style="expandedSalaryPaymentId === {{ $payment->id }} ? 'grid-template-rows: 1fr' : 'grid-template-rows: 0fr'"
-                                            >
                                                 <div class="bg-indigo-50/50 p-3 dark:bg-indigo-950/20">
 <form
     wire:submit.prevent="saveSalaryPayment"
