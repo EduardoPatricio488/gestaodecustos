@@ -1504,6 +1504,12 @@ class IncomeHub extends Component
                 'net_received' => $this->salaryPaymentForm['net_received'],
                 'notes' => $this->salaryPaymentForm['notes'] ?? null,
             ]);
+
+            if ($nextIsAutomatic) {
+                $sameAutomaticAccount = $wasAutomatic && (int) $previousAccountId === (int) $nextAccountId;
+                $payment->bank_balance_amount = $sameAutomaticAccount ? $previousBankAmount : 0;
+            }
+
             $payment->save();
             $this->syncAutomaticSalaryPaymentBalance($payment, $salary);
         });
