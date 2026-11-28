@@ -2794,23 +2794,7 @@
                                     <th class="px-4 py-3">Mês</th>
                                     <th class="px-4 py-3">Data</th>
                                     <th class="px-4 py-3 text-right">Salário</th>
-                                    <th class="px-4 py-3 text-right">
-                                        <span class="inline-flex items-center justify-end gap-1.5">
-                                            Sub. alimentação
-                                            <span x-data="{ open: false, position: '', showTip() { const r = this.$refs.trigger.getBoundingClientRect(); this.position = 'top:' + Math.min(r.bottom + 8, window.innerHeight - 190) + 'px;left:' + Math.max(12, Math.min(r.left - 280, window.innerWidth - 340)) + 'px'; this.open = !this.open; } }" class="inline-flex">
-                                                <button x-ref="trigger" type="button" @click.stop="showTip()" @keydown.escape.window="open = false" :aria-expanded="open" aria-label="Informação sobre o subsídio de alimentação" class="inline-flex size-4 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-[9px] font-black text-amber-700 transition hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300">i</button>
-                                                <template x-teleport="body">
-                                                    <div x-show="open" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1 scale-95" x-transition:enter-end="opacity-100 translate-y-0 scale-100" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 scale-95" @click.outside="open = false" :style="position" class="fixed z-[99999] w-80 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-amber-200 bg-white p-4 text-left font-normal normal-case tracking-normal shadow-2xl shadow-amber-950/15 dark:border-amber-900 dark:bg-zinc-900">
-                                                        <div class="mb-2 flex items-center gap-2">
-                                                            <span class="flex size-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"><flux:icon name="credit-card" class="size-4" /></span>
-                                                            <p class="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">Subsídio de alimentação</p>
-                                                        </div>
-                                                        <p class="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">Este valor corresponde ao subsídio de alimentação deste pagamento. É apresentado separadamente do salário líquido e é creditado no cartão de refeição ou na conta bancária, conforme o destino configurado. A coluna Total soma o salário líquido com este subsídio.</p>
-                                                    </div>
-                                                </template>
-                                            </span>
-                                        </span>
-                                    </th>
+                                    <th class="px-4 py-3 text-right">Sub. alimentação</th>
                                     <th class="px-4 py-3 text-right">Extras / prémios</th>
                                     <th class="px-4 py-3 text-left">Total</th>
                                 </tr>
@@ -2889,7 +2873,23 @@
                                             </div>
                                             <span class="mt-1 block text-[9px] font-medium text-zinc-500 dark:text-zinc-400">Conta: {{ $historySalaryBankName }}</span>
                                         </td>
-                                        <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €<span class="mt-1 block text-[9px] font-medium text-zinc-500 dark:text-zinc-400">{{ $historyMealDestination === 'meal_card' ? 'Cartão de refeição' : 'Conta: '.($historyMealBankName ?: 'Conta bancária') }}</span></td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">
+                                            <span class="inline-flex items-center justify-end gap-1.5">
+                                                {{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €
+                                                <span x-data="{ open: false, position: '', showTip() { const r = this.$refs.trigger.getBoundingClientRect(); this.position = 'top:' + Math.min(r.bottom + 8, window.innerHeight - 190) + 'px;left:' + Math.max(12, Math.min(r.left - 280, window.innerWidth - 340)) + 'px'; this.open = !this.open; } }" class="inline-flex">
+                                                    <button x-ref="trigger" type="button" @click.stop="showTip()" @keydown.escape.window="open = false" :aria-expanded="open" aria-label="Ver conta de destino do subsídio de alimentação" class="inline-flex size-5 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-[10px] font-black text-amber-700 shadow-sm transition hover:scale-110 hover:border-amber-300 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-900">i</button>
+                                                    <template x-teleport="body">
+                                                        <div x-show="open" x-cloak x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-1 scale-95" x-transition:enter-end="opacity-100 translate-y-0 scale-100" x-transition:leave="transition ease-in duration-150" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0 scale-95" @click.outside="open = false" :style="position" class="fixed z-[99999] w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-amber-200 bg-white p-4 text-left font-normal normal-case tracking-normal shadow-2xl shadow-amber-950/15 dark:border-amber-900 dark:bg-zinc-900">
+                                                            <div class="mb-2 flex items-center gap-2">
+                                                                <span class="flex size-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"><flux:icon name="credit-card" class="size-4" /></span>
+                                                                <p class="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">Destino do subsídio</p>
+                                                            </div>
+                                                            <p class="text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">{{ $historyMealDestination === 'meal_card' ? 'Cartão de refeição' : 'Conta bancária: '.($historyMealBankName ?: 'Conta bancária não identificada') }}</p>
+                                                        </div>
+                                                    </template>
+                                                </span>
+                                            </span>
+                                        </td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $historyExtrasTotal > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-zinc-400' }}">{{ number_format((float) $historyExtrasTotal, 2, ',', ' ') }} €</td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right">
                                             <span class="inline-flex items-center justify-end gap-1.5 text-base font-black tabular-nums {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">
