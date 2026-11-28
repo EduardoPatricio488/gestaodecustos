@@ -12,6 +12,9 @@ class SalaryPayment extends Model
         'user_id',
         'workspace_id',
         'bank_account_id',
+        'meal_allowance_bank_account_id',
+        'meal_allowance_destination',
+        'meal_allowance_bank_balance_amount',
         'payment_month',
         'payment_year',
         'salary_base_gross',
@@ -39,6 +42,7 @@ class SalaryPayment extends Model
         'meal_allowance' => 'decimal:2',
         'net_received' => 'decimal:2',
         'bank_balance_amount' => 'decimal:2',
+        'meal_allowance_bank_balance_amount' => 'decimal:2',
         'paid_at' => 'date',
         'is_automatic' => 'boolean',
     ];
@@ -61,5 +65,10 @@ class SalaryPayment extends Model
     public function bankAccount(): BelongsTo
     {
         return $this->belongsTo(BankAccount::class);
+    }
+
+    public function mealAllowanceBankAccount(): BelongsTo
+    {
+        return $this->belongsTo(BankAccount::class, 'meal_allowance_bank_account_id');
     }
 }
