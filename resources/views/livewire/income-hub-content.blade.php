@@ -2727,7 +2727,7 @@
                                     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                                         <label class="block text-[10px] font-bold text-zinc-500">Mês
                                             <select wire:model="salaryPaymentForm.payment_month" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
-                                                @foreach(range(1, 12) as $month)<option value="{{ $month }}">{{ \\Carbon\\Carbon::create()->month($month)->translatedFormat('F') }}</option>@endforeach
+                                                @foreach(range(1, 12) as $month)<option value="{{ $month }}">{{ \Carbon\Carbon::create()->month($month)->translatedFormat('F') }}</option>@endforeach
                                             </select>
                                         </label>
                                         <label class="block text-[10px] font-bold text-zinc-500">Ano
