@@ -200,7 +200,6 @@
             <section class="relative w-full max-w-2xl max-h-[85vh] overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
                 <header class="flex items-center justify-between gap-4 border-b border-zinc-200 p-5 dark:border-zinc-800">
                     <div><p class="text-[10px] font-black uppercase tracking-widest text-brand-600">Histórico de pagamentos</p><h3 class="mt-1 text-xl font-black text-zinc-900 dark:text-white">{{ $paymentHistoryTitle }}</h3><p class="mt-1 text-xs text-zinc-500">{{ $paymentHistoryCount }} ciclo(s) desde o início até hoje</p></div>
-                    <button type="button" wire:click="closePaymentHistory" class="rounded-xl p-2 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"><flux:icon name="x-mark" class="size-5" /></button>
                 </header>
                 <div class="border-b border-zinc-100 bg-emerald-50/70 px-5 py-4 dark:border-zinc-800 dark:bg-emerald-500/5">
                     <p class="text-[10px] font-black uppercase tracking-widest text-emerald-700 dark:text-emerald-400">Total estimado gasto desde o início</p>
