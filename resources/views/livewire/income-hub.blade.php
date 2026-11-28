@@ -1,3 +1,4 @@
+<div>
 @if($salaryPaymentHistoryContract)
     @php
         $historyMeta = $salaryPaymentHistoryContract->metadata ?? [];
@@ -2804,3 +2805,4 @@
 
 @endunless
 </div> {{-- FECHA A DIV RAIZ DO FICHEIRO --}}
+</div>
