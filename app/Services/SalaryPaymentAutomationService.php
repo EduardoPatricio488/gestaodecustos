@@ -40,9 +40,16 @@ class SalaryPaymentAutomationService
         return $this->ensureMonthlyPayment($salary->id, $date?->copy() ?? now());
     }
 
-    private function ensureMonthlyPayment(int $salaryId, CarbonInterface $date): bool
+    public function scheduleUpcomingSalaryPayment(RecurringIncome $salary, ?CarbonInterface $date = null): bool
     {
-        return DB::transaction(function () use ($salaryId, $date): bool {
+        $targetDate = $date?->copy() ?? now()->addMonthNoOverflow()->startOfMonth();
+
+        return $this->ensureMonthlyPayment($salary->id, $targetDate, true);
+    }
+
+    private function ensureMonthlyPayment(int $salaryId, CarbonInterface $date, bool $forcePending = false): bool
+    {
+        return DB::transaction(function () use ($salaryId, $date, $forcePending): bool {
             $salary = RecurringIncome::withoutGlobalScopes()
                 ->whereKey($salaryId)
                 ->lockForUpdate()
@@ -53,7 +60,7 @@ class SalaryPaymentAutomationService
             }
 
             $paymentDate = $salary->paymentDateInMonth($date);
-            $due = $date->greaterThanOrEqualTo($paymentDate);
+            $due = ! $forcePending && $date->greaterThanOrEqualTo($paymentDate);
             $payment = SalaryPayment::query()
                 ->where('recurring_income_id', $salary->id)
                 ->where('payment_year', $date->year)
