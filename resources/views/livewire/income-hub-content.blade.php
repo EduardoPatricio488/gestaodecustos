@@ -1075,7 +1075,7 @@
                 @elseif($salaryDetailsTab === 'composition')
                     <div class="overflow-x-auto rounded-2xl border border-zinc-200 dark:border-zinc-800">
                         <table class="w-full min-w-[32rem] text-sm">
-                            <tbody x-data="{ expandedSalaryPaymentId: $wire.entangle('editingSalaryPaymentId') }" class="divide-y divide-zinc-100 dark:divide-zinc-800">
+                            <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
                                 <tr><th class="p-4 text-left text-xs font-semibold text-zinc-500">Salário base bruto mensal</th><td class="p-4 text-right font-bold">{{ number_format($detailGross, 2, ',', ' ') }} €</td></tr>
                                 <tr><th class="p-4 text-left text-xs font-semibold text-zinc-500">Salário bruto anual estimado ({{ $detailAnnualPayments }} pagamentos)</th><td class="p-4 text-right font-bold">{{ number_format($detailGross * $detailAnnualPayments, 2, ',', ' ') }} €</td></tr>
                                 <tr><th class="p-4 text-left text-xs font-semibold text-zinc-500">Subsídio de férias</th><td class="p-4 text-right font-bold">{{ number_format(($detailMeta['holiday_allowance_same_as_salary'] ?? true) ? $detailGross : (float) ($detailMeta['holiday_allowance_gross'] ?? 0), 2, ',', ' ') }} €</td></tr>
@@ -1177,7 +1177,7 @@
                             <thead class="bg-zinc-50 text-[9px] uppercase text-zinc-500 dark:bg-zinc-800"><tr><th class="p-3">Mês</th><th class="p-3">Bruto</th><th class="p-3">SS</th><th class="p-3">IRS</th><th class="p-3">Alimentação</th><th class="p-3">Líquido</th><th class="p-3">Estado</th></tr></thead>
                             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
                                 @forelse($salaryPayments as $payment)
-                                    <tr><td class="p-3 font-semibold"><div class="flex items-center gap-2"><button type="button" @click="$wire.editingSalaryPaymentId === {{ $payment->id }} ? $wire.set('editingSalaryPaymentId', null) : $wire.openSalaryPaymentForm({{ $payment->id }})" aria-label="Expandir ou recolher edição do pagamento" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 transition-all duration-300 ease-in-out hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:text-zinc-300" :class="$wire.editingSalaryPaymentId === {{ $payment->id }} ? 'rotate-180 border-indigo-300 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40' : 'rotate-0'"><flux:icon name="chevron-down" class="size-4 transition-transform duration-300 ease-in-out" /></button><div>{{ \Carbon\Carbon::create($payment->payment_year, $payment->payment_month)->translatedFormat('F Y') }}<span class="block text-[9px] text-zinc-400">{{ $payment->paid_at?->format('d/m/Y') ?? 'Data prevista: '.$salaryDetails->day_of_month.'/'.str_pad((string) $payment->payment_month, 2, '0', STR_PAD_LEFT).'/'.$payment->payment_year }}</span>@if($payment->is_automatic)<span class="mt-1 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[8px] font-black uppercase text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300">Automático</span>@endif</div></div></td><td class="p-3">{{ number_format((float) $payment->salary_base_gross, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->social_security, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->irs, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</td><td class="p-3 font-bold">{{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</td><td class="p-3">{{ ['pending' => 'Pendente', 'paid' => 'Pago', 'late' => 'Atrasado'][$payment->status] ?? $payment->status }}</td></tr>
+                                    <tr><td class="p-3 font-semibold"><div class="flex items-center gap-2"><button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" wire:loading.attr="disabled" wire:target="openSalaryPaymentForm" aria-label="Expandir ou recolher edição do pagamento" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 transition-colors duration-150 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:text-zinc-300 {{ (int) $editingSalaryPaymentId === (int) $payment->id ? 'rotate-180 border-indigo-300 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40' : '' }}"><flux:icon name="chevron-down" class="size-4" /><div>{{ \Carbon\Carbon::create($payment->payment_year, $payment->payment_month)->translatedFormat('F Y') }}<span class="block text-[9px] text-zinc-400">{{ $payment->paid_at?->format('d/m/Y') ?? 'Data prevista: '.$salaryDetails->day_of_month.'/'.str_pad((string) $payment->payment_month, 2, '0', STR_PAD_LEFT).'/'.$payment->payment_year }}</span>@if($payment->is_automatic)<span class="mt-1 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[8px] font-black uppercase text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300">Automático</span>@endif</div></div></td><td class="p-3">{{ number_format((float) $payment->salary_base_gross, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->social_security, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->irs, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</td><td class="p-3 font-bold">{{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</td><td class="p-3">{{ ['pending' => 'Pendente', 'paid' => 'Pago', 'late' => 'Atrasado'][$payment->status] ?? $payment->status }}</td></tr>
                                     @if($payment->status === 'paid')
                                     @if($payment->notes && trim($payment->notes) !== 'Pagamento criado automaticamente pelo sistema.')
                                         <tr wire:key="salary-payment-note-{{ $payment->id }}" class="bg-amber-50/70 dark:bg-amber-950/20">
@@ -1186,6 +1186,7 @@
                                             </td>
                                         </tr>
                                     @endif
+@if((int) $editingSalaryPaymentId === (int) $payment->id)
                                     <tr wire:key="salary-payment-inline-editor-{{ $payment->id }}">
                                         <td colspan="7" class="bg-indigo-50/50 p-0">
                                             <div class="grid transition-[grid-template-rows] duration-500 ease-in-out" :style="$wire.editingSalaryPaymentId === {{ $payment->id }} ? 'grid-template-rows: 1fr' : 'grid-template-rows: 0fr'">
@@ -1211,7 +1212,6 @@
                 <span class="flex size-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"><flux:icon name="calendar-days" class="size-4" /></span>
                 <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Período e pagamento</h4><p class="text-[10px] text-zinc-400">Quando e onde foi recebido</p></div>
             </div>
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 <label class="block text-[10px] font-bold text-zinc-500">Mês
                     <select wire:model="salaryPaymentForm.payment_month" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
                         @foreach(range(1, 12) as $month)<option value="{{ $month }}">{{ \Carbon\Carbon::create()->month($month)->translatedFormat('F') }}</option>@endforeach
@@ -1272,11 +1272,9 @@
             <span wire:loading wire:target="saveSalaryPayment" class="inline-flex items-center gap-2"><span class="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>A guardar...</span>
         </button>
     </footer>
-       
-                                                </div>
-                                            </div>
                                         </td>
                                     </tr>
+                                    @endif
                                     @endif
                                 @empty
                                     <tr><td colspan="7" class="p-8 text-center text-zinc-500">Ainda não existem pagamentos registados.</td></tr>
@@ -2815,7 +2813,7 @@
                                             ->sum(fn ($extra) => (float) ($extra->amount_converted ?? $extra->amount));
                                     @endphp
                                     <tr class="{{ $payment->status === 'paid' ? 'bg-emerald-50/70 text-emerald-950 dark:bg-emerald-950/20 dark:text-emerald-100' : 'bg-orange-50/70 text-orange-950 dark:bg-orange-950/20 dark:text-orange-100' }}">
-                                        <td class="whitespace-nowrap px-4 py-3 font-bold capitalize"><div class="flex items-center justify-between gap-3"><span>{{ $historyPaymentDate->translatedFormat('F Y') }}</span>@if($payment->status === 'paid')<button type="button" @click="expandedSalaryPaymentId = expandedSalaryPaymentId === {{ $payment->id }} ? null : {{ $payment->id }}; if (expandedSalaryPaymentId === {{ $payment->id }}) $wire.openSalaryPaymentForm({{ $payment->id }})" :aria-expanded="expandedSalaryPaymentId === {{ $payment->id }}" aria-label="Editar pagamento recebido" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition-all duration-300 ease-out hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-indigo-950"><flux:icon name="chevron-down" class="size-4 transition-transform duration-300 ease-out" x-bind:class="{ 'rotate-180': expandedSalaryPaymentId === {{ $payment->id }} }" /></button>@else<span class="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2 py-1 text-[9px] font-semibold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400" title="Os meses previstos não podem ser editados"><flux:icon name="lock-closed" class="size-3" /> Previsto</span>@endif</div></td>
+                                        <td class="whitespace-nowrap px-4 py-3 font-bold capitalize"><div class="flex items-center justify-between gap-3"><span>{{ $historyPaymentDate->translatedFormat('F Y') }}</span>@if($payment->status === 'paid')<button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" wire:loading.attr="disabled" wire:target="openSalaryPaymentForm" aria-expanded="{{ (int) $editingSalaryPaymentId === (int) $payment->id ? 'true' : 'false' }}" aria-label="Editar pagamento recebido" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition-colors duration-150 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-indigo-950 {{ (int) $editingSalaryPaymentId === (int) $payment->id ? 'rotate-180 border-indigo-300 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40' : '' }}"><flux:icon name="chevron-down" class="size-4" />@else<span class="inline-flex items-center gap-1 rounded-lg bg-zinc-100 px-2 py-1 text-[9px] font-semibold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400" title="Os meses previstos não podem ser editados"><flux:icon name="lock-closed" class="size-3" /> Previsto</span>@endif</div></td>
                                         <td class="whitespace-nowrap px-4 py-3 text-xs {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ $payment->paid_at ? $payment->paid_at->format('d/m/Y') : $salaryPaymentHistoryContract->paymentDateInMonth($historyPaymentDate)->format('d/m/Y') }}</td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right"><span class="text-base font-black tabular-nums {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format($historyPaymentTotal, 2, ',', ' ') }} €</span><span class="ml-2 inline-flex size-7 items-center justify-center rounded-full {{ $payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300' }}" title="{{ $payment->status === 'paid' ? 'Recebido' : 'Pendente' }}" aria-label="{{ $payment->status === 'paid' ? 'Recebido' : 'Pendente' }}"><flux:icon name="{{ $payment->status === 'paid' ? 'check' : 'clock' }}" class="size-4" /></span><span class="mt-1 block text-[9px] font-medium text-zinc-500 dark:text-zinc-400">{{ $historyMealDestination === 'meal_card' ? 'Transferência bancária' : 'Transferência bancária + alimentação' }}</span></td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €<span class="mt-1 block text-[9px] font-medium text-zinc-500 dark:text-zinc-400">{{ $historyMealDestination === 'meal_card' ? 'Cartão de refeição' : 'Conta bancária' }}</span></td>
@@ -2834,6 +2832,7 @@
                                             </td>
                                         </tr>
                                     @endif
+@if($payment->status === 'paid' && (int) $editingSalaryPaymentId === (int) $payment->id)
                                     <tr wire:key="salary-payment-inline-editor-{{ $payment->id }}">
                                         <td colspan="6" class="p-0">
                                             <div
@@ -2863,7 +2862,6 @@
                 <span class="flex size-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"><flux:icon name="calendar-days" class="size-4" /></span>
                 <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Período e pagamento</h4><p class="text-[10px] text-zinc-400">Quando e onde foi recebido</p></div>
             </div>
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
                 <label class="block text-[10px] font-bold text-zinc-500">Mês
                     <select wire:model="salaryPaymentForm.payment_month" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
                         @foreach(range(1, 12) as $month)<option value="{{ $month }}">{{ \Carbon\Carbon::create()->month($month)->translatedFormat('F') }}</option>@endforeach
@@ -2933,11 +2931,9 @@
             <span wire:loading wire:target="saveSalaryPayment" class="inline-flex items-center gap-2"><span class="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>A guardar...</span>
         </button>
     </footer>
-       
-                                                </div>
-                                            </div>
                                         </td>
                                     </tr>
+                                    @endif
                                 @empty
                                     <tr>
                                         <td colspan="6" class="px-4 py-10 text-center text-sm text-zinc-500">Ainda não existem pagamentos recebidos registados.</td>
