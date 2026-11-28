@@ -49,7 +49,7 @@ class NotificationService
                 'title' => $title,
                 'message' => $message,
                 'type' => 'success',
-                'link' => route('hub.incomes'),
+                'link' => route('hub.incomes', ['salary_history' => $payment->recurring_income_id]),
             ]);
         }
     }
