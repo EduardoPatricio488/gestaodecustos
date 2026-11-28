@@ -973,6 +973,147 @@
 
 @include('livewire.partials.unlinked-extra-incomes')
 
+
+@if($salaryPaymentHistoryContract)
+    @php
+        $historyMeta = $salaryPaymentHistoryContract->metadata ?? [];
+        $historyDuodecimosPercentage = (int) ($historyMeta['duodecimos_percentage'] ?? (($historyMeta['allowances_in_duodecimos'] ?? false) ? 100 : 0));
+        $historyDuodecimosStart = $historyMeta['duodecimos_start_date'] ?? null;
+        $historyMealDestination = $historyMeta['meal_allowance_destination'] ?? 'same';
+        $historyPaidPayments = $salaryPaymentHistoryPayments->where('status', 'paid');
+        $historyMealTotal = (float) $salaryPaymentHistoryPayments->sum('meal_allowance');
+        $historyDuodecimosTotal = (float) $salaryPaymentHistoryPayments->sum('allowances_duodecimos');
+        $historyReceivedTotal = (float) $historyPaidPayments->sum(function ($payment) use ($historyMealDestination) {
+            return (float) $payment->net_received + ($historyMealDestination === 'meal_card' ? 0 : (float) $payment->meal_allowance);
+        });
+    @endphp
+    <div class="fixed inset-0 z-[150] flex items-center justify-center bg-zinc-950/75 p-3 backdrop-blur-md sm:p-6"
+         role="dialog" aria-modal="true" aria-label="Histórico de pagamentos salariais">
+        <button type="button" wire:click="closeSalaryPaymentHistory" class="absolute inset-0 h-full w-full cursor-default" aria-label="Fechar histórico"></button>
+        <section class="relative z-10 flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-[1.75rem] border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
+            <header class="flex shrink-0 items-center justify-between gap-4 border-b border-zinc-100 p-5 dark:border-zinc-800 sm:p-6">
+                <div class="min-w-0">
+                    <p class="text-[9px] font-black uppercase tracking-[0.2em] text-indigo-600 dark:text-indigo-300">Registos recebidos</p>
+                    <h2 class="mt-1 truncate text-xl font-black text-zinc-900 dark:text-white sm:text-2xl">{{ $salaryPaymentHistoryContract->description }}</h2>
+                    <p class="mt-1 text-xs text-zinc-500">Histórico de salário e subsídio de alimentação registado para esta empresa.</p>
+                </div>
+                <button type="button" wire:click="closeSalaryPaymentHistory" aria-label="Fechar histórico" class="shrink-0 rounded-xl p-2 text-zinc-500 transition hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                    <flux:icon name="x-mark" class="size-5" />
+                </button>
+            </header>
+
+            <div class="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+                        <p class="text-[9px] font-black uppercase tracking-widest text-emerald-700 dark:text-emerald-300">Total recebido · registos pagos</p>
+                        <p class="mt-1 text-2xl font-black text-emerald-700 dark:text-emerald-300">{{ number_format($historyReceivedTotal, 2, ',', ' ') }} €</p>
+                    </div>
+                    <div class="rounded-2xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/20">
+                        <p class="text-[9px] font-black uppercase tracking-widest text-indigo-700 dark:text-indigo-300">Subsídio de alimentação registado</p>
+                        <p class="mt-1 text-2xl font-black text-indigo-700 dark:text-indigo-300">{{ number_format($historyMealTotal, 2, ',', ' ') }} €</p>
+                        <p class="mt-1 text-[10px] text-indigo-700/80 dark:text-indigo-300/80">{{ $historyMealDestination === 'meal_card' ? 'Carregado em cartão de refeição' : 'Registado separadamente do salário líquido' }}</p>
+                    </div>
+                    <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
+                        <p class="text-[9px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-300">Duodécimos registados</p>
+                        <p class="mt-1 text-2xl font-black text-amber-700 dark:text-amber-300">{{ number_format($historyDuodecimosTotal, 2, ',', ' ') }} €</p>
+                        <p class="mt-1 text-[10px] text-amber-700/80 dark:text-amber-300/80">{{ $historyDuodecimosPercentage }}% configurados no contrato</p>
+                    </div>
+                </div>
+
+                <section class="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 dark:border-amber-900/40 dark:bg-amber-950/20">
+                    <div class="flex items-start gap-3">
+                        <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"><flux:icon name="info" class="size-4" /></span>
+                        <div class="min-w-0">
+                            <h3 class="text-xs font-black uppercase tracking-widest text-amber-800 dark:text-amber-200">O que são os duodécimos?</h3>
+                            <p class="mt-2 text-xs leading-5 text-zinc-700 dark:text-zinc-300">Em Portugal, o subsídio de férias e o subsídio de Natal podem ser pagos por inteiro nos períodos habituais ou divididos em 12 partes mensais. Quando escolhes duodécimos, recebes todos os meses uma parte desses subsídios juntamente com o salário.</p>
+                            <ul class="mt-3 space-y-1.5 text-xs leading-5 text-zinc-700 dark:text-zinc-300">
+                                <li><strong>100%</strong> — os dois subsídios são totalmente distribuídos pelos 12 meses.</li>
+                                <li><strong>50%</strong> — metade dos subsídios é distribuída mensalmente; a parte restante é paga nos períodos habituais.</li>
+                                <li><strong>0%</strong> — não recebes duodécimos mensais; os subsídios são pagos separadamente.</li>
+                            </ul>
+                            <p class="mt-3 text-[11px] leading-5 text-amber-900 dark:text-amber-200">Neste contrato: {{ $historyDuodecimosPercentage }}% dos subsídios em duodécimos@if($historyDuodecimosStart) a partir de {{ \Carbon\Carbon::parse($historyDuodecimosStart)->format('d/m/Y') }}@else desde o início do contrato@endif. O valor apresentado em cada registo é a componente de duodécimos guardada no processamento salarial.</p>
+                        </div>
+                    </div>
+                </section>
+
+                @if($editingSalaryPaymentId && $salaryPaymentForm)
+                    <form wire:submit.prevent="saveSalaryPayment" class="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/20">
+                        <div class="mb-3 flex items-center justify-between gap-3">
+                            <h3 class="text-xs font-black uppercase tracking-widest text-indigo-700 dark:text-indigo-300">Editar registo de pagamento</h3>
+                            <button type="button" wire:click="$set('editingSalaryPaymentId', null)" class="text-xs font-bold text-zinc-500 hover:text-zinc-900 dark:hover:text-white">Cancelar edição</button>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            @foreach(['salary_base_gross' => 'Salário bruto', 'allowances_duodecimos' => 'Duodécimos', 'other_complements' => 'Complementos', 'social_security' => 'Segurança Social', 'irs' => 'IRS', 'other_deductions' => 'Outros descontos', 'meal_allowance' => 'Subsídio alimentação', 'net_received' => 'Líquido recebido'] as $field => $label)
+                                <label class="text-[9px] font-bold uppercase text-zinc-500">{{ $label }} (€)
+                                    <input type="number" min="0" step="0.01" wire:model="salaryPaymentForm.{{ $field }}" class="mt-1 h-10 w-full rounded-lg border-zinc-200 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                                </label>
+                            @endforeach
+                        </div>
+                        <label class="mt-3 block text-[9px] font-bold uppercase text-zinc-500">Notas
+                            <textarea wire:model="salaryPaymentForm.notes" rows="2" class="mt-1 w-full rounded-lg border-zinc-200 bg-white text-sm dark:border-zinc-700 dark:bg-zinc-900"></textarea>
+                        </label>
+                        <div class="mt-3 flex justify-end">
+                            <button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-[10px] font-black uppercase tracking-widest text-white hover:bg-indigo-700">Guardar alterações</button>
+                        </div>
+                    </form>
+                @endif
+
+                <section class="space-y-3">
+                    <div class="flex flex-wrap items-end justify-between gap-2">
+                        <div><h3 class="text-sm font-black text-zinc-900 dark:text-white">Todos os pagamentos registados</h3><p class="text-xs text-zinc-500">{{ $salaryPaymentHistoryPayments->count() }} registo(s), do mais recente para o mais antigo.</p></div>
+                        <span class="rounded-full bg-zinc-100 px-3 py-1 text-[9px] font-black uppercase tracking-widest text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{{ $salaryPaymentHistoryPayments->where('status', 'paid')->count() }} pagos · {{ $salaryPaymentHistoryPayments->where('status', 'pending')->count() }} pendentes</span>
+                    </div>
+                    @forelse($salaryPaymentHistoryPayments as $payment)
+                        @php
+                            $historyMealCard = $historyMealDestination === 'meal_card';
+                            $historySalaryNet = max(0, (float) $payment->net_received - ($historyMealCard ? (float) $payment->meal_allowance : 0));
+                            $historyPaymentTotal = (float) $payment->net_received + ($historyMealCard ? 0 : (float) $payment->meal_allowance);
+                        @endphp
+                        <article class="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-800">
+                            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                <div>
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h4 class="text-sm font-black capitalize text-zinc-900 dark:text-white">{{ \Carbon\Carbon::create($payment->payment_year, $payment->payment_month)->translatedFormat('F Y') }}</h4>
+                                        <span class="rounded-full px-2.5 py-1 text-[8px] font-black uppercase {{ $payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' }}">{{ ['paid' => 'Pago', 'pending' => 'Pendente', 'late' => 'Atrasado'][$payment->status] ?? $payment->status }}</span>
+                                        @if($payment->is_automatic)<span class="rounded-full bg-indigo-50 px-2.5 py-1 text-[8px] font-black uppercase text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">Registo automático</span>@endif
+                                    </div>
+                                    <p class="mt-1 text-[10px] text-zinc-500">{{ $payment->paid_at ? 'Recebido em '.$payment->paid_at->format('d/m/Y') : 'Data prevista: '.$salaryPaymentHistoryContract->paymentDateInMonth(\Carbon\Carbon::create($payment->payment_year, $payment->payment_month))->format('d/m/Y') }}</p>
+                                </div>
+                                <div class="text-left sm:text-right">
+                                    <p class="text-[9px] font-bold uppercase tracking-widest text-zinc-400">Total recebido / previsto</p>
+                                    <p class="text-xl font-black text-emerald-600 dark:text-emerald-400">{{ number_format($historyPaymentTotal, 2, ',', ' ') }} €</p>
+                                </div>
+                            </div>
+                            <div class="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900"><p class="text-[8px] font-black uppercase text-zinc-400">Salário bruto</p><p class="mt-1 text-sm font-bold text-zinc-800 dark:text-zinc-100">{{ number_format((float) $payment->salary_base_gross, 2, ',', ' ') }} €</p></div>
+                                <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-900"><p class="text-[8px] font-black uppercase text-zinc-400">Salário líquido</p><p class="mt-1 text-sm font-bold text-zinc-800 dark:text-zinc-100">{{ number_format($historySalaryNet, 2, ',', ' ') }} €</p></div>
+                                <div class="rounded-xl bg-indigo-50 p-3 dark:bg-indigo-950/30"><p class="text-[8px] font-black uppercase text-indigo-500">Subsídio alimentação</p><p class="mt-1 text-sm font-bold text-indigo-700 dark:text-indigo-300">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</p></div>
+                                <div class="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/30"><p class="text-[8px] font-black uppercase text-amber-600">Duodécimos</p><p class="mt-1 text-sm font-bold text-amber-700 dark:text-amber-300">{{ number_format((float) $payment->allowances_duodecimos, 2, ',', ' ') }} €</p></div>
+                            </div>
+                            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3 text-[10px] text-zinc-500 dark:border-zinc-800">
+                                <span>SS: {{ number_format((float) $payment->social_security, 2, ',', ' ') }} € · IRS: {{ number_format((float) $payment->irs, 2, ',', ' ') }} € · Outros descontos: {{ number_format((float) $payment->other_deductions, 2, ',', ' ') }} €</span>
+                                @if($canManage)
+                                    <button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" class="font-black text-indigo-600 hover:text-indigo-800 dark:text-indigo-300">Editar valores</button>
+                                @endif
+                            </div>
+                            @if($payment->notes)<p class="mt-2 text-[10px] text-zinc-500">{{ $payment->notes }}</p>@endif
+                        </article>
+                    @empty
+                        <div class="rounded-2xl border border-dashed border-zinc-300 p-8 text-center dark:border-zinc-700">
+                            <flux:icon name="calendar-days" class="mx-auto size-8 text-zinc-300" />
+                            <p class="mt-2 text-sm font-bold text-zinc-700 dark:text-zinc-200">Ainda não existem pagamentos registados.</p>
+                            <p class="mt-1 text-xs text-zinc-500">Os registos mensais aparecem aqui quando são criados pelo sistema ou introduzidos através do histórico salarial.</p>
+                        </div>
+                    @endforelse
+                </section>
+            </div>
+            <footer class="flex shrink-0 justify-end border-t border-zinc-100 p-4 dark:border-zinc-800">
+                <button type="button" wire:click="closeSalaryPaymentHistory" class="rounded-xl bg-zinc-900 px-5 py-3 text-[10px] font-black uppercase tracking-widest text-white dark:bg-white dark:text-zinc-900">Fechar histórico</button>
+            </footer>
+        </section>
+    </div>
+@endif
+
 @if($salaryDetails)
     <style>
         body:has([aria-label="Detalhes do rendimento salarial"]) button[aria-label="Fechar modal"],
