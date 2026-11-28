@@ -1436,13 +1436,22 @@ class IncomeHub extends Component
             return;
         }
 
+        $legacyMealBankAccountId = (int) ($salary->metadata['meal_bank_account_id'] ?? 0);
+        $legacyMealDestination = $legacyMealBankAccountId > 0
+            && (int) $payment->bank_account_id === $legacyMealBankAccountId
+            && (int) $salary->bank_account_id !== $legacyMealBankAccountId;
+        $paymentMainAccountId = $legacyMealDestination ? $salary->bank_account_id : $payment->bank_account_id;
+        $paymentMealDestination = ($payment->meal_allowance_destination ?? 'meal_card') === 'bank' && $payment->meal_allowance_bank_account_id
+            ? 'bank:'.(int) $payment->meal_allowance_bank_account_id
+            : ($legacyMealDestination ? 'bank:'.$legacyMealBankAccountId : 'meal_card');
+
         $this->editingSalaryPaymentId = $payment->id;
         $this->salaryPaymentForm = [
             'payment_month' => (int) $payment->payment_month,
             'payment_year' => (int) $payment->payment_year,
             'paid_at' => $payment->paid_at?->format('Y-m-d') ?? '',
             'status' => $payment->status,
-            'bank_account_id' => $payment->bank_account_id,
+            'bank_account_id' => $paymentMainAccountId,
             'salary_base_gross' => (float) $payment->salary_base_gross,
             'allowances_duodecimos' => (float) $payment->allowances_duodecimos,
             'other_complements' => (float) $payment->other_complements,
@@ -1450,9 +1459,7 @@ class IncomeHub extends Component
             'irs' => (float) $payment->irs,
             'other_deductions' => (float) $payment->other_deductions,
             'meal_allowance' => (float) $payment->meal_allowance,
-            'meal_allowance_destination' => ($payment->meal_allowance_destination ?? 'meal_card') === 'bank' && $payment->meal_allowance_bank_account_id
-                ? 'bank:'.(int) $payment->meal_allowance_bank_account_id
-                : 'meal_card',
+            'meal_allowance_destination' => $paymentMealDestination,
             'net_received' => (float) $payment->net_received,
             'bank_balance_amount' => (float) $payment->bank_balance_amount,
             'is_automatic' => (bool) $payment->is_automatic,
