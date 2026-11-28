@@ -2813,7 +2813,7 @@
                                         $historyIrs = (float) $payment->irs;
                                         $historyOtherDeductions = (float) $payment->other_deductions;
                                         $historyCalculatedNet = $historyGross + $historyDuodecimos + $historyComplements - $historySocialSecurity - $historyIrs - $historyOtherDeductions;
-                                        $historySalaryBankName = $payment->bankAccount?->name ?? 'Conta bancária não identificada';
+                                        $historySalaryBankName = ($legacyMealDestination ? $salaryPaymentHistoryContract->bankAccount?->name : $payment->bankAccount?->name) ?? 'Conta bancária não identificada';
                                         $historyMealBankName = $payment->mealAllowanceBankAccount?->name;
                                         $historyHasDuodecimos = (float) $payment->allowances_duodecimos > 1;
                                         $historyExtrasTotal = $salaryExtraIncomes
@@ -2871,9 +2871,14 @@
                                                     <button type="button" aria-label="Ver cálculo do total" class="inline-flex size-4 items-center justify-center rounded-full border border-zinc-300 text-[9px] font-black text-zinc-500 dark:border-zinc-600 dark:text-zinc-300">i</button>
                                                     <span role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-64 whitespace-normal rounded-lg border border-zinc-200 bg-white p-3 text-left text-[10px] font-medium leading-5 text-zinc-700 opacity-0 shadow-xl transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
                                                         <strong class="mb-1 block text-[9px] uppercase tracking-wider text-zinc-500">Cálculo do total</strong>
-                                                        <span class="block">Salário líquido: {{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Salário bruto: {{ number_format($historyGross, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Duodécimos: + {{ number_format($historyDuodecimos, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Outros complementos: + {{ number_format($historyComplements, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Segurança Social: − {{ number_format($historySocialSecurity, 2, ',', ' ') }} €</span>
+                                                        <span class="block">IRS: − {{ number_format($historyIrs, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Outras deduções: − {{ number_format($historyOtherDeductions, 2, ',', ' ') }} €</span>
+                                                        <span class="block font-semibold">Salário líquido registado: {{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</span>
                                                         <span class="block">Subsídio de alimentação: + {{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</span>
-                                                        <span class="block">Inclui duodécimos: {{ number_format($historyDuodecimos, 2, ',', ' ') }} €</span>
                                                         <span class="mt-1 block border-t border-zinc-200 pt-1 font-black dark:border-zinc-700">Total: {{ number_format($historyPaymentTotal, 2, ',', ' ') }} €</span>
                                                         <span class="mt-1 block text-indigo-600 dark:text-indigo-300">Salário depositado em: {{ $historySalaryBankName }}</span>
                                                         @if($historyMealDestination === 'bank')
