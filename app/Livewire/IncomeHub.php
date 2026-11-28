@@ -1580,7 +1580,7 @@ class IncomeHub extends Component
 
             $payment->save();
             $this->syncAutomaticSalaryPaymentBalance($payment, $salary);
-        });;
+        });
 
         $this->editingSalaryPaymentId = null;
         $this->salaryPaymentForm = [];
