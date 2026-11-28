@@ -803,6 +803,12 @@ class IncomeHub extends Component
         if (request()->boolean('open_extra')) {
             $this->openExtraModal();
         }
+
+        // Abre diretamente o histórico do contrato indicado pela notificação salarial.
+        $salaryHistoryId = request()->integer('salary_history');
+        if ($salaryHistoryId > 0) {
+            $this->openSalaryPaymentHistory($salaryHistoryId);
+        }
     }
 
     #[Computed]
