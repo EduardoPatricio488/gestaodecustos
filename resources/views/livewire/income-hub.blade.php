@@ -2239,7 +2239,6 @@
 
 </div>
     @endunless
-@teleport('body')
     <div x-data="{ open: false }" x-on:modal-show-receita-extra.window="open = true" x-on:modal-close-receita-extra.window="open = false" x-show="open" x-cloak class="fixed inset-0 z-[99999] flex items-center justify-center p-4" wire:click.self="closeExtraModal" x-on:keydown.escape.window="if (open) $wire.closeExtraModal()" x-trap.inert.noscroll="open" role="dialog" aria-modal="true" aria-label="Receita extra">
         <div class="absolute inset-0 bg-zinc-950/80 backdrop-blur-sm" wire:click="closeExtraModal"></div>
         <div class="relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
@@ -2368,7 +2367,6 @@
             </form>
         </div>
     </div>
-@endteleport
 @unless($dashboardMode)
 
 {{-- ══════════════════════════════════════════════════════════════ --}}
