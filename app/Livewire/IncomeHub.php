@@ -1444,7 +1444,9 @@ class IncomeHub extends Component
             'irs' => (float) $payment->irs,
             'other_deductions' => (float) $payment->other_deductions,
             'meal_allowance' => (float) $payment->meal_allowance,
-            'meal_allowance_destination' => $salary->metadata['meal_allowance_destination'] ?? 'meal_card',
+            'meal_allowance_destination' => ($salary->metadata['meal_allowance_destination'] ?? 'meal_card') === 'bank' && ! empty($salary->metadata['meal_bank_account_id'])
+                ? 'bank:'.(int) $salary->metadata['meal_bank_account_id']
+                : 'meal_card',
             'net_received' => (float) $payment->net_received,
             'bank_balance_amount' => (float) $payment->bank_balance_amount,
             'is_automatic' => (bool) $payment->is_automatic,
@@ -1480,7 +1482,7 @@ class IncomeHub extends Component
             'salaryPaymentForm.irs' => 'required|numeric|min:0',
             'salaryPaymentForm.other_deductions' => 'required|numeric|min:0',
             'salaryPaymentForm.meal_allowance' => 'required|numeric|min:0',
-            'salaryPaymentForm.meal_allowance_destination' => 'required|in:meal_card,bank',
+            'salaryPaymentForm.meal_allowance_destination' => ['required', 'string', Rule::in(array_merge(['meal_card'], $this->bankAccounts->map(fn (BankAccount $account): string => 'bank:'.$account->id)->all()))],
             'salaryPaymentForm.net_received' => 'required|numeric|min:0',
             'salaryPaymentForm.bank_balance_amount' => 'required|numeric|min:0',
             'salaryPaymentForm.is_automatic' => 'boolean',
@@ -1502,14 +1504,22 @@ class IncomeHub extends Component
 
         DB::transaction(function () use ($payment, $salary): void {
             $salaryMetadata = $salary->metadata ?? [];
-            $salaryMetadata['meal_allowance_destination'] = $this->salaryPaymentForm['meal_allowance_destination'] ?? 'meal_card';
+            $mealDestination = $this->salaryPaymentForm['meal_allowance_destination'] ?? 'meal_card';
+            $mealBankAccountId = str_starts_with($mealDestination, 'bank:') ? (int) substr($mealDestination, 5) : null;
+            if ($mealBankAccountId) {
+                abort_unless(BankAccount::where('workspace_id', $salary->workspace_id)
+                    ->whereKey($mealBankAccountId)
+                    ->exists(), 422, 'Conta bancária do subsídio inválida.');
+            }
+            $salaryMetadata['meal_allowance_destination'] = $mealBankAccountId ? 'bank' : 'meal_card';
+            $salaryMetadata['meal_bank_account_id'] = $mealBankAccountId;
             $salary->metadata = $salaryMetadata;
             $salary->save();
 
             $previousAccountId = $payment->bank_account_id;
             $previousBankAmount = (float) $payment->bank_balance_amount;
             $wasAutomatic = (bool) $payment->is_automatic;
-            $nextAccountId = $this->salaryPaymentForm['bank_account_id'] ?: null;
+            $nextAccountId = $mealBankAccountId ?: ($this->salaryPaymentForm['bank_account_id'] ?: null);
             $nextIsAutomatic = (bool) ($this->salaryPaymentForm['is_automatic'] ?? false);
             $mustRebuildAutomaticBalance = $wasAutomatic && (! $nextIsAutomatic || (int) $previousAccountId !== (int) $nextAccountId);
 
@@ -1528,7 +1538,7 @@ class IncomeHub extends Component
                 'payment_year' => $this->salaryPaymentForm['payment_year'],
                 'paid_at' => $this->salaryPaymentForm['paid_at'] ?: null,
                 'status' => $this->salaryPaymentForm['status'],
-                'bank_account_id' => $this->salaryPaymentForm['bank_account_id'] ?: null,
+                'bank_account_id' => $nextAccountId,
                 'is_automatic' => (bool) ($this->salaryPaymentForm['is_automatic'] ?? false),
                 'bank_balance_amount' => $this->salaryPaymentForm['bank_balance_amount'],
                 'salary_base_gross' => $this->salaryPaymentForm['salary_base_gross'],
