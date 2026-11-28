@@ -2909,6 +2909,7 @@ $historySalaryBankName = $historySalaryBankName !== 'Conta bancária não identi
                                                     </template>
                                                 </span>
                                             </span>
+                                            <span class="mt-1 block text-[9px] font-medium text-zinc-500 dark:text-zinc-400">{{ $historyMealDestination === 'bank' ? 'Conta: ' . ($historyMealBankName ?: 'Banco não identificado') : 'Cartão de refeição' }}</span>
                                         </td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $historyExtrasTotal > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-zinc-400' }}">{{ number_format((float) $historyExtrasTotal, 2, ',', ' ') }} €</td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right">
