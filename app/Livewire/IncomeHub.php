@@ -2671,7 +2671,8 @@ class IncomeHub extends Component
     {
         $user = auth()->user();
 
-        return SalaryPayment::where('recurring_income_id', $salary->id)
+        return SalaryPayment::with(['bankAccount', 'mealAllowanceBankAccount'])
+            ->where('recurring_income_id', $salary->id)
             ->where('workspace_id', $user->current_workspace_id)
             ->where('user_id', $user->id);
     }
