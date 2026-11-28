@@ -2719,45 +2719,11 @@
                                                 {{ $historyHasDuodecimos ? 'Ativo · '.(int) ($salaryPaymentHistoryContract->metadata['duodecimos_percentage'] ?? (($salaryPaymentHistoryContract->metadata['allowances_in_duodecimos'] ?? false) ? 100 : 0)).'%' : 'Inativo' }}
                                             </span>
                                         </td>
-                                        <td class="whitespace-nowrap px-4 py-3 text-right"><button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" class="rounded-lg bg-indigo-600 px-3 py-2 text-[10px] font-black uppercase text-white transition hover:bg-indigo-700">Editar</button></td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right"><button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" aria-label="Abrir edição do pagamento" class="inline-flex size-9 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-indigo-950"><flux:icon name="chevron-down" class="size-4" /></button></td>
                                     </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="7" class="px-4 py-10 text-center text-sm text-zinc-500">Ainda não existem pagamentos recebidos registados.</td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-            </section>
-        </div>
-                @if($editingSalaryPaymentId)
-                    <div
-                        wire:key="salary-payment-editor-{{ $editingSalaryPaymentId }}"
-                        class="fixed inset-0 z-[200] flex items-center justify-center bg-zinc-950/70 p-2 sm:p-4"
-                        role="dialog" aria-modal="true" aria-label="Editar pagamento salarial"
-                        wire:click.self="$set('editingSalaryPaymentId', null); $set('salaryPaymentForm', [])"
-                    >
-                        <form
-                            wire:submit.prevent="saveSalaryPayment"
-                            class="relative flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-950"
-                        >
-                            <div class="h-1 w-full shrink-0 bg-indigo-600"></div>
-                            <header class="flex shrink-0 items-center justify-between gap-3 border-b border-zinc-100 bg-white px-4 py-4 dark:border-zinc-800 dark:from-indigo-950/40 dark:via-zinc-950 dark:to-violet-950/20 sm:px-6">
-                                <div class="flex min-w-0 items-center gap-3">
-                                    <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/25"><flux:icon name="pencil-square" class="size-5" /></span>
-                                    <div class="min-w-0">
-                                        <h3 class="text-base font-black tracking-tight text-zinc-900 dark:text-white">Editar pagamento</h3>
-                                        <p class="mt-0.5 text-[11px] text-zinc-500">Atualiza os dados deste pagamento salarial.</p>
-                                    </div>
-                                </div>
-                                <span class="shrink-0 rounded-full border border-indigo-200 bg-indigo-100/80 px-3 py-1 text-[9px] font-black uppercase tracking-wider text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">Em edição</span>
-                            </header>
-
-                            <div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 sm:p-5">
-                                <section>
+                                    @if($editingSalaryPaymentId === $payment->id)
+                                        <tr wire:key="salary-payment-inline-editor-{{ $payment->id }}">
+                                            <td colspan="7" class="bg-i                     <section>
                                     <div class="mb-3 flex items-center gap-2">
                                         <span class="flex size-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"><flux:icon name="calendar-days" class="size-4" /></span>
                                         <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Período e pagamento</h4><p class="text-[10px] text-zinc-400">Quando e onde foi recebido</p></div>
