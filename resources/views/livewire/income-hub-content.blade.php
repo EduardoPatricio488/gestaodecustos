@@ -2791,9 +2791,9 @@
                                     <th class="px-4 py-3">Data</th>
                                     <th class="px-4 py-3 text-right">Salário</th>
                                     <th class="px-4 py-3 text-right">Subsídio de alimentação</th>
-                                    <th class="px-4 py-3 text-right">Total</th>
                                     <th class="px-4 py-3 text-right">Extras / prémios</th>
                                     <th class="px-4 py-3 text-center">Duodécimos</th>
+                                    <th class="px-4 py-3 text-right">Total</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -2806,6 +2806,15 @@
                                             && (int) $salaryPaymentHistoryContract->bank_account_id !== $legacyMealBankId;
                                         $historyMealDestination = ($payment->meal_allowance_destination ?? 'meal_card') === 'bank' || $legacyMealDestination ? 'bank' : 'meal_card';
                                         $historyPaymentTotal = (float) $payment->net_received + (float) $payment->meal_allowance;
+                                        $historyGross = (float) $payment->salary_base_gross;
+                                        $historyDuodecimos = (float) $payment->allowances_duodecimos;
+                                        $historyComplements = (float) $payment->other_complements;
+                                        $historySocialSecurity = (float) $payment->social_security;
+                                        $historyIrs = (float) $payment->irs;
+                                        $historyOtherDeductions = (float) $payment->other_deductions;
+                                        $historyCalculatedNet = $historyGross + $historyDuodecimos + $historyComplements - $historySocialSecurity - $historyIrs - $historyOtherDeductions;
+                                        $historySalaryBankName = $payment->bankAccount?->name ?? 'Conta bancária não identificada';
+                                        $historyMealBankName = $payment->mealAllowanceBankAccount?->name;
                                         $historyHasDuodecimos = (float) $payment->allowances_duodecimos > 1;
                                         $historyExtrasTotal = $salaryExtraIncomes
                                             ->filter(fn ($extra) => (int) $extra->salary_recurring_income_id === (int) $salaryPaymentHistoryContract->id
@@ -2817,14 +2826,65 @@
                                     <tr class="{{ $payment->status === 'paid' ? 'bg-emerald-50/70 text-emerald-950 dark:bg-emerald-950/20 dark:text-emerald-100' : 'bg-orange-50/70 text-orange-950 dark:bg-orange-950/20 dark:text-orange-100' }}">
                                         <td class="whitespace-nowrap px-4 py-3 font-bold capitalize"><div class="flex items-center justify-between gap-3"><div class="flex items-center gap-1.5"><span>{{ $historyPaymentDate->translatedFormat('F Y') }}</span>@if($payment->notes && trim($payment->notes) !== 'Pagamento criado automaticamente pelo sistema.')<span class="group relative inline-flex"><button type="button" aria-label="Ver observação do pagamento" class="inline-flex size-4 items-center justify-center rounded-full border border-amber-300 bg-amber-50 text-[9px] font-black text-amber-700 hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-400 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">i</button><span role="tooltip" class="pointer-events-none invisible absolute left-0 top-full z-40 mt-1.5 w-36 whitespace-pre-line break-words rounded-lg border border-amber-200 bg-white p-2.5 text-left text-[11px] font-medium normal-case leading-5 text-zinc-700 opacity-0 shadow-xl transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 dark:border-amber-900 dark:bg-zinc-900 dark:text-zinc-200"><span class="mb-1 block text-[9px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">Observação</span>{{ $payment->notes }}</span></span>@endif</div><button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" wire:loading.attr="disabled" wire:target="openSalaryPaymentForm" aria-expanded="{{ (int) $editingSalaryPaymentId === (int) $payment->id ? 'true' : 'false' }}" aria-label="Editar pagamento" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transform-gpu transition-[transform,colors,background-color,border-color] duration-300 ease-in-out hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-indigo-950 {{ (int) $editingSalaryPaymentId === (int) $payment->id ? 'rotate-180 border-indigo-300 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40' : '' }}"><flux:icon name="chevron-down" class="size-4" /></button></div></td>
                                         <td class="whitespace-nowrap px-4 py-3 text-xs {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ $payment->paid_at ? $payment->paid_at->format('d/m/Y') : $salaryPaymentHistoryContract->paymentDateInMonth($historyPaymentDate)->format('d/m/Y') }}</td>
-                                        <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</td>
-                                        <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €<span class="mt-1 block text-[9px] font-medium text-zinc-500 dark:text-zinc-400">{{ $historyMealDestination === 'meal_card' ? 'Cartão de refeição' : 'Conta bancária' }}</span></td>
-                                        <td class="whitespace-nowrap px-4 py-3 text-right"><span class="text-base font-black tabular-nums {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format($historyPaymentTotal, 2, ',', ' ') }} €</span><span class="ml-2 inline-flex size-7 items-center justify-center rounded-full {{ $payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300' }}" title="{{ $payment->status === 'paid' ? 'Recebido' : 'Pendente' }}" aria-label="{{ $payment->status === 'paid' ? 'Recebido' : 'Pendente' }}"><flux:icon name="{{ $payment->status === 'paid' ? 'check' : 'clock' }}" class="size-4" /></span></td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">
+                                            <div class="inline-flex items-center justify-end gap-1.5">
+                                                {{ number_format((float) $payment->net_received, 2, ',', ' ') }} €
+                                                <span class="group relative inline-flex">
+                                                    <button type="button" aria-label="Ver cálculo do salário" class="inline-flex size-4 items-center justify-center rounded-full border border-zinc-300 text-[9px] font-black text-zinc-500 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-300 dark:hover:bg-zinc-800">i</button>
+                                                    <span role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-64 whitespace-normal rounded-lg border border-zinc-200 bg-white p-3 text-left text-[10px] font-medium leading-5 text-zinc-700 opacity-0 shadow-xl transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                                                        <strong class="mb-1 block text-[9px] uppercase tracking-wider text-zinc-500">Cálculo do salário líquido</strong>
+                                                        <span class="block">Salário bruto: {{ number_format($historyGross, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Duodécimos: + {{ number_format($historyDuodecimos, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Outros complementos: + {{ number_format($historyComplements, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Segurança Social: − {{ number_format($historySocialSecurity, 2, ',', ' ') }} €</span>
+                                                        <span class="block">IRS: − {{ number_format($historyIrs, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Outras deduções: − {{ number_format($historyOtherDeductions, 2, ',', ' ') }} €</span>
+                                                        <span class="mt-1 block border-t border-zinc-200 pt-1 font-black dark:border-zinc-700">Líquido calculado: {{ number_format($historyCalculatedNet, 2, ',', ' ') }} €</span>
+                                                        <span class="mt-1 block text-indigo-600 dark:text-indigo-300">Transferido para: {{ $historySalaryBankName }}</span>
+                                                        @if(abs($historyCalculatedNet - (float) $payment->net_received) > 0.01)
+                                                            <span class="mt-1 block text-amber-600 dark:text-amber-300">Valor líquido registado: {{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</span>
+                                                        @endif
+                                                    </span>
+                                                </span>
+                                            </div>
+                                            <span class="mt-1 block text-[9px] font-medium text-zinc-500 dark:text-zinc-400">Conta: {{ $historySalaryBankName }}</span>
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €<span class="mt-1 block text-[9px] font-medium text-zinc-500 dark:text-zinc-400">{{ $historyMealDestination === 'meal_card' ? 'Cartão de refeição' : 'Conta: '.($historyMealBankName ?: 'Conta bancária') }}</span></td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $historyExtrasTotal > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-zinc-400' }}">{{ number_format((float) $historyExtrasTotal, 2, ',', ' ') }} €</td>
                                         <td class="whitespace-nowrap px-4 py-3 text-center">
-                                            <span class="inline-flex rounded-full px-3 py-1 text-[10px] font-black {{ $historyHasDuodecimos ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' }}">
-                                                {{ $historyHasDuodecimos ? 'Ativo · '.(int) ($salaryPaymentHistoryContract->metadata['duodecimos_percentage'] ?? (($salaryPaymentHistoryContract->metadata['allowances_in_duodecimos'] ?? false) ? 100 : 0)).'%' : 'Inativo' }}
+                                            <span class="group relative inline-flex items-center gap-1">
+                                                <span class="inline-flex rounded-full px-3 py-1 text-[10px] font-black {{ $historyHasDuodecimos ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' }}">
+                                                    {{ $historyHasDuodecimos ? 'Ativo · '.(int) ($salaryPaymentHistoryContract->metadata['duodecimos_percentage'] ?? (($salaryPaymentHistoryContract->metadata['allowances_in_duodecimos'] ?? false) ? 100 : 0)).'%' : 'Inativo' }}
+                                                </span>
+                                                @if($historyHasDuodecimos)
+                                                    <span class="relative">
+                                                        <button type="button" aria-label="Ver valor dos duodécimos" class="inline-flex size-4 items-center justify-center rounded-full border border-zinc-300 text-[9px] font-black text-zinc-500 dark:border-zinc-600 dark:text-zinc-300">i</button>
+                                                        <span role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-48 whitespace-normal rounded-lg border border-zinc-200 bg-white p-2.5 text-left text-[10px] font-medium leading-5 text-zinc-700 opacity-0 shadow-xl group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">Valor de duodécimos incluído neste pagamento: <strong>{{ number_format($historyDuodecimos, 2, ',', ' ') }} €</strong></span>
+                                                    </span>
+                                                @endif
                                             </span>
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right">
+                                            <span class="inline-flex items-center justify-end gap-1.5 text-base font-black tabular-nums {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">
+                                                {{ number_format($historyPaymentTotal, 2, ',', ' ') }} €
+                                                <span class="group relative inline-flex">
+                                                    <button type="button" aria-label="Ver cálculo do total" class="inline-flex size-4 items-center justify-center rounded-full border border-zinc-300 text-[9px] font-black text-zinc-500 dark:border-zinc-600 dark:text-zinc-300">i</button>
+                                                    <span role="tooltip" class="pointer-events-none invisible absolute right-0 top-full z-50 mt-2 w-64 whitespace-normal rounded-lg border border-zinc-200 bg-white p-3 text-left text-[10px] font-medium leading-5 text-zinc-700 opacity-0 shadow-xl transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200">
+                                                        <strong class="mb-1 block text-[9px] uppercase tracking-wider text-zinc-500">Cálculo do total</strong>
+                                                        <span class="block">Salário líquido: {{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Subsídio de alimentação: + {{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</span>
+                                                        <span class="block">Inclui duodécimos: {{ number_format($historyDuodecimos, 2, ',', ' ') }} €</span>
+                                                        <span class="mt-1 block border-t border-zinc-200 pt-1 font-black dark:border-zinc-700">Total: {{ number_format($historyPaymentTotal, 2, ',', ' ') }} €</span>
+                                                        <span class="mt-1 block text-indigo-600 dark:text-indigo-300">Salário depositado em: {{ $historySalaryBankName }}</span>
+                                                        @if($historyMealDestination === 'bank')
+                                                            <span class="block text-indigo-600 dark:text-indigo-300">Subsídio depositado em: {{ $historyMealBankName ?: 'Conta bancária' }}</span>
+                                                        @else
+                                                            <span class="block text-zinc-500">Subsídio enviado para o cartão de refeição</span>
+                                                        @endif
+                                                    </span>
+                                                </span>
+                                            </span>
+                                            <span class="ml-2 inline-flex size-7 items-center justify-center rounded-full {{ $payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300' }}" title="{{ $payment->status === 'paid' ? 'Recebido' : 'Pendente' }}" aria-label="{{ $payment->status === 'paid' ? 'Recebido' : 'Pendente' }}"><flux:icon name="{{ $payment->status === 'paid' ? 'check' : 'clock' }}" class="size-4" /></span>
                                         </td>
                                         
                                     </tr>
