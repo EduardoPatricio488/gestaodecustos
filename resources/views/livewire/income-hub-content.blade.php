@@ -2858,7 +2858,7 @@
                                     </tr>
 @if((int) $editingSalaryPaymentId === (int) $payment->id)
                                     <tr wire:key="salary-payment-inline-editor-{{ $payment->id }}">
-                                        <td colspan="7" class="p-0">
+                                        <td colspan="6" class="p-0">
                                                 <div class="bg-indigo-50/50 p-3 dark:bg-indigo-950/20">
 <form
     wire:submit.prevent="saveSalaryPayment"
@@ -2952,7 +2952,8 @@
             <span wire:loading wire:target="saveSalaryPayment" class="inline-flex items-center gap-2"><span class="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>A guardar...</span>
         </button>
     </footer>
-       
+ </form>
+                                                 </div>
                                         </td>
                                     </tr>
                                     @endif
