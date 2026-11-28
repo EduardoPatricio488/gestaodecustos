@@ -2774,7 +2774,7 @@
              role="dialog" aria-modal="true" aria-label="Histórico de pagamentos salariais"
              wire:click.self="closeSalaryPaymentHistory">
 
-            <section class="relative z-10 flex h-[94vh] max-h-[96vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
+            <section class="relative z-10 flex h-[94vh] max-h-[96vh] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
                 <header class="flex shrink-0 items-center justify-between gap-4 border-b border-zinc-100 p-5 dark:border-zinc-800">
                     <div class="min-w-0">
                         <h2 class="truncate text-lg font-black text-zinc-900 dark:text-white">Histórico de pagamentos</h2>
