@@ -2785,7 +2785,6 @@
                                     <th class="px-4 py-3 text-right">Subsídio</th>
                                     <th class="px-4 py-3 text-right">Extras / prémios</th>
                                     <th class="px-4 py-3 text-center">Duodécimos</th>
-                                    <th class="px-4 py-3 text-right">Ações</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -2802,7 +2801,7 @@
                                             ->sum(fn ($extra) => (float) ($extra->amount_converted ?? $extra->amount));
                                     @endphp
                                     <tr class="{{ $payment->status === 'paid' ? 'bg-emerald-50/70 text-emerald-950 dark:bg-emerald-950/20 dark:text-emerald-100' : 'bg-orange-50/70 text-orange-950 dark:bg-orange-950/20 dark:text-orange-100' }}">
-                                        <td class="whitespace-nowrap px-4 py-3 font-bold capitalize">{{ $historyPaymentDate->translatedFormat('F Y') }}</td>
+                                        <td class="whitespace-nowrap px-4 py-3 font-bold capitalize"><div class="flex items-center justify-between gap-3"><span>{{ $historyPaymentDate->translatedFormat('F Y') }}</span><button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" aria-label="Expandir campos editáveis" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-indigo-950"><flux:icon name="chevron-down" class="size-4" /></button></div></td>
                                         <td class="whitespace-nowrap px-4 py-3 text-xs {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ $payment->paid_at ? $payment->paid_at->format('d/m/Y') : $salaryPaymentHistoryContract->paymentDateInMonth($historyPaymentDate)->format('d/m/Y') }}</td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right"><span class="text-base font-black tabular-nums {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format($historyPaymentTotal, 2, ',', ' ') }} €</span><span class="ml-2 inline-flex size-7 items-center justify-center rounded-full {{ $payment->status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-orange-100 text-orange-700 dark:bg-orange-900/50 dark:text-orange-300' }}" title="{{ $payment->status === 'paid' ? 'Recebido' : 'Pendente' }}" aria-label="{{ $payment->status === 'paid' ? 'Recebido' : 'Pendente' }}"><flux:icon name="{{ $payment->status === 'paid' ? 'check' : 'clock' }}" class="size-4" /></span></td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $payment->status === 'paid' ? 'text-emerald-700 dark:text-emerald-300' : 'text-orange-700 dark:text-orange-300' }}">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</td>
@@ -2812,11 +2811,106 @@
                                                 {{ $historyHasDuodecimos ? 'Ativo · '.(int) ($salaryPaymentHistoryContract->metadata['duodecimos_percentage'] ?? (($salaryPaymentHistoryContract->metadata['allowances_in_duodecimos'] ?? false) ? 100 : 0)).'%' : 'Inativo' }}
                                             </span>
                                         </td>
-                                        <td class="whitespace-nowrap px-4 py-3 text-right"><button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" class="rounded-lg bg-indigo-600 px-3 py-2 text-[10px] font-black uppercase text-white transition hover:bg-indigo-700">Editar</button></td>
+                                        
                                     </tr>
+                                    @if($editingSalaryPaymentId === $payment->id)
+                                        <tr wire:key="salary-payment-inline-editor-{{ $payment->id }}">
+                                            <td colspan="6" class="bg-indigo-50/50 p-3 dark:bg-indigo-950/20">
+<form
+    wire:submit.prevent="saveSalaryPayment"
+    class="w-full rounded-xl border border-indigo-200 bg-white dark:border-indigo-900 dark:bg-zinc-950"
+>
+    <header class="flex items-center justify-between gap-3 border-b border-zinc-100 px-4 py-3 dark:border-zinc-800">
+        <div class="flex min-w-0 items-center gap-3">
+            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/25"><flux:icon name="pencil-square" class="size-5" /></span>
+            <div class="min-w-0">
+                <h3 class="text-base font-black tracking-tight text-zinc-900 dark:text-white">Editar pagamento</h3>
+                <p class="mt-0.5 text-[11px] text-zinc-500">Atualiza os dados deste pagamento salarial.</p>
+            </div>
+        </div>
+        <span class="shrink-0 rounded-full border border-indigo-200 bg-indigo-100/80 px-3 py-1 text-[9px] font-black uppercase tracking-wider text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">Em edição</span>
+    </header>
+
+    <div class="space-y-4 p-4 sm:p-5">
+        <section>
+            <div class="mb-3 flex items-center gap-2">
+                <span class="flex size-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300"><flux:icon name="calendar-days" class="size-4" /></span>
+                <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Período e pagamento</h4><p class="text-[10px] text-zinc-400">Quando e onde foi recebido</p></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                <label class="block text-[10px] font-bold text-zinc-500">Mês
+                    <select wire:model="salaryPaymentForm.payment_month" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
+                        @foreach(range(1, 12) as $month)<option value="{{ $month }}">{{ \Carbon\Carbon::create()->month($month)->translatedFormat('F') }}</option>@endforeach
+                    </select>
+                </label>
+                <label class="block text-[10px] font-bold text-zinc-500">Ano
+                    <input type="number" min="2000" max="2100" wire:model="salaryPaymentForm.payment_year" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
+                </label>
+                <label class="col-span-2 block text-[10px] font-bold text-zinc-500 sm:col-span-1">Data de pagamento
+                    <input type="date" wire:model="salaryPaymentForm.paid_at" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
+                </label>
+                <label class="block text-[10px] font-bold text-zinc-500">Estado
+                    <select wire:model="salaryPaymentForm.status" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
+                        <option value="pending">Pendente</option><option value="paid">Pago</option><option value="late">Atrasado</option>
+                    </select>
+                </label>
+                <label class="col-span-2 block text-[10px] font-bold text-zinc-500 sm:col-span-1">Conta bancária
+                    <select wire:model="salaryPaymentForm.bank_account_id" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
+                        <option value="">Sem conta associada</option>
+                        @foreach($this->bankAccounts as $account)<option value="{{ $account->id }}">{{ $account->name }}</option>@endforeach
+                    </select>
+                </label>
+            </div>
+        </section>
+
+        <section class="border-t border-zinc-100 pt-5 dark:border-zinc-800">
+            <div class="mb-3 flex items-center gap-2">
+                <span class="flex size-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"><flux:icon name="wallet" class="size-4" /></span>
+                <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Composição dos valores</h4><p class="text-[10px] text-zinc-400">Valores em euros (€)</p></div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                @foreach(['salary_base_gross' => 'Salário bruto','allowances_duodecimos' => 'Duodécimos','other_complements' => 'Outros complementos','meal_allowance' => 'Subsídio de alimentação','social_security' => 'Segurança Social','irs' => 'IRS','other_deductions' => 'Outras deduções','net_received' => 'Valor líquido recebido','bank_balance_amount' => 'Valor lançado na conta'] as $field => $label)
+                    <label class="block min-w-0 text-[10px] font-bold text-zinc-500">{{ $label }}
+                        <div class="relative mt-1">
+                            <input type="number" min="0" step="0.01" wire:model="salaryPaymentForm.{{ $field }}" class="h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 pl-3 pr-8 text-sm font-bold tabular-nums text-zinc-900 transition hover:border-zinc-300 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:focus:bg-zinc-800">
+                            <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-zinc-400">€</span>
+                        </div>
+                    </label>
+                @endforeach
+            </div>
+        </section>
+
+        <section class="border-t border-zinc-100 pt-5 dark:border-zinc-800">
+            <div class="mb-3 flex items-center gap-2">
+                <span class="flex size-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"><flux:icon name="ellipsis-horizontal-circle" class="size-4" /></span>
+                <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Opções e observações</h4><p class="text-[10px] text-zinc-400">Automatização e notas internas</p></div>
+            </div>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <label class="flex min-h-12 items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-xs font-semibold text-zinc-700 transition hover:border-indigo-200 hover:bg-indigo-50/50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-900 sm:col-span-1">
+                    <input type="checkbox" wire:model="salaryPaymentForm.is_automatic" class="size-4 shrink-0 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500">
+                    Atualizar saldo bancário automaticamente
+                </label>
+                <label class="block text-[10px] font-bold text-zinc-500 sm:col-span-2">Observações
+                    <textarea wire:model="salaryPaymentForm.notes" rows="2" placeholder="Adiciona uma nota sobre este pagamento..." class="mt-1 w-full resize-y rounded-xl border-zinc-200 bg-zinc-50 text-sm text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"></textarea>
+                </label>
+            </div>
+        </section>
+    </div>
+
+    <footer class="flex flex-col-reverse gap-2 border-t border-zinc-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-end dark:border-zinc-800">
+        <button type="button" wire:click="$set('editingSalaryPaymentId', null); $set('salaryPaymentForm', [])" class="rounded-xl border border-zinc-200 px-5 py-3 text-xs font-bold text-zinc-600  dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900">Cancelar</button>
+        <button type="submit" wire:loading.attr="disabled" wire:target="saveSalaryPayment" class="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-6 py-3 text-xs font-black text-white shadow-md disabled:cursor-wait disabled:opacity-60">
+            <span wire:loading.remove wire:target="saveSalaryPayment"><flux:icon name="check" class="mr-1 inline size-4" />Guardar alterações</span>
+            <span wire:loading wire:target="saveSalaryPayment" class="inline-flex items-center gap-2"><span class="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>A guardar...</span>
+        </button>
+    </footer>
+       
+                                            </td>
+                                        </tr>
+                                    @endif
                                 @empty
                                     <tr>
-                                        <td colspan="7" class="px-4 py-10 text-center text-sm text-zinc-500">Ainda não existem pagamentos recebidos registados.</td>
+                                        <td colspan="6" class="px-4 py-10 text-center text-sm text-zinc-500">Ainda não existem pagamentos recebidos registados.</td>
                                     </tr>
                                 @endforelse
                             </tbody>
