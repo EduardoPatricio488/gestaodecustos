@@ -1412,6 +1412,13 @@ class IncomeHub extends Component
             return;
         }
 
+        if ((int) $this->editingSalaryPaymentId === (int) $paymentId) {
+            $this->editingSalaryPaymentId = null;
+            $this->salaryPaymentForm = [];
+
+            return;
+        }
+
         $salaryId = $this->salaryPaymentHistoryContractId ?? $this->salaryDetailsId;
         abort_unless($salaryId, 404);
         $salary = $this->salaryDetailsContract((int) $salaryId);
