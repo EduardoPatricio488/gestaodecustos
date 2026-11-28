@@ -1438,6 +1438,7 @@ class IncomeHub extends Component
             'irs' => (float) $payment->irs,
             'other_deductions' => (float) $payment->other_deductions,
             'meal_allowance' => (float) $payment->meal_allowance,
+            'meal_allowance_destination' => $salary->metadata['meal_allowance_destination'] ?? 'meal_card',
             'net_received' => (float) $payment->net_received,
             'bank_balance_amount' => (float) $payment->bank_balance_amount,
             'is_automatic' => (bool) $payment->is_automatic,
@@ -1473,6 +1474,7 @@ class IncomeHub extends Component
             'salaryPaymentForm.irs' => 'required|numeric|min:0',
             'salaryPaymentForm.other_deductions' => 'required|numeric|min:0',
             'salaryPaymentForm.meal_allowance' => 'required|numeric|min:0',
+            'salaryPaymentForm.meal_allowance_destination' => 'required|in:meal_card,bank',
             'salaryPaymentForm.net_received' => 'required|numeric|min:0',
             'salaryPaymentForm.bank_balance_amount' => 'required|numeric|min:0',
             'salaryPaymentForm.is_automatic' => 'boolean',
@@ -1484,6 +1486,11 @@ class IncomeHub extends Component
         $salary = $this->salaryDetailsContract((int) $salaryId);
         $payment = $this->salaryPaymentsQuery($salary)->findOrFail($this->editingSalaryPaymentId);
         DB::transaction(function () use ($payment, $salary): void {
+            $salaryMetadata = $salary->metadata ?? [];
+            $salaryMetadata['meal_allowance_destination'] = $this->salaryPaymentForm['meal_allowance_destination'] ?? 'meal_card';
+            $salary->metadata = $salaryMetadata;
+            $salary->save();
+
             $previousAccountId = $payment->bank_account_id;
             $previousBankAmount = (float) $payment->bank_balance_amount;
             $wasAutomatic = (bool) $payment->is_automatic;
