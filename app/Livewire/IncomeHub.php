@@ -174,6 +174,8 @@ class IncomeHub extends Component
 
     public ?int $salaryDetailsId = null;
 
+    public ?int $salaryPaymentHistoryContractId = null;
+
     public string $salaryDetailsTab = 'overview';
 
     public array $salaryPaymentForm = [];
@@ -1352,8 +1354,18 @@ class IncomeHub extends Component
     {
         $salary = $this->salaryDetailsContract($id);
         app(SalaryPaymentAutomationService::class)->processSalaryPayment($salary);
-        $this->salaryDetailsId = $id;
-        $this->salaryDetailsTab = 'payments';
+
+        $this->salaryDetailsId = null;
+        $this->salaryPaymentHistoryContractId = $salary->id;
+        $this->editingSalaryPaymentId = null;
+        $this->salaryPaymentForm = [];
+    }
+
+    public function closeSalaryPaymentHistory(): void
+    {
+        $this->salaryPaymentHistoryContractId = null;
+        $this->editingSalaryPaymentId = null;
+        $this->salaryPaymentForm = [];
     }
 
     public function openIncomeSource(string $source): void
@@ -1391,7 +1403,9 @@ class IncomeHub extends Component
             return;
         }
 
-        $salary = $this->salaryDetailsContract((int) $this->salaryDetailsId);
+        $salaryId = $this->salaryPaymentHistoryContractId ?? $this->salaryDetailsId;
+        abort_unless($salaryId, 404);
+        $salary = $this->salaryDetailsContract((int) $salaryId);
         $payment = $this->salaryPaymentsQuery($salary)->findOrFail($paymentId);
 
         $this->editingSalaryPaymentId = $payment->id;
@@ -1424,7 +1438,6 @@ class IncomeHub extends Component
         }
 
         $this->validate([
-            'salaryDetailsId' => 'required|integer',
             'salaryPaymentForm.salary_base_gross' => 'required|numeric|min:0',
             'salaryPaymentForm.allowances_duodecimos' => 'required|numeric|min:0',
             'salaryPaymentForm.other_complements' => 'required|numeric|min:0',
@@ -1436,7 +1449,9 @@ class IncomeHub extends Component
             'salaryPaymentForm.notes' => 'nullable|string|max:2000',
         ]);
 
-        $salary = $this->salaryDetailsContract((int) $this->salaryDetailsId);
+        $salaryId = $this->salaryPaymentHistoryContractId ?? $this->salaryDetailsId;
+        abort_unless($salaryId, 404);
+        $salary = $this->salaryDetailsContract((int) $salaryId);
         $payment = $this->salaryPaymentsQuery($salary)->findOrFail($this->editingSalaryPaymentId);
         DB::transaction(function () use ($payment, $salary): void {
             $payment->fill([
@@ -2836,6 +2851,17 @@ class IncomeHub extends Component
                 ->values()
             : collect();
 
+        $salaryPaymentHistoryContract = $this->salaryPaymentHistoryContractId
+            ? $this->salaryDetailsContract($this->salaryPaymentHistoryContractId)
+            : null;
+        $salaryPaymentHistoryPayments = $salaryPaymentHistoryContract
+            ? $this->salaryPaymentsQuery($salaryPaymentHistoryContract)
+                ->orderByDesc('payment_year')
+                ->orderByDesc('payment_month')
+                ->orderByDesc('id')
+                ->get()
+            : collect();
+
         $salaryDetails = $this->salaryDetailsId ? $this->salaryDetailsContract($this->salaryDetailsId) : null;
         $salaryDetailsPayday = $salaryDetails?->paymentDateInMonth($currentMonth);
         $salaryDetailsDuodecimos = $salaryDetails ? $salaryDetails->duodecimosOn($salaryDetailsPayday) : 0;
@@ -3036,6 +3062,8 @@ class IncomeHub extends Component
             'salaryContracts' => $salaryContracts,
             'salaryContractOptions' => $allSalaryContracts,
             'salaryDetails' => $salaryDetails,
+            'salaryPaymentHistoryContract' => $salaryPaymentHistoryContract,
+            'salaryPaymentHistoryPayments' => $salaryPaymentHistoryPayments,
             'salaryDetailsPayroll' => $salaryDetailsPayroll,
             'salaryDetailsDuodecimos' => $salaryDetailsDuodecimos,
             'salaryDetailsAmount' => $salaryDetailsAmount,
