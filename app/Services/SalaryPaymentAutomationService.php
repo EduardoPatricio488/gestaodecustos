@@ -78,6 +78,13 @@ class SalaryPaymentAutomationService
 
             $metadata = $salary->metadata ?? [];
             $duodecimos = $salary->duodecimosOn($paymentDate);
+            $partialMonth = $this->calculatePartialMonth($metadata, $paymentDate, $duodecimos, 0);
+
+            if ($partialMonth) {
+                $metadataForPayroll = $partialMonth['metadata'];
+            } else {
+                $metadataForPayroll = $metadata;
+            }
             $configuredDuodecimos = (float) ($metadata['monthly_duodecimos'] ?? 0);
             $bonus = $metadata['bonus'] ?? [];
             $monthlyBonus = ($bonus['type'] ?? null) === 'monthly' ? (float) ($bonus['gross'] ?? 0) : 0;
@@ -173,11 +180,13 @@ class SalaryPaymentAutomationService
                 + (float) ($metadata['overtime'] ?? 0)
                 + (float) ($metadata['other_income'] ?? 0)
                 + $salaryServiceAdditions;
-            $payroll = $this->calculator->calculateEmployment($metadata, $duodecimos, $salaryServiceAdditions);
+            $partialMonth = $this->calculatePartialMonth($metadata, $paymentDate, $duodecimos, $salaryServiceAdditions);
+            $payrollMetadata = $partialMonth['metadata'] ?? $metadata;
+            $payroll = $this->calculator->calculateEmployment($payrollMetadata, $duodecimos, $salaryServiceAdditions);
             $scheduledPayroll = $duodecimos !== $configuredDuodecimos
                 ? $this->calculator->calculateEmployment($metadata, $duodecimos, $monthlyBonus)
                 : null;
-            $mealAllowance = (float) ($metadata['calculated_sa'] ?? $payroll['meal_total']);
+            $mealAllowance = $partialMonth['meal_allowance'] ?? (float) ($metadata['calculated_sa'] ?? $payroll['meal_total']);
             $irs = ($metadata['withholding_status'] ?? 'normal') === 'exempt'
                 ? 0
                 : (float) ($scheduledPayroll['irs'] ?? $metadata['calculated_irs'] ?? $payroll['irs']);
@@ -190,17 +199,21 @@ class SalaryPaymentAutomationService
                 'bank_account_id' => $salary->bank_account_id,
                 'payment_month' => $date->month,
                 'payment_year' => $date->year,
-                'salary_base_gross' => (float) ($metadata['salary_gross'] ?? 0),
+                'salary_base_gross' => $partialMonth['salary_gross'] ?? (float) ($metadata['salary_gross'] ?? 0),
                 'allowances_duodecimos' => $duodecimos,
                 'other_complements' => $otherComplements,
-                'social_security' => (float) ($scheduledPayroll['social_security'] ?? $metadata['calculated_ss'] ?? $payroll['social_security']),
-                'irs' => (float) $irs,
+                'social_security' => $partialMonth['social_security'] ?? (float) ($scheduledPayroll['social_security'] ?? $metadata['calculated_ss'] ?? $payroll['social_security']),
+                'irs' => $partialMonth['irs'] ?? (float) $irs,
                 'other_deductions' => 0,
                 'meal_allowance' => $mealAllowance,
-                'net_received' => round($depositAmount + $salaryServiceAdditions + ($mealCard ? $mealAllowance : 0), 2),
+                'net_received' => $partialMonth
+                    ? round(max(0, $payroll['gross'] - $payroll['social_security'] - $payroll['irs'] + $salaryServiceAdditions), 2)
+                    : round($depositAmount + $salaryServiceAdditions + ($mealCard ? $mealAllowance : 0), 2),
                 'paid_at' => $due ? $paymentDate->toDateString() : null,
                 'status' => $due ? 'paid' : 'pending',
-                'notes' => $payment?->notes ?: 'Pagamento criado automaticamente pelo sistema.',
+                'notes' => $partialMonth
+                    ? $partialMonth['note']
+                    : ($payment?->notes ?: 'Pagamento criado automaticamente pelo sistema.'),
                 'bank_balance_amount' => 0,
                 'is_automatic' => true,
             ];
@@ -208,7 +221,9 @@ class SalaryPaymentAutomationService
             $payment->save();
 
             $balanceAmount = $due && $payment->bank_account_id
-                ? ($payment->net_received - ($mealCard ? $mealAllowance : 0))
+                ? ($partialMonth
+                    ? (float) $payment->net_received + ($mealCard ? 0 : $mealAllowance)
+                    : ($payment->net_received - ($mealCard ? $mealAllowance : 0)))
                 : 0;
             if ($payment->bank_account_id && $balanceAmount > 0) {
                 BankAccount::withoutGlobalScopes()
@@ -237,4 +252,67 @@ class SalaryPaymentAutomationService
 
         return empty($metadata['end_date']) || $date->toDateString() <= $metadata['end_date'];
     }
+    /**
+     * Calcula o primeiro mês de contrato proporcionalmente aos dias de calendário
+     * e o subsídio de refeição pelos dias úteis efetivamente abrangidos.
+     */
+    private function calculatePartialMonth(array $metadata, CarbonInterface $paymentDate, float $duodecimos, float $additionalGross): ?array
+    {
+        $startDateValue = $metadata['start_date'] ?? null;
+        if (! $startDateValue) {
+            return null;
+        }
+
+        $startDate = Carbon::parse($startDateValue)->startOfDay();
+        $monthStart = $paymentDate->copy()->startOfMonth();
+        $monthEnd = $paymentDate->copy()->endOfMonth();
+
+        if ($startDate->year !== $paymentDate->year
+            || $startDate->month !== $paymentDate->month
+            || $startDate->day <= 1
+            || $startDate->greaterThan($monthEnd)) {
+            return null;
+        }
+
+        $calendarDays = $monthStart->daysInMonth;
+        $daysInContractMonth = $startDate->diffInDays($monthEnd) + 1;
+        $factor = $daysInContractMonth / $calendarDays;
+        $salaryGross = round((float) ($metadata['salary_gross'] ?? 0) * $factor, 2);
+
+        $workingDays = 0;
+        for ($day = $startDate->copy(); $day->lte($monthEnd); $day->addDay()) {
+            if ($day->isWeekday()) {
+                $workingDays++;
+            }
+        }
+
+        $payrollMetadata = $metadata;
+        $payrollMetadata['salary_gross'] = $salaryGross;
+        $payrollMetadata['working_days'] = $workingDays;
+        unset($payrollMetadata['calculated_ss'], $payrollMetadata['calculated_irs'], $payrollMetadata['calculated_sa']);
+
+        $payroll = $this->calculator->calculateEmployment($payrollMetadata, $duodecimos, $additionalGross);
+        $mealAllowance = round((float) ($metadata['meal_allowance'] ?? 0) * $workingDays, 2);
+        $salaryNet = round(max(0, $payroll['gross'] - $payroll['social_security'] - $payroll['irs']), 2);
+
+        return [
+            'metadata' => $payrollMetadata,
+            'salary_gross' => $salaryGross,
+            'social_security' => $payroll['social_security'],
+            'irs' => $payroll['irs'],
+            'meal_allowance' => $mealAllowance,
+            'salary_net' => $salaryNet,
+            'note' => sprintf(
+                'Pagamento proporcional: %s a %s (%d de %d dias do mês). Salário bruto: %s €. Subsídio de alimentação estimado: %s € (%d dias úteis).',
+                $startDate->format('d/m/Y'),
+                $monthEnd->format('d/m/Y'),
+                $daysInContractMonth,
+                $calendarDays,
+                number_format($salaryGross, 2, ',', ' '),
+                number_format($mealAllowance, 2, ',', ' '),
+                $workingDays
+            ),
+        ];
+    }
+
 }
