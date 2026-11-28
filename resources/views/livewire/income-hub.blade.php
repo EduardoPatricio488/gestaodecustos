@@ -1,4 +1,3 @@
-<div>
 @if($salaryPaymentHistoryContract)
     @php
         $historyMeta = $salaryPaymentHistoryContract->metadata ?? [];
