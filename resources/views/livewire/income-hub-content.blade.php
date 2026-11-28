@@ -2683,27 +2683,12 @@
 
                 @if($editingSalaryPaymentId)
                     <div
-                        x-data="{ visible: false }"
-                        x-init="$nextTick(() => visible = true)"
-                        x-show="visible"
-                        x-transition:enter="transition ease-out duration-200"
-                        x-transition:enter-start="opacity-0"
-                        x-transition:enter-end="opacity-100"
-                        x-transition:leave="transition ease-in duration-150"
-                        x-transition:leave-start="opacity-100"
-                        x-transition:leave-end="opacity-0"
-                        class="fixed inset-0 z-[170] flex items-center justify-center bg-zinc-950/70 p-3 backdrop-blur-md sm:p-6"
+                        wire:key="salary-payment-editor-{{ $editingSalaryPaymentId }}"
+                        class="fixed inset-0 z-[170] flex items-center justify-center bg-zinc-950/70 p-3 sm:p-6"
                         role="dialog" aria-modal="true" aria-label="Editar pagamento salarial"
                     >
                         <form
                             wire:submit.prevent="saveSalaryPayment"
-                            x-show="visible"
-                            x-transition:enter="transition ease-out duration-200"
-                            x-transition:enter-start="translate-y-4 scale-[0.98] opacity-0"
-                            x-transition:enter-end="translate-y-0 scale-100 opacity-100"
-                            x-transition:leave="transition ease-in duration-150"
-                            x-transition:leave-start="translate-y-0 scale-100 opacity-100"
-                            x-transition:leave-end="translate-y-3 scale-[0.98] opacity-0"
                             class="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-[1.4rem] border border-white/70 bg-white shadow-[0_25px_80px_-20px_rgba(0,0,0,0.55)] dark:border-zinc-700 dark:bg-zinc-950"
                         >
                             <div class="h-1 w-full shrink-0 bg-gradient-to-r from-indigo-500 via-violet-500 to-fuchsia-500"></div>
