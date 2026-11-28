@@ -2769,7 +2769,7 @@
 
                                 <section class="border-t border-zinc-100 pt-5 dark:border-zinc-800">
                                     <div class="mb-3 flex items-center gap-2">
-                                        <span class="flex size-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"><flux:icon name="sliders-horizontal" class="size-4" /></span>
+                                        <span class="flex size-8 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"><flux:icon name="ellipsis-horizontal-circle" class="size-4" /></span>
                                         <div><h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-700 dark:text-zinc-200">Opções e observações</h4><p class="text-[10px] text-zinc-400">Automatização e notas internas</p></div>
                                     </div>
                                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
