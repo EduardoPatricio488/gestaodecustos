@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\AppNotification;
+use App\Services\NotificationService;
 use Livewire\Component;
 
 class NotificationCenter extends Component
@@ -58,6 +59,7 @@ class NotificationCenter extends Component
     public function render()
     {
         $user = auth()->user();
+        NotificationService::checkSalaryPayments($user);
 
         // Vamos buscar as últimas 10 notificações (lidas e não lidas)
         // Mas priorizamos as não lidas no topo
