@@ -2796,7 +2796,7 @@
                                     <th class="px-4 py-3 text-right">Salário</th>
                                     <th class="px-4 py-3 text-right">Sub. alimentação</th>
                                     <th class="px-4 py-3 text-right">Extras / prémios</th>
-                                    <th class="px-4 py-3 text-right">Total</th>
+                                    <th class="px-4 py-3 text-left">Total</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
