@@ -2815,7 +2815,7 @@
                                         <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold {{ $historyExtrasTotal > 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-zinc-400' }}">{{ number_format((float) $historyExtrasTotal, 2, ',', ' ') }} €</td>
                                         <td class="whitespace-nowrap px-4 py-3 text-center">
                                             <span class="inline-flex rounded-full px-3 py-1 text-[10px] font-black {{ $historyHasDuodecimos ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' }}">
-                                                {{ $historyHasDuodecimos ? 'Ativo' : 'Inativo' }}
+                                                {{ $historyHasDuodecimos ? 'Ativo · '.(int) ($salaryPaymentHistoryContract->metadata['duodecimos_percentage'] ?? (($salaryPaymentHistoryContract->metadata['allowances_in_duodecimos'] ?? false) ? 100 : 0)).'%' : 'Inativo' }}
                                             </span>
                                         </td>
                                         <td class="whitespace-nowrap px-4 py-3 text-right"><button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" class="rounded-lg bg-indigo-600 px-3 py-2 text-[10px] font-black uppercase text-white transition hover:bg-indigo-700">Editar</button></td>
