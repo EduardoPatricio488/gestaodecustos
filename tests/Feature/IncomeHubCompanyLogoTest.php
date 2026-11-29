@@ -1,12 +1,12 @@
 <?php
 
-use App\\Livewire\\IncomeHub;
-use App\\Models\\RecurringIncome;
-use App\\Models\\User;
-use App\\Models\\Workspace;
-use Illuminate\\Http\\UploadedFile;
-use Illuminate\\Support\\Facades\\Storage;
-use Livewire\\Livewire;
+use App\Livewire\IncomeHub;
+use App\Models\RecurringIncome;
+use App\Models\User;
+use App\Models\Workspace;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 
 test('salary configuration stores and reuses the employer logo across salaries for the same company', function () {
     Storage::fake('public');
@@ -47,7 +47,7 @@ test('salary configuration stores and reuses the employer logo across salaries f
     $secondSalary = RecurringIncome::query()
         ->where('workspace_id', $workspace->id)
         ->where('source', 'emprego')
-        ->whereKeyNot($firstSalary->id)
+        ->where('id', '!=', $firstSalary->id)
         ->firstOrFail();
 
     expect($secondSalary->metadata['company_logo_path'])->toBe($firstLogoPath);
