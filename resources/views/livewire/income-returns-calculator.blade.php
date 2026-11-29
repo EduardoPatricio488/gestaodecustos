@@ -215,8 +215,10 @@
                         <div class="rounded-xl bg-white/5 p-3"><p class="text-[9px] uppercase text-slate-400">Alimentação</p><p class="mt-1 text-lg font-black">{{ number_format($results['meal_monthly'],2,',',' ') }} €</p></div>
                     </div>
                     <div class="mt-5 space-y-3 border-t border-white/10 pt-4 text-xs">
-                        <div class="flex justify-between"><span class="text-slate-400">Bruto mensal</span><strong>{{ number_format($results['monthly_gross'],2,',',' ') }} €</strong></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Salário base bruto</span><strong>{{ number_format($results['adjusted_base_gross'],2,',',' ') }} €</strong></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Bruto mensal total</span><strong>{{ number_format($results['monthly_gross'],2,',',' ') }} €</strong></div>
                         <div class="flex justify-between"><span class="text-slate-400">Duodécimos</span><strong>{{ number_format($results['monthly_duodecimos'],2,',',' ') }} €</strong></div>
+                        <div class="flex justify-between"><span class="text-slate-400">Prémio e outros rendimentos</span><strong>{{ number_format($results['bonus_monthly'] + $results['other_income_monthly'],2,',',' ') }} €</strong></div>
                         <div class="flex justify-between"><span class="text-slate-400">Segurança Social</span><strong>− {{ number_format($results['social_security_monthly'],2,',',' ') }} €</strong></div>
                         <div class="flex justify-between"><span class="text-slate-400">IRS · {{ $results['irs_label'] }}</span><strong>− {{ number_format($results['irs_monthly'],2,',',' ') }} €</strong></div>
                     </div>
