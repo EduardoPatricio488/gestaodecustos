@@ -29,12 +29,31 @@ class IncomeReturnsCalculator extends Component
             $meta = $record->metadata ?? [];
             $this->linkedIncomeId = $record->id;
             $this->inputs['name'] = 'Simulação · '.$record->description;
-            $this->inputs['salary_gross_monthly'] = (float) ($meta['salary_gross'] ?? $record->amount);
-            $this->inputs['salary_gross_annual'] = (float) $this->inputs['salary_gross_monthly'] * (int) $this->inputs['annual_payments'];
-            $this->inputs['meal_daily'] = (float) ($meta['meal_allowance'] ?? 0);
-            $this->inputs['meal_days_month'] = (int) ($meta['working_days'] ?? 22);
-            $this->inputs['meal_days_year'] = (int) ($meta['working_days'] ?? 22) * 10;
-            $this->inputs['duodecimos_enabled'] = (float) ($meta['monthly_duodecimos'] ?? 0) > 0;
+
+            $isSalary = ($meta['detail_type'] ?? null) === 'salary'
+                || ($record->source === 'emprego' && (isset($meta['salary_gross']) || isset($meta['contract_type']) || isset($meta['position'])));
+
+            if ($isSalary) {
+                $this->inputs['salary_gross_monthly'] = (float) ($meta['salary_gross'] ?? $record->amount);
+                $this->inputs['salary_gross_annual'] = (float) $this->inputs['salary_gross_monthly'] * (int) $this->inputs['annual_payments'];
+                $this->inputs['meal_daily'] = (float) ($meta['meal_allowance'] ?? 0);
+                $this->inputs['meal_days_month'] = (int) ($meta['working_days'] ?? 22);
+                $this->inputs['meal_days_year'] = (int) ($meta['working_days'] ?? 22) * 10;
+                $this->inputs['duodecimos_enabled'] = (float) ($meta['monthly_duodecimos'] ?? 0) > 0;
+            } else {
+                // Rendimentos não salariais entram como outro rendimento, nunca como salário base.
+                $this->inputs['salary_gross_monthly'] = 0;
+                $this->inputs['salary_gross_annual'] = 0;
+                $this->inputs['salary_net_monthly'] = 0;
+                $this->inputs['annual_payments'] = 12;
+                $this->inputs['other_monthly_income'] = (float) $record->amount;
+                $this->inputs['meal_include'] = false;
+                $this->inputs['social_security_enabled'] = false;
+                $this->inputs['irs_enabled'] = false;
+                $this->inputs['irs_automatic'] = false;
+                $this->inputs['irs_jovem'] = false;
+            }
+
             $this->inputs['vacation_duodecimos_percent'] = 100;
             $this->inputs['christmas_duodecimos_percent'] = 100;
         }
@@ -107,6 +126,10 @@ class IncomeReturnsCalculator extends Component
     {
         if (($this->inputs['salary_input_type'] ?? 'gross') === 'gross') {
             $this->inputs['salary_gross_annual'] = round(max(0, (float) ($this->inputs['salary_gross_monthly'] ?? 0)) * max(1, (int) $value), 2);
+        }
+
+        if ((int) $value === 12) {
+            $this->inputs['duodecimos_enabled'] = false;
         }
     }
 
