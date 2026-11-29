@@ -869,20 +869,21 @@
             $dashboardCompanyName = $dashboardCompanyMeta['company_name'] ?? null;
         @endphp
 
-        @if ($dashboardCompanyLogoUrl)
-            <div class="-mt-4 mb-3 flex justify-center">
-                <a href="{{ route('hub.incomes.fixed.show', 17) }}"
-                   aria-label="Ver detalhes do rendimento fixo"
-                   title="Ver detalhes do rendimento fixo"
-                   class="group inline-flex items-center justify-center p-0 transition-transform duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
-                    <img src="{{ $dashboardCompanyLogoUrl }}"
-                         alt="{{ $dashboardCompanyName ?: 'Logótipo da empresa' }}"
-                         class="h-14 w-auto max-w-36 object-contain drop-shadow-sm transition-[filter] duration-300 group-hover:drop-shadow-md sm:h-16 sm:max-w-40">
-                </a>
-            </div>
-        @endif
+        <div class="-mt-4 mb-3 flex flex-wrap items-center justify-between gap-3">
+            @if ($dashboardCompanyLogoUrl)
+                <div class="flex shrink-0 items-center justify-start">
+                    <a href="{{ route('hub.incomes.fixed.show', 17) }}"
+                       aria-label="Ver detalhes do rendimento fixo"
+                       title="Ver detalhes do rendimento fixo"
+                       class="group inline-flex items-center justify-center p-0 transition-transform duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                        <img src="{{ $dashboardCompanyLogoUrl }}"
+                             alt="{{ $dashboardCompanyName ?: 'Logótipo da empresa' }}"
+                             class="h-14 w-auto max-w-36 object-contain drop-shadow-sm transition-[filter] duration-300 group-hover:drop-shadow-md sm:h-16 sm:max-w-40">
+                    </a>
+                </div>
+            @endif
 
-        <div class="-mt-1 mb-3 flex flex-wrap items-center justify-center gap-2 sm:justify-end">
+            <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
             <span class="mr-1 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Filtrar cartões</span>
             <div class="inline-flex rounded-xl border border-sky-200 bg-sky-50 p-1 shadow-sm dark:border-sky-400/20 dark:bg-slate-900">
                 <button type="button" wire:click="$set('dashboardPeriodType', 'month')"
@@ -906,6 +907,7 @@
                     @endfor
                 </select>
             @endif
+            </div>
         </div>
 
         <div class="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
