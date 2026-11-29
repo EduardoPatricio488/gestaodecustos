@@ -112,7 +112,8 @@
                                 <p class="rounded-lg bg-violet-50 p-2 text-violet-800 dark:bg-violet-950/30 dark:text-violet-200">Férias: <strong>{{ number_format($results['vacation_duodecimos_monthly'],2,',',' ') }} € / mês</strong></p>
                                 <p class="rounded-lg bg-violet-50 p-2 text-violet-800 dark:bg-violet-950/30 dark:text-violet-200">Natal: <strong>{{ number_format($results['christmas_duodecimos_monthly'],2,',',' ') }} € / mês</strong></p>
                             </div>
-                            <p class="mt-2 text-[11px] text-violet-700 dark:text-violet-300">Total mensal em duodécimos: {{ number_format($results['monthly_duodecimos'],2,',',' ') }} €. Parcela ainda paga separadamente: {{ number_format($results['separate_subsidies'],2,',',' ') }} € por ano.</p>
+                            <p class="mt-2 text-[11px] text-violet-700 dark:text-violet-300">Total mensal em duodécimos: {{ number_format($results['monthly_duodecimos'],2,',',' ') }} €.</p>
+                            <p class="mt-2 text-[10px] text-zinc-500">Ainda pagos separadamente — Férias: {{ number_format($results['separate_vacation_subsidy'],2,',',' ') }} € · Natal: {{ number_format($results['separate_christmas_subsidy'],2,',',' ') }} €.</p>
                         @else
                             @if((int) ($inputs['annual_payments'] ?? 14) === 14)
                                 <div class="mt-3 grid grid-cols-2 gap-2 text-[10px]">
