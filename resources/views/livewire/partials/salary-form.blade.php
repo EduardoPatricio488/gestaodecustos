@@ -12,8 +12,8 @@
                         <div class="flex flex-wrap items-center gap-4">
                             @if($recCompanyLogoFile)
                                 <img src="{{ $recCompanyLogoFile->temporaryUrl() }}" alt="Pré-visualização do logótipo selecionado" class="h-20 w-20 rounded-xl border border-zinc-200 bg-white object-contain p-2 dark:border-zinc-700">
-                            @elseif($recCompanyLogoPath && \\Illuminate\\Support\\Facades\\Storage::disk('public')->exists($recCompanyLogoPath))
-                                <img src="{{ \\Illuminate\\Support\\Facades\\Storage::disk('public')->url($recCompanyLogoPath) }}" alt="Logótipo atual da empresa" class="h-20 w-20 rounded-xl border border-zinc-200 bg-white object-contain p-2 dark:border-zinc-700">
+                            @elseif($recCompanyLogoPath && \Illuminate\Support\Facades\Storage::disk('public')->exists($recCompanyLogoPath))
+                                <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($recCompanyLogoPath) }}" alt="Logótipo atual da empresa" class="h-20 w-20 rounded-xl border border-zinc-200 bg-white object-contain p-2 dark:border-zinc-700">
                             @else
                                 <div class="flex h-20 w-20 items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50 text-2xl text-zinc-400 dark:border-zinc-700 dark:bg-zinc-900">🏢</div>
                             @endif
