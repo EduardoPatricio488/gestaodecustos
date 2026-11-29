@@ -73,7 +73,24 @@ class IncomeSimulationCalculator
             : (float) $input['salary_gross_monthly'];
 
         if ($input['salary_input_type'] === 'gross' && (float) $input['salary_gross_annual'] > 0 && (float) $input['salary_gross_monthly'] <= 0) {
-            $baseGross = (float) $input['salary_gross_annual'] / max(1, $payments);
+            $annualInput = (float) $input['salary_gross_annual'];
+            if ($payments === 14) {
+                $vacationInput = (float) $input['vacation_subsidy_gross'];
+                $christmasInput = (float) $input['christmas_subsidy_gross'];
+                if ($vacationInput > 0 && $christmasInput > 0) {
+                    $baseGross = ($annualInput - $vacationInput - $christmasInput) / 12;
+                } elseif ($vacationInput > 0 || $christmasInput > 0) {
+                    $baseGross = ($annualInput - max($vacationInput, $christmasInput)) / 13;
+                } else {
+                    $baseGross = $annualInput / 14;
+                }
+            } else {
+                $baseGross = $annualInput / 12;
+            }
+
+            if ($baseGross < 0) {
+                throw new InvalidArgumentException('O salário anual é inferior à soma dos subsídios configurados.');
+            }
         }
 
         $baseGross = $this->money($baseGross);
