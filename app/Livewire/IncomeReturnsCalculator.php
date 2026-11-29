@@ -66,7 +66,8 @@ class IncomeReturnsCalculator extends Component
                     $this->inputs['irs_enabled'] = false;
                     $this->inputs['irs_automatic'] = false;
                 }
-                $monthlyBonus = ($meta['bonus']['type'] ?? null) === 'monthly' ? (float) ($meta['bonus']['gross'] ?? 0) : 0;
+                $bonusMetadata = is_array($meta['bonus'] ?? null) ? $meta['bonus'] : [];
+                $monthlyBonus = ($bonusMetadata['type'] ?? null) === 'monthly' ? (float) ($bonusMetadata['gross'] ?? 0) : 0;
                 $this->inputs['other_monthly_income'] = (float) ($meta['other_complements'] ?? 0)
                     + (float) ($meta['productivity_bonus'] ?? 0)
                     + (float) ($meta['overtime'] ?? 0)
