@@ -144,6 +144,7 @@
                         @endforeach
                     </div>
                     <div class="mt-4 rounded-xl bg-cyan-50 p-4 text-xs text-cyan-950 dark:bg-cyan-950/30 dark:text-cyan-100">Salário base: <strong>{{ number_format($results['base_gross'],2,',',' ') }} €</strong> → após variação: <strong>{{ number_format($results['adjusted_base_gross'],2,',',' ') }} €</strong>.</div>
+                    <div class="mt-3 rounded-xl bg-violet-50 p-4 text-xs text-violet-950 dark:bg-violet-950/30 dark:text-violet-100">A percentagem de prémio representa <strong>{{ number_format($results['bonus_monthly'],2,',',' ') }} €</strong> adicionais por mês, antes de retenções.</div>
                 </section>
 
                 <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-7">
