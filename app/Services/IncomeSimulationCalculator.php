@@ -109,7 +109,9 @@ class IncomeSimulationCalculator
             : $this->money($adjustedBase * 12);
         // O valor anual base mantém-se igual com ou sem duodécimos: muda apenas a distribuição mensal.
         $annualGross = $this->money($annualBaseGross + ($bonus + $otherIncome) * 12);
-        $annualDuodecimos = $this->money($monthlyDuodecimos * 12);
+        $annualDuodecimos = $input['duodecimos_enabled'] && $payments === 14
+            ? $this->money(($vacationSubsidyGross * $vacationPercent / 100) + ($christmasSubsidyGross * $christmasPercent / 100))
+            : 0.0;
 
         $mealMonthly = $input['meal_include'] ? $this->money((float) $input['meal_daily'] * (int) $input['meal_days_month']) : 0.0;
         $mealAnnual = $input['meal_include'] ? $this->money((float) $input['meal_daily'] * (int) $input['meal_days_year']) : 0.0;
@@ -241,7 +243,8 @@ class IncomeSimulationCalculator
         $annualSs = $this->money(($ssMonthly * 12) + $separateSubsidiesSs);
         $annualIrs = $this->money(($irsMonthly * 12) + $separateSubsidiesIrs);
         $annualOtherDeductions = $this->money((($otherWithholding + $otherDeductions) * 12) + $separateSubsidiesOther);
-        $annualNetSalary = max(0, $this->money(($monthlyNetSalary * 12) + $separateSubsidiesNet));
+        $duodecimosRoundingAdjustment = $annualDuodecimos - ($monthlyDuodecimos * 12);
+        $annualNetSalary = max(0, $this->money(($monthlyNetSalary * 12) + $separateSubsidiesNet + ($duodecimosRoundingAdjustment * (1 - $deductionRate))));
         $annualNetTotal = $this->money($annualNetSalary + $mealAnnual);
 
         $hoursMonth = $hoursYear / 12;
