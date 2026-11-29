@@ -259,36 +259,66 @@ class IncomeSimulationCalculator
             return 0;
         }
 
+        $payments = max(1, (int) $input['annual_payments']);
+        $duodecimosRate = ! empty($input['duodecimos_enabled']) && $payments === 14
+            ? ((float) $input['vacation_duodecimos_percent'] + (float) $input['christmas_duodecimos_percent']) / 1200
+            : 0.0;
+        $increaseFactor = 1 + ((float) $input['increase_percent'] / 100);
+        $mealPayment = $input['meal_payment'] === 'cash' ? 'numerario' : 'cartao';
+        $mealTaxable = 0.0;
+
+        if (! empty($input['meal_include']) && (int) $input['tax_year'] === 2026) {
+            $dailyLimit = $mealPayment === 'numerario'
+                ? PortugueseNetPayCalculator::MEAL_EXEMPT_CASH
+                : PortugueseNetPayCalculator::MEAL_EXEMPT_CARD;
+            $mealTaxable = max(0, (float) $input['meal_daily'] - $dailyLimit) * (int) $input['meal_days_month'];
+        }
+
         $low = 0.0;
-        $high = max(1000, $net * 3);
-        for ($i = 0; $i < 48; $i++) {
-            $mid = ($low + $high) / 2;
-            $ss = $input['social_security_enabled']
-                ? ($input['social_security_mode'] === 'percent' ? $mid * ((float) $input['social_security_value'] / 100) : (float) $input['social_security_value'])
-                : 0;
-            if ($input['irs_enabled'] && $input['irs_automatic'] && (int) $input['tax_year'] === 2026) {
+        $high = max(1000, $net * 4);
+
+        for ($i = 0; $i < 52; $i++) {
+            $base = ($low + $high) / 2;
+            $adjusted = $base * $increaseFactor;
+            $duodecimos = $adjusted * $duodecimosRate;
+            $bonus = $adjusted * ((float) $input['bonus_percent'] / 100);
+            $regularGross = $adjusted + $duodecimos + $bonus + (float) $input['other_monthly_income'];
+
+            $ssBase = $regularGross + $mealTaxable;
+            $ss = ! empty($input['social_security_enabled'])
+                ? ($input['social_security_mode'] === 'percent'
+                    ? $ssBase * ((float) $input['social_security_value'] / 100)
+                    : (float) $input['social_security_value'])
+                : 0.0;
+
+            if (! empty($input['irs_enabled']) && ! empty($input['irs_automatic']) && (int) $input['tax_year'] === 2026) {
                 $tax = $this->netPay->calculate(
-                    gross: $mid,
+                    gross: $regularGross,
                     civilStatus: $input['civil_status'],
                     dependents: (int) $input['dependents'],
-                    mealPerDay: 0,
-                    workingDays: 0,
+                    mealPerDay: ! empty($input['meal_include']) ? (float) $input['meal_daily'] : 0,
+                    workingDays: ! empty($input['meal_include']) ? (int) $input['meal_days_month'] : 0,
+                    mealPayment: $mealPayment,
                     irsJovem: (bool) $input['irs_jovem'],
                     irsJovemYear: (int) $input['irs_jovem_year'],
                 );
                 $irs = (float) $tax['irs'];
             } else {
-                $irs = $input['irs_enabled']
-                    ? ($input['irs_mode'] === 'percent' ? $mid * ((float) $input['irs_value'] / 100) : (float) $input['irs_value'])
-                    : 0;
+                $irs = ! empty($input['irs_enabled'])
+                    ? ($input['irs_mode'] === 'percent'
+                        ? ($regularGross + $mealTaxable) * ((float) $input['irs_value'] / 100)
+                        : (float) $input['irs_value'])
+                    : 0.0;
             }
-            $other = $this->configuredAmount($mid, $input['other_withholding_mode'], (float) $input['other_withholding_value'])
-                + $this->configuredAmount($mid, $input['other_deductions_mode'], (float) $input['other_deductions_value']);
-            $estimated = $mid - $ss - $irs - $other;
-            if ($estimated < $net) {
-                $low = $mid;
+
+            $other = $this->configuredAmount($regularGross, $input['other_withholding_mode'], (float) $input['other_withholding_value'])
+                + $this->configuredAmount($regularGross, $input['other_deductions_mode'], (float) $input['other_deductions_value']);
+            $estimatedNet = $regularGross - $ss - $irs - $other;
+
+            if ($estimatedNet < $net) {
+                $low = $base;
             } else {
-                $high = $mid;
+                $high = $base;
             }
         }
 
