@@ -235,7 +235,9 @@ class IncomeSimulationCalculator
 
             $subsidyIrs = 0.0;
             if ($input['irs_enabled']) {
-                if ($automaticTaxAvailable) {
+                if ($automaticTaxRequested && ! $taxYearSupported) {
+                    $subsidyIrs = 0.0;
+                } elseif ($automaticTaxAvailable) {
                     $subsidyTax = $this->netPay->calculate(
                         gross: $subsidyGross,
                         civilStatus: $input['civil_status'],
