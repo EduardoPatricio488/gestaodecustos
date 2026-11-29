@@ -30,8 +30,9 @@ class IncomeReturnsCalculator extends Component
             $this->linkedIncomeId = $record->id;
             $this->inputs['name'] = 'Simulação · '.$record->description;
 
-            $isSalary = ($meta['detail_type'] ?? null) === 'salary'
-                || ($record->source === 'emprego' && (isset($meta['salary_gross']) || isset($meta['contract_type']) || isset($meta['position'])));
+            $isSalary = isset($meta['detail_type'])
+                ? $meta['detail_type'] === 'salary'
+                : ($record->source === 'emprego' && (isset($meta['salary_gross']) || isset($meta['contract_type']) || isset($meta['position'])));
 
             if ($isSalary) {
                 $this->inputs['salary_gross_monthly'] = (float) ($meta['salary_gross'] ?? $record->amount);
