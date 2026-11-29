@@ -41,6 +41,8 @@ class IncomeReturnsCalculator extends Component
                 $this->inputs['salary_gross_monthly'] = (float) ($meta['salary_gross'] ?? $record->amount);
                 $this->inputs['salary_gross_annual'] = (float) $this->inputs['salary_gross_monthly'] * (int) $this->inputs['annual_payments'];
                 $this->inputs['meal_daily'] = (float) ($meta['meal_allowance'] ?? 0);
+                $this->inputs['working_days_month'] = (int) ($meta['working_days'] ?? 22);
+                $this->inputs['working_days_year'] = (int) ($meta['working_days'] ?? 22) * 10;
                 $this->inputs['meal_days_month'] = (int) ($meta['working_days'] ?? 22);
                 $this->inputs['meal_days_year'] = (int) ($meta['working_days'] ?? 22) * 10;
                 $this->inputs['meal_include'] = (float) ($meta['meal_allowance'] ?? 0) > 0;
