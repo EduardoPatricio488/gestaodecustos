@@ -10,22 +10,30 @@
     </div>
 
     <section class="overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <div class="bg-gradient-to-br from-indigo-950 via-slate-900 to-zinc-950 px-6 py-8 text-white sm:px-8">
-            <div class="flex flex-col gap-6 sm:flex-row sm:items-center">
-                <div class="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white/10">
-                    @if($logoUrl)<img src="{{ $logoUrl }}" alt="Logótipo de {{ $companyName }}" class="h-full w-full bg-white object-contain p-2">@else<flux:icon name="building-office-2" class="size-10 text-white/70" />@endif
-                </div>
-                <div class="min-w-0 flex-1">
-                    <p class="text-[10px] font-black uppercase tracking-[0.22em] text-indigo-200">Ficha individual · Rendimento fixo #{{ $record->id }}</p>
-                    <h1 class="mt-2 text-2xl font-black sm:text-3xl">{{ $record->description }}</h1>
-                    <p class="mt-1 text-sm text-slate-300">{{ $companyName ?: 'Entidade pagadora não identificada' }} · {{ ucfirst(str_replace('_',' ', $record->source ?: 'outro')) }}</p>
-                    <div class="mt-3 flex flex-wrap gap-2 text-[10px] font-bold">
-                        <span class="rounded-full px-3 py-1 {{ $statusKey === 'active' ? 'bg-emerald-400/15 text-emerald-200' : ($statusKey === 'ended' ? 'bg-zinc-400/15 text-zinc-200' : 'bg-amber-400/15 text-amber-200') }}">{{ ['active' => 'Ativo', 'ended' => 'Terminado', 'suspended' => 'Suspenso'][$meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended')] ?? 'Ativo' }}</span>
-                        <span class="rounded-full bg-white/10 px-3 py-1">{{ ucfirst(str_replace('_',' ', $meta['detail_type'] ?? 'tipo não especificado')) }}</span>
-                        <span class="rounded-full bg-white/10 px-3 py-1">Criado em {{ $record->created_at?->format('d/m/Y') ?? '—' }}</span>
+        <div class="bg-gradient-to-br from-indigo-950 via-slate-900 to-zinc-950 px-6 py-9 text-center text-white sm:px-8 sm:py-10">
+            <div class="mx-auto flex max-w-3xl flex-col items-center">
+                @if($logoUrl)
+                    <div class="mb-5 flex min-h-24 w-full items-center justify-center">
+                        <img src="{{ $logoUrl }}" alt="Logótipo de {{ $companyName }}" class="max-h-28 max-w-[min(80%,320px)] object-contain drop-shadow-[0_8px_24px_rgba(0,0,0,0.18)] sm:max-h-32">
                     </div>
+                @else
+                    <div class="mb-5 flex size-16 items-center justify-center rounded-2xl border border-white/15 bg-white/5">
+                        <flux:icon name="building-office-2" class="size-8 text-white/70" />
+                    </div>
+                @endif
+                <p class="text-[10px] font-black uppercase tracking-[0.22em] text-indigo-200">Ficha individual · Rendimento fixo #{{ $record->id }}</p>
+                <h1 class="mt-2 text-2xl font-black sm:text-3xl">{{ $record->description }}</h1>
+                <p class="mt-1 text-sm text-slate-300">{{ $companyName ?: 'Entidade pagadora não identificada' }} · {{ ucfirst(str_replace('_',' ', $record->source ?: 'outro')) }}</p>
+                <div class="mt-3 flex flex-wrap justify-center gap-2 text-[10px] font-bold">
+                    <span class="rounded-full px-3 py-1 {{ $statusKey === 'active' ? 'bg-emerald-400/15 text-emerald-200' : ($statusKey === 'ended' ? 'bg-zinc-400/15 text-zinc-200' : 'bg-amber-400/15 text-amber-200') }}">{{ ['active' => 'Ativo', 'ended' => 'Terminado', 'suspended' => 'Suspenso'][$meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended')] ?? 'Ativo' }}</span>
+                    <span class="rounded-full bg-white/10 px-3 py-1">{{ ucfirst(str_replace('_',' ', $meta['detail_type'] ?? 'tipo não especificado')) }}</span>
+                    <span class="rounded-full bg-white/10 px-3 py-1">Criado em {{ $record->created_at?->format('d/m/Y') ?? '—' }}</span>
                 </div>
-                <div class="sm:text-right"><p class="text-[9px] font-black uppercase tracking-widest text-slate-300">Valor recorrente</p><p class="mt-1 text-3xl font-black tabular-nums">{{ number_format((float)$record->amount,2,',',' ') }} {{ $currency }}</p><p class="mt-1 text-xs text-slate-300">{{ ucfirst($record->frequency ?: 'mensal') }}</p></div>
+                <div class="mt-6 rounded-2xl border border-white/10 bg-white/5 px-7 py-4 shadow-inner">
+                    <p class="text-[9px] font-black uppercase tracking-widest text-slate-300">Valor recorrente</p>
+                    <p class="mt-1 text-3xl font-black tabular-nums">{{ number_format((float)$record->amount,2,',',' ') }} {{ $currency }}</p>
+                    <p class="mt-1 text-xs text-slate-300">{{ ucfirst($record->frequency ?: 'mensal') }}</p>
+                </div>
             </div>
         </div>
         @if($canManage)
