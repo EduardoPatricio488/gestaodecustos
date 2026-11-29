@@ -78,9 +78,13 @@ class IncomeSimulationCalculator
         $adjustedBase = $this->money($baseGross * (1 + ($increase / 100)));
         $bonus = $this->money($adjustedBase * ((float) $input['bonus_percent'] / 100));
         $otherIncome = $this->money((float) $input['other_monthly_income']);
-        $monthlyDuodecimos = $input['duodecimos_enabled'] && $payments === 14
-            ? $this->money($adjustedBase * ((float) $input['vacation_duodecimos_percent'] + (float) $input['christmas_duodecimos_percent']) / 1200)
+        $vacationDuodecimosMonthly = $input['duodecimos_enabled'] && $payments === 14
+            ? $this->money($adjustedBase * (float) $input['vacation_duodecimos_percent'] / 1200)
             : 0.0;
+        $christmasDuodecimosMonthly = $input['duodecimos_enabled'] && $payments === 14
+            ? $this->money($adjustedBase * (float) $input['christmas_duodecimos_percent'] / 1200)
+            : 0.0;
+        $monthlyDuodecimos = $this->money($vacationDuodecimosMonthly + $christmasDuodecimosMonthly);
 
         $regularGross = $this->money($adjustedBase + $monthlyDuodecimos + $bonus + $otherIncome);
         $annualBaseGross = $this->money($adjustedBase * $payments);
@@ -258,6 +262,10 @@ class IncomeSimulationCalculator
             'adjusted_base_gross' => $adjustedBase,
             'regular_gross' => $regularGross,
             'monthly_duodecimos' => $monthlyDuodecimos,
+            'vacation_duodecimos_monthly' => $vacationDuodecimosMonthly,
+            'christmas_duodecimos_monthly' => $christmasDuodecimosMonthly,
+            'separate_vacation_subsidy' => $separateVacationSubsidy,
+            'separate_christmas_subsidy' => $separateChristmasSubsidy,
             'annual_duodecimos' => $annualDuodecimos,
             'annual_subsidies' => $annualSubsidies,
             'separate_subsidies' => $separateSubsidies,
