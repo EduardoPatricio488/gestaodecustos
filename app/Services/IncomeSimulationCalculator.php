@@ -15,6 +15,7 @@ class IncomeSimulationCalculator
         return [
             'name' => 'Nova simulação',
             'tax_year' => 2026,
+            'tax_region' => 'continente',
             'salary_input_type' => 'gross',
             'salary_gross_monthly' => 1200,
             'salary_gross_annual' => 16800,
@@ -119,11 +120,11 @@ class IncomeSimulationCalculator
             ? $this->money((float) $input['meal_daily'] * ((int) $input['meal_days_year'] / $workWeeksYear))
             : 0.0;
 
-        $taxYearSupported = (int) $input['tax_year'] === 2026;
+        $mealExemptionKnown = (int) $input['tax_year'] === 2026;
+        $taxYearSupported = $mealExemptionKnown && $input['tax_region'] === 'continente';
         $automaticTaxAvailable = $taxYearSupported && (bool) $input['irs_automatic'];
         $mealPayment = $input['meal_payment'] === 'cash' ? 'numerario' : 'cartao';
 
-        $mealExemptionKnown = $taxYearSupported;
         $taxableMeal = 0.0;
         $mealExempt = $mealExemptionKnown ? $mealMonthly : 0.0;
         if ($input['meal_include'] && $taxYearSupported) {
@@ -376,7 +377,7 @@ class IncomeSimulationCalculator
                     : (float) $input['social_security_value'])
                 : 0.0;
 
-            if (! empty($input['irs_enabled']) && ! empty($input['irs_automatic']) && (int) $input['tax_year'] === 2026) {
+            if (! empty($input['irs_enabled']) && ! empty($input['irs_automatic']) && (int) $input['tax_year'] === 2026 && ($input['tax_region'] ?? 'continente') === 'continente') {
                 $tax = $this->netPay->calculate(
                     gross: $regularGross,
                     civilStatus: $input['civil_status'],
@@ -451,6 +452,7 @@ class IncomeSimulationCalculator
         }
 
         if (! in_array((int) $input['tax_year'], [2025, 2026, 2027], true)
+            || ! in_array($input['tax_region'], ['continente', 'madeira', 'acores'], true)
             || ! in_array($input['civil_status'], ['solteiro', 'casado_1', 'casado_2'], true)
             || (int) $input['dependents'] < 0 || (int) $input['dependents'] > 20
             || (int) $input['irs_jovem_year'] < 1 || (int) $input['irs_jovem_year'] > 10) {
