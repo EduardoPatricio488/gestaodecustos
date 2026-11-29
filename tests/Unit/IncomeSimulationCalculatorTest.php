@@ -7,6 +7,14 @@ beforeEach(function () {
     $this->calculator = new IncomeSimulationCalculator(new PortugueseNetPayCalculator);
 });
 
+it('does not assume IRS withholding or IRS Jovem eligibility in a new simulation', function () {
+    $defaults = $this->calculator->defaults();
+
+    expect($defaults['irs_enabled'])->toBeFalse()
+        ->and($defaults['irs_automatic'])->toBeFalse()
+        ->and($defaults['irs_jovem'])->toBeFalse();
+});
+
 it('calculates the 1200 euro salary with full duodecimos and meal allowance', function () {
     $input = array_replace($this->calculator->defaults(), [
         'salary_gross_monthly' => 1200,
@@ -159,7 +167,10 @@ it('does not apply continental IRS tables to island tax regions', function () {
     ]));
 
     expect($result['tax_year_supported'])->toBeFalse()
-        ->and($result['irs_monthly'])->toBe(0.00);
+        ->and($result['meal_exemption_known'])->toBeFalse()
+        ->and($result['meal_exempt_monthly'])->toBe(0.00)
+        ->and($result['irs_monthly'])->toBe(0.00)
+        ->and($result['irs_label'])->toBe('Não calculado · tabela não disponível');
 });
 
 it('does not apply automatic IRS tables to a year without configured tables', function () {
@@ -172,5 +183,5 @@ it('does not apply automatic IRS tables to a year without configured tables', fu
 
     expect($result['tax_year_supported'])->toBeFalse()
         ->and($result['irs_monthly'])->toBe(0.00)
-        ->and($result['irs_label'])->toBe('Estimativa manual');
+        ->and($result['irs_label'])->toBe('Não calculado · tabela não disponível');
 });
