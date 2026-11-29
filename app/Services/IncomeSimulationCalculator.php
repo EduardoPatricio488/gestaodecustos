@@ -77,20 +77,16 @@ class IncomeSimulationCalculator
         $adjustedBase = $this->money($baseGross * (1 + ($increase / 100)));
         $bonus = $this->money($adjustedBase * ((float) $input['bonus_percent'] / 100));
         $otherIncome = $this->money((float) $input['other_monthly_income']);
-        $monthlyDuodecimos = $input['duodecimos_enabled']
+        $monthlyDuodecimos = $input['duodecimos_enabled'] && $payments === 14
             ? $this->money($adjustedBase * ((float) $input['vacation_duodecimos_percent'] + (float) $input['christmas_duodecimos_percent']) / 1200)
             : 0.0;
 
         $regularGross = $this->money($adjustedBase + $monthlyDuodecimos + $bonus + $otherIncome);
         $annualBaseGross = $this->money($adjustedBase * $payments);
         $annualExtras = $payments === 14 ? $this->money($adjustedBase * 2) : 0.0;
+        // O valor anual base mantém-se igual com ou sem duodécimos: muda apenas a distribuição mensal.
         $annualGross = $this->money($annualBaseGross + ($bonus + $otherIncome) * 12);
         $annualDuodecimos = $this->money($monthlyDuodecimos * 12);
-        if ($input['duodecimos_enabled']) {
-            $annualGross = $this->money($annualGross + $annualDuodecimos);
-        } else {
-            $annualGross = $this->money($annualGross);
-        }
 
         $mealMonthly = $input['meal_include'] ? $this->money((float) $input['meal_daily'] * (int) $input['meal_days_month']) : 0.0;
         $mealAnnual = $input['meal_include'] ? $this->money((float) $input['meal_daily'] * (int) $input['meal_days_year']) : 0.0;
@@ -103,13 +99,20 @@ class IncomeSimulationCalculator
 
         $taxableMeal = 0.0;
         $mealExempt = $mealMonthly;
+        if ($input['meal_include'] && $taxYearSupported) {
+            $dailyLimit = $mealPayment === 'numerario'
+                ? PortugueseNetPayCalculator::MEAL_EXEMPT_CASH
+                : PortugueseNetPayCalculator::MEAL_EXEMPT_CARD;
+            $taxableMeal = $this->money(max(0, (float) $input['meal_daily'] - $dailyLimit) * (int) $input['meal_days_month']);
+            $mealExempt = $this->money($mealMonthly - $taxableMeal);
+        }
         $ssMonthly = 0.0;
         $irsMonthly = 0.0;
         $irsLabel = 'Não calculado';
         $taxTable = null;
         $irsJovemSavings = 0.0;
 
-        if ($automaticTaxAvailable) {
+        if ($automaticTaxAvailable && (bool) $input['irs_enabled']) {
             $tax = $this->netPay->calculate(
                 gross: $regularGross,
                 civilStatus: $input['civil_status'],
@@ -120,7 +123,11 @@ class IncomeSimulationCalculator
                 irsJovem: (bool) $input['irs_jovem'],
                 irsJovemYear: (int) $input['irs_jovem_year'],
             );
-            $ssMonthly = (float) $tax['social_security'];
+            $ssMonthly = (bool) $input['social_security_enabled']
+                ? ($input['social_security_mode'] === 'percent'
+                    ? $this->money(($regularGross + $taxableMeal) * ((float) $input['social_security_value'] / 100))
+                    : $this->money((float) $input['social_security_value']))
+                : 0.0;
             $irsMonthly = (float) $tax['irs'];
             $taxableMeal = (float) $tax['meal_taxable'];
             $mealExempt = (float) $tax['meal_exempt'];
@@ -129,8 +136,9 @@ class IncomeSimulationCalculator
             $irsJovemSavings = (float) $tax['irs_jovem_estimated_savings'];
         } else {
             if ($input['social_security_enabled']) {
+                $ssBase = $regularGross + $taxableMeal;
                 $ssMonthly = $input['social_security_mode'] === 'percent'
-                    ? $this->money($regularGross * ((float) $input['social_security_value'] / 100))
+                    ? $this->money($ssBase * ((float) $input['social_security_value'] / 100))
                     : $this->money((float) $input['social_security_value']);
             }
 
@@ -151,7 +159,11 @@ class IncomeSimulationCalculator
         $annualSs = $this->money($ssMonthly * 12);
         $annualIrs = $this->money($irsMonthly * 12);
         $annualOtherDeductions = $this->money(($otherWithholding + $otherDeductions) * 12);
-        $annualNetSalary = max(0, $this->money($annualGross - $annualSs - $annualIrs - $annualOtherDeductions));
+        $deductionRate = $regularGross > 0
+            ? min(1, ($ssMonthly + $irsMonthly + $otherWithholding + $otherDeductions) / $regularGross)
+            : 0;
+        $separateSubsidiesNet = $this->money($separateSubsidies * (1 - $deductionRate));
+        $annualNetSalary = max(0, $this->money(($monthlyNetSalary * 12) + $separateSubsidiesNet));
         $annualNetTotal = $this->money($annualNetSalary + $mealAnnual);
 
         $hoursMonth = $hoursWeek * 52 / 12;
@@ -169,8 +181,8 @@ class IncomeSimulationCalculator
 
         $annualSubsidies = $input['duodecimos_enabled'] ? $annualDuodecimos : $separateSubsidies;
         $annualNetSubsidies = $input['duodecimos_enabled']
-            ? $this->money(max(0, $annualDuodecimos - (($ssMonthly + $irsMonthly) * 12 * ($monthlyDuodecimos / max(0.01, $regularGross)))))
-            : $this->money(max(0, $separateSubsidies - ($separateSubsidies * (($ssMonthly + $irsMonthly) / max(0.01, $regularGross)))));
+            ? $this->money($annualDuodecimos * (1 - $deductionRate))
+            : $separateSubsidiesNet;
 
         $scenarios = [
             'base' => $this->scenarioSummary($baseGross, $adjustedBase, $regularGross, $monthlyNetSalary, $mealMonthly, $annualGross, $annualNetTotal),
