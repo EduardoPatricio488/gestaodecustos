@@ -99,8 +99,9 @@ class IncomeSimulationCalculator
         $automaticTaxAvailable = $taxYearSupported && (bool) $input['irs_automatic'];
         $mealPayment = $input['meal_payment'] === 'cash' ? 'numerario' : 'cartao';
 
+        $mealExemptionKnown = $taxYearSupported;
         $taxableMeal = 0.0;
-        $mealExempt = $mealMonthly;
+        $mealExempt = $mealExemptionKnown ? $mealMonthly : 0.0;
         if ($input['meal_include'] && $taxYearSupported) {
             $dailyLimit = $mealPayment === 'numerario'
                 ? PortugueseNetPayCalculator::MEAL_EXEMPT_CASH
@@ -208,6 +209,7 @@ class IncomeSimulationCalculator
             'meal_annual' => $mealAnnual,
             'meal_exempt_monthly' => $mealExempt,
             'meal_taxable_monthly' => $taxableMeal,
+            'meal_exemption_known' => $mealExemptionKnown,
             'social_security_monthly' => $ssMonthly,
             'irs_monthly' => $irsMonthly,
             'irs_label' => $irsLabel,
