@@ -148,7 +148,7 @@ class IncomeReturnsCalculator extends Component
 
         try {
             $results = app(IncomeSimulationCalculator::class)->calculate($this->inputs);
-        } catch (\\Throwable $exception) {
+        } catch (\Throwable $exception) {
             throw ValidationException::withMessages(['inputs' => $exception->getMessage()]);
         }
 
