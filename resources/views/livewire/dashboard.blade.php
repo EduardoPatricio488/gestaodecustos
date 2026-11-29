@@ -878,7 +878,7 @@
                        class="group inline-flex items-center justify-center p-0 transition-transform duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                         <img src="{{ $dashboardCompanyLogoUrl }}"
                              alt="{{ $dashboardCompanyName ?: 'Logótipo da empresa' }}"
-                             class="h-9 w-auto max-w-24 object-contain drop-shadow-sm transition-[filter] duration-300 group-hover:drop-shadow-md sm:h-11 sm:max-w-28">
+                             class="h-11 w-auto max-w-28 object-contain drop-shadow-sm transition-[filter] duration-300 group-hover:drop-shadow-md sm:h-13 sm:max-w-32">
                     </a>
                 </div>
             @endif
