@@ -1,0 +1,219 @@
+<?php
+
+namespace App\Livewire;
+
+use App\Models\IncomeSimulation;
+use App\Models\RecurringIncome;
+use App\Services\BusinessAccessService;
+use App\Services\IncomeSimulationCalculator;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+
+#[Layout('components.layouts.app')]
+class IncomeReturnsCalculator extends Component
+{
+    public array $inputs = [];
+    public ?int $linkedIncomeId = null;
+    public array $savedSimulations = [];
+    public ?string $feedback = null;
+
+    public function mount(?int $recurringIncome = null): void
+    {
+        $this->authorizeWorkspace();
+        $calculator = app(IncomeSimulationCalculator::class);
+        $this->inputs = $calculator->defaults();
+
+        if ($recurringIncome) {
+            $record = $this->ownedRecurringIncome($recurringIncome);
+            $meta = $record->metadata ?? [];
+            $this->linkedIncomeId = $record->id;
+            $this->inputs['name'] = 'Simulação · '.$record->description;
+            $this->inputs['salary_gross_monthly'] = (float) ($meta['salary_gross'] ?? $record->amount);
+            $this->inputs['salary_gross_annual'] = (float) $this->inputs['salary_gross_monthly'] * (int) $this->inputs['annual_payments'];
+            $this->inputs['meal_daily'] = (float) ($meta['meal_allowance'] ?? 0);
+            $this->inputs['meal_days_month'] = (int) ($meta['working_days'] ?? 22);
+            $this->inputs['meal_days_year'] = (int) ($meta['working_days'] ?? 22) * 10;
+            $this->inputs['duodecimos_enabled'] = (float) ($meta['monthly_duodecimos'] ?? 0) > 0;
+            $this->inputs['vacation_duodecimos_percent'] = 100;
+            $this->inputs['christmas_duodecimos_percent'] = 100;
+        }
+
+        $this->refreshSavedSimulations();
+    }
+
+    private function authorizeWorkspace(): void
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->current_workspace_id, 403);
+        $workspace = $user->currentWorkspace;
+        abort_unless($workspace, 403);
+
+        if (in_array($workspace->type, ['business', 'company'], true)) {
+            app(BusinessAccessService::class)->assert('view_financials', $user, $workspace);
+        }
+    }
+
+    private function ownedRecurringIncome(int $id): RecurringIncome
+    {
+        $user = auth()->user();
+        return RecurringIncome::query()
+            ->where('workspace_id', $user->current_workspace_id)
+            ->where('user_id', $user->id)
+            ->findOrFail($id);
+    }
+
+    private function ownedSimulation(int $id): IncomeSimulation
+    {
+        $user = auth()->user();
+        return IncomeSimulation::query()
+            ->where('workspace_id', $user->current_workspace_id)
+            ->where('user_id', $user->id)
+            ->findOrFail($id);
+    }
+
+    public function getResultsProperty(): array
+    {
+        try {
+            return app(IncomeSimulationCalculator::class)->calculate($this->inputs);
+        } catch (\Throwable $exception) {
+            return ['error' => $exception->getMessage()];
+        }
+    }
+
+    public function getComparisonProperty(): array
+    {
+        return collect($this->savedSimulations)->take(6)->values()->all();
+    }
+
+    public function updatedInputs(): void
+    {
+        $this->feedback = null;
+    }
+
+    public function saveSimulation(): void
+    {
+        $this->authorizeWorkspace();
+        $user = auth()->user();
+        $name = trim((string) ($this->inputs['name'] ?? ''));
+        if ($name === '' || mb_strlen($name) > 120) {
+            throw ValidationException::withMessages(['inputs.name' => 'Indica um nome até 120 caracteres.']);
+        }
+
+        $results = app(IncomeSimulationCalculator::class)->calculate($this->inputs);
+        if (! empty($results['error'])) {
+            throw ValidationException::withMessages(['inputs' => $results['error']]);
+        }
+
+        IncomeSimulation::create([
+            'user_id' => $user->id,
+            'workspace_id' => $user->current_workspace_id,
+            'recurring_income_id' => $this->linkedIncomeId,
+            'name' => $name,
+            'inputs' => $this->inputs,
+            'results' => $results,
+        ]);
+
+        $this->refreshSavedSimulations();
+        $this->feedback = 'Simulação guardada com sucesso. Não foi criado qualquer movimento financeiro.';
+    }
+
+    public function loadSimulation(int $id): void
+    {
+        $simulation = $this->ownedSimulation($id);
+        $this->inputs = array_replace(app(IncomeSimulationCalculator::class)->defaults(), $simulation->inputs ?? []);
+        $this->linkedIncomeId = $simulation->recurring_income_id;
+        $this->feedback = 'Simulação carregada.';
+    }
+
+    public function duplicateSimulation(int $id): void
+    {
+        $source = $this->ownedSimulation($id);
+        $copy = $source->replicate();
+        $copy->name = mb_substr($source->name.' (cópia)', 0, 120);
+        $copy->save();
+
+        $this->refreshSavedSimulations();
+        $this->feedback = 'Cenário duplicado.';
+    }
+
+    public function clearFields(): void
+    {
+        foreach ($this->inputs as $key => $value) {
+            if (is_numeric($value)) {
+                $this->inputs[$key] = 0;
+            }
+        }
+        $this->inputs['salary_input_type'] = 'gross';
+        $this->inputs['annual_payments'] = 14;
+        $this->inputs['meal_payment'] = 'card';
+        $this->inputs['social_security_mode'] = 'percent';
+        $this->inputs['irs_mode'] = 'percent';
+        $this->inputs['meal_include'] = false;
+        $this->inputs['social_security_enabled'] = false;
+        $this->inputs['irs_enabled'] = false;
+        $this->inputs['irs_automatic'] = false;
+        $this->inputs['duodecimos_enabled'] = false;
+        $this->feedback = 'Campos limpos.';
+    }
+
+    public function resetDefaults(): void
+    {
+        $this->inputs = app(IncomeSimulationCalculator::class)->defaults();
+        $this->linkedIncomeId = null;
+        $this->feedback = 'Valores iniciais repostos.';
+    }
+
+    public function unlinkRecurringIncome(): void
+    {
+        $this->linkedIncomeId = null;
+        $this->feedback = 'A simulação deixou de estar associada a um rendimento fixo.';
+    }
+
+    public function saveAndExportPdf()
+    {
+        $this->saveSimulation();
+        $simulation = IncomeSimulation::query()
+            ->where('workspace_id', auth()->user()->current_workspace_id)
+            ->where('user_id', auth()->id())
+            ->latest('id')
+            ->firstOrFail();
+
+        return redirect()->route('income-simulations.pdf', $simulation);
+    }
+
+    private function refreshSavedSimulations(): void
+    {
+        $user = auth()->user();
+        $this->savedSimulations = IncomeSimulation::query()
+            ->where('workspace_id', $user->current_workspace_id)
+            ->where('user_id', $user->id)
+            ->latest('updated_at')
+            ->limit(12)
+            ->get(['id', 'name', 'inputs', 'results', 'recurring_income_id', 'updated_at'])
+            ->map(fn (IncomeSimulation $simulation) => [
+                'id' => $simulation->id,
+                'name' => $simulation->name,
+                'inputs' => $simulation->inputs ?? [],
+                'results' => $simulation->results ?? [],
+                'recurring_income_id' => $simulation->recurring_income_id,
+                'updated_at' => $simulation->updated_at?->format('d/m/Y H:i'),
+                'monthly_total' => (float) data_get($simulation->results, 'monthly_total', 0),
+                'annual_total' => (float) data_get($simulation->results, 'annual_total', 0),
+                'monthly_net' => (float) data_get($simulation->results, 'monthly_net_total', 0),
+            ])->all();
+    }
+
+    public function render()
+    {
+        return view('livewire.income-returns-calculator', [
+            'results' => $this->results,
+            'comparison' => $this->comparison,
+            'fixedIncomes' => RecurringIncome::query()
+                ->where('workspace_id', auth()->user()->current_workspace_id)
+                ->where('user_id', auth()->id())
+                ->orderBy('description')
+                ->get(['id', 'description', 'amount', 'source']),
+        ]);
+    }
+}
