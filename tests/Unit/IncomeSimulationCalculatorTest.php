@@ -152,9 +152,12 @@ it('calculates hourly, daily and weekly values from configured work hours and wo
         'irs_jovem' => false,
     ]));
 
-    expect($result['hourly_gross'])->toBe(9.55)
-        ->and($result['daily_gross'])->toBe(76.36)
-        ->and($result['weekly_gross'])->toBe(381.82)
+    expect($result['hourly_gross'])->toBe(7.95)
+        ->and($result['daily_gross'])->toBe(63.64)
+        ->and($result['weekly_gross'])->toBe(318.18)
+        ->and($result['annualized_hourly_gross'])->toBe(9.55)
+        ->and($result['annualized_daily_gross'])->toBe(76.36)
+        ->and($result['annualized_weekly_gross'])->toBe(381.82)
         ->and($result['meal_weekly'])->toBe(52.30);
 });
 
