@@ -135,6 +135,10 @@
                         <div class="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/20"><p class="text-[9px] font-bold uppercase text-amber-700 dark:text-amber-300">Anual</p><p class="mt-1 text-sm font-black">{{ number_format($results['meal_annual'],2,',',' ') }} €</p></div>
                     </div>
                     @if($results['meal_exemption_known'])
+                        <div class="mt-3 grid grid-cols-2 gap-2">
+                            <div class="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/20"><p class="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Parcela isenta / mês</p><p class="mt-1 text-sm font-black">{{ number_format($results['meal_exempt_monthly'],2,',',' ') }} €</p></div>
+                            <div class="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/20"><p class="text-[9px] font-bold uppercase text-amber-700 dark:text-amber-300">Parcela tributável / mês</p><p class="mt-1 text-sm font-black">{{ number_format($results['meal_taxable_monthly'],2,',',' ') }} €</p></div>
+                        </div>
                         <p class="mt-3 text-[10px] leading-5 text-zinc-500">Limites de isenção de 2026 considerados conforme o método de pagamento. O excedente diário é tratado como parcela tributável.</p>
                     @else
                         <p class="mt-3 rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Os limites legais de isenção do subsídio de alimentação para {{ $inputs['tax_year'] }} não estão configurados. A calculadora não classifica o valor como isento nem aplica tabelas fiscais automáticas para este ano.</p>
@@ -241,6 +245,10 @@
                     </div>
                     <div class="mt-3 rounded-xl bg-violet-50 p-3 dark:bg-violet-950/20"><p class="text-[10px] font-bold text-violet-800 dark:text-violet-200">Subsídios de férias e Natal · total bruto anual</p><p class="mt-1 text-lg font-black text-violet-900 dark:text-violet-100">{{ number_format($results['annual_subsidies'],2,',',' ') }} €</p></div>
                     <div class="mt-4 rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/20"><p class="text-[10px] font-bold text-emerald-800 dark:text-emerald-200">Total anual recebido</p><p class="mt-1 text-2xl font-black text-emerald-900 dark:text-emerald-100">{{ number_format($results['annual_total'],2,',',' ') }} €</p></div>
+                    <div class="mt-3 grid grid-cols-2 gap-2">
+                        <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950"><p class="text-[9px] font-bold uppercase text-zinc-400">Prémios anuais</p><p class="mt-1 text-sm font-black">{{ number_format($results['annual_bonus'],2,',',' ') }} €</p></div>
+                        <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950"><p class="text-[9px] font-bold uppercase text-zinc-400">Outros rendimentos anuais</p><p class="mt-1 text-sm font-black">{{ number_format($results['annual_other_income'],2,',',' ') }} €</p></div>
+                    </div>
                     <div class="mt-3 grid grid-cols-2 gap-2">
                         <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950"><p class="text-[9px] font-bold uppercase text-zinc-400">Total diário</p><p class="mt-1 text-base font-black">{{ number_format($results['daily_total'],2,',',' ') }} €</p></div>
                         <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950"><p class="text-[9px] font-bold uppercase text-zinc-400">Total semanal</p><p class="mt-1 text-base font-black">{{ number_format($results['weekly_total'],2,',',' ') }} €</p></div>
