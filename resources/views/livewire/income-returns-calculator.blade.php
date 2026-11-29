@@ -231,6 +231,10 @@
                     </div>
                     <div class="mt-3 rounded-xl bg-violet-50 p-3 dark:bg-violet-950/20"><p class="text-[10px] font-bold text-violet-800 dark:text-violet-200">Subsídios de férias e Natal · total bruto anual</p><p class="mt-1 text-lg font-black text-violet-900 dark:text-violet-100">{{ number_format($results['annual_subsidies'],2,',',' ') }} €</p></div>
                     <div class="mt-4 rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/20"><p class="text-[10px] font-bold text-emerald-800 dark:text-emerald-200">Total anual recebido</p><p class="mt-1 text-2xl font-black text-emerald-900 dark:text-emerald-100">{{ number_format($results['annual_total'],2,',',' ') }} €</p></div>
+                    <div class="mt-3 grid grid-cols-2 gap-2">
+                        <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950"><p class="text-[9px] font-bold uppercase text-zinc-400">Total diário</p><p class="mt-1 text-base font-black">{{ number_format($results['daily_total'],2,',',' ') }} €</p></div>
+                        <div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950"><p class="text-[9px] font-bold uppercase text-zinc-400">Total semanal</p><p class="mt-1 text-base font-black">{{ number_format($results['weekly_total'],2,',',' ') }} €</p></div>
+                    </div>
                 </section>
 
                 <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -251,6 +255,25 @@
                         @foreach($parts as $part)
                             <div><div class="flex justify-between gap-2 text-[10px]"><span class="flex items-center gap-2 text-zinc-500"><span class="size-2 rounded-full {{ $part[2] }}"></span>{{ $part[0] }}</span><strong>{{ number_format($part[1],2,',',' ') }} €</strong></div><div class="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="{{ $part[2] }} h-full rounded-full" style="width: {{ ($part[1] / $partTotal) * 100 }}%"></div></div></div>
                         @endforeach
+                    </div>
+                </section>
+
+                <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                    <h2 class="text-base font-black">Bruto vs líquido estimado</h2>
+                    <p class="mt-1 text-[10px] text-zinc-500">Comparação dos valores mensais e anuais, já com os parâmetros atuais.</p>
+                    <div class="mt-4 space-y-4">
+                        <div>
+                            <div class="mb-1 flex justify-between text-[10px]"><span class="font-bold text-zinc-500">Mensal bruto</span><strong>{{ number_format($results['monthly_gross'],2,',',' ') }} €</strong></div>
+                            <div class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-indigo-500" style="width:100%"></div></div>
+                            <div class="mt-2 flex justify-between text-[10px]"><span class="font-bold text-zinc-500">Mensal líquido + alimentação</span><strong>{{ number_format($results['monthly_net_total'],2,',',' ') }} €</strong></div>
+                            <div class="mt-1 h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-emerald-500" style="width:{{ min(100, $results['monthly_net_total'] / max(1, $results['monthly_gross'] + $results['meal_monthly']) * 100) }}%"></div></div>
+                        </div>
+                        <div class="border-t border-zinc-100 pt-4 dark:border-zinc-800">
+                            <div class="mb-1 flex justify-between text-[10px]"><span class="font-bold text-zinc-500">Anual bruto</span><strong>{{ number_format($results['annual_gross'],2,',',' ') }} €</strong></div>
+                            <div class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-indigo-500" style="width:100%"></div></div>
+                            <div class="mt-2 flex justify-between text-[10px]"><span class="font-bold text-zinc-500">Anual líquido + alimentação</span><strong>{{ number_format($results['annual_net_total'],2,',',' ') }} €</strong></div>
+                            <div class="mt-1 h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-emerald-500" style="width:{{ min(100, $results['annual_net_total'] / max(1, $results['annual_gross'] + $results['annual_meal']) * 100) }}%"></div></div>
+                        </div>
                     </div>
                 </section>
 
