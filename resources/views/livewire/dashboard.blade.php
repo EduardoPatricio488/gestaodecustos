@@ -870,7 +870,7 @@
         @endphp
 
         @if ($dashboardCompanyLogoUrl)
-            <div class="-mt-3 mb-6 flex justify-center">
+            <div class="-mt-4 mb-3 flex justify-center">
                 <a href="{{ route('hub.incomes.fixed.show', 17) }}"
                    aria-label="Ver detalhes do rendimento fixo"
                    title="Ver detalhes do rendimento fixo"
