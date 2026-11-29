@@ -151,25 +151,79 @@ class IncomeReturnsCalculator extends Component
 
     public function updatedInputsSalaryGrossMonthly($value): void
     {
-        $payments = max(1, (int) ($this->inputs['annual_payments'] ?? 14));
-        $this->inputs['salary_gross_annual'] = round(max(0, (float) $value) * $payments, 2);
+        if (($this->inputs['salary_input_type'] ?? 'gross') === 'gross') {
+            $this->syncAnnualGrossFromMonthly();
+        }
     }
 
     public function updatedInputsSalaryGrossAnnual($value): void
     {
-        $payments = max(1, (int) ($this->inputs['annual_payments'] ?? 14));
-        $this->inputs['salary_gross_monthly'] = round(max(0, (float) $value) / $payments, 2);
+        if (($this->inputs['salary_input_type'] ?? 'gross') === 'gross') {
+            $this->syncMonthlyGrossFromAnnual();
+        }
+    }
+
+    public function updatedInputsVacationSubsidyGross(): void
+    {
+        if (($this->inputs['salary_input_type'] ?? 'gross') === 'gross') {
+            $this->syncAnnualGrossFromMonthly();
+        }
+    }
+
+    public function updatedInputsChristmasSubsidyGross(): void
+    {
+        if (($this->inputs['salary_input_type'] ?? 'gross') === 'gross') {
+            $this->syncAnnualGrossFromMonthly();
+        }
     }
 
     public function updatedInputsAnnualPayments($value): void
     {
-        if (($this->inputs['salary_input_type'] ?? 'gross') === 'gross') {
-            $this->inputs['salary_gross_annual'] = round(max(0, (float) ($this->inputs['salary_gross_monthly'] ?? 0)) * max(1, (int) $value), 2);
-        }
-
         if ((int) $value === 12) {
             $this->inputs['duodecimos_enabled'] = false;
         }
+
+        if (($this->inputs['salary_input_type'] ?? 'gross') === 'gross') {
+            $this->syncAnnualGrossFromMonthly();
+        }
+    }
+
+    private function syncAnnualGrossFromMonthly(): void
+    {
+        $base = max(0, (float) ($this->inputs['salary_gross_monthly'] ?? 0));
+        $payments = (int) ($this->inputs['annual_payments'] ?? 14);
+
+        if ($payments === 14) {
+            $vacation = (float) ($this->inputs['vacation_subsidy_gross'] ?? 0);
+            $christmas = (float) ($this->inputs['christmas_subsidy_gross'] ?? 0);
+            $annual = ($base * 12) + ($vacation > 0 ? $vacation : $base) + ($christmas > 0 ? $christmas : $base);
+        } else {
+            $annual = $base * 12;
+        }
+
+        $this->inputs['salary_gross_annual'] = round($annual, 2);
+    }
+
+    private function syncMonthlyGrossFromAnnual(): void
+    {
+        $annual = max(0, (float) ($this->inputs['salary_gross_annual'] ?? 0));
+        $payments = (int) ($this->inputs['annual_payments'] ?? 14);
+
+        if ($payments === 14) {
+            $vacation = (float) ($this->inputs['vacation_subsidy_gross'] ?? 0);
+            $christmas = (float) ($this->inputs['christmas_subsidy_gross'] ?? 0);
+            if ($vacation > 0 && $christmas > 0) {
+                $base = ($annual - $vacation - $christmas) / 12;
+            } elseif ($vacation > 0 || $christmas > 0) {
+                $base = ($annual - max($vacation, $christmas)) / 13;
+            } else {
+                $base = $annual / 14;
+            }
+        } else {
+            $base = $annual / 12;
+        }
+
+        $this->inputs['salary_gross_monthly'] = round(max(0, $base), 2);
     }
 
     public function saveSimulation(): int
