@@ -240,7 +240,7 @@ class RecurringIncomeDetails extends Component
         $record = $this->record();
         foreach ($this->documentsQuery()->get() as $document) {
             if (Storage::disk('local')->exists($document->file_path) && ! Storage::disk('local')->delete($document->file_path)) {
-                throw new \\RuntimeException('Não foi possível eliminar um documento associado.');
+                throw new \RuntimeException('Não foi possível eliminar um documento associado.');
             }
         }
         $record->delete();
