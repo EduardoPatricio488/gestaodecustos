@@ -988,7 +988,6 @@
             'composition' => 'Composição',
             'taxes' => 'Impostos',
             'benefits' => 'Benefícios',
-            'payments' => 'Pagamentos',
             'documents' => 'Documentos',
             'notes' => 'Notas',
         ];
