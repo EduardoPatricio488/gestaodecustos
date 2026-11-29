@@ -254,7 +254,7 @@ class RecurringIncomeDetails extends Component
     {
         $record = $this->record(); $meta = $record->metadata ?? []; $companyName = $this->companyNameFor($record);
         $logoPath = $meta['company_logo_path'] ?? null;
-        $logoUrl = $meta['company_logo_hidden'] ?? false ? null : ($logoPath && Storage::disk('public')->exists($logoPath) ? Storage::disk('public')->url($logoPath)
+        $logoUrl = ($meta['company_logo_hidden'] ?? false) ? null : ($logoPath && Storage::disk('public')->exists($logoPath) ? Storage::disk('public')->url($logoPath)
             : (($companyName !== '' && Str::lower($companyName) === 'mind' && file_exists(public_path('images/companies/mind.png'))) ? asset('images/companies/mind.png') : null));
 
         $movements = Income::query()->with('bankAccount')->where('workspace_id', $record->workspace_id)
