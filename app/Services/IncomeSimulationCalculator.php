@@ -180,9 +180,10 @@ class IncomeSimulationCalculator
         $mealDaily = $input['meal_include'] ? $this->money((float) $input['meal_daily']) : 0.0;
         $dailyTotal = $this->money($netDaily + $mealDaily);
         $weeklyTotal = $this->money($netWeekly + $mealWeekly);
-        $hourlyAdditional = $hoursMonth > 0 ? $this->money(($monthlyDuodecimos + $bonus + $otherIncome) / $hoursMonth) : 0.0;
-
         $annualSubsidies = $this->money($annualDuodecimos + $separateSubsidies);
+        $hourlyAdditional = $hoursYear > 0
+            ? $this->money(($annualSubsidies + (($bonus + $otherIncome) * 12)) / $hoursYear)
+            : 0.0;
         $annualNetSubsidies = $this->money(($annualDuodecimos * (1 - $deductionRate)) + $separateSubsidiesNet);
 
         $scenarios = [
