@@ -871,12 +871,7 @@
 
         @if ($dashboardCompanyLogoUrl)
             <div class="flex justify-center">
-                <div class="inline-flex items-center gap-2 rounded-full border border-zinc-200/80 bg-white/80 px-3 py-1.5 shadow-sm shadow-zinc-900/5 dark:border-zinc-700/70 dark:bg-zinc-900/70">
-                    <img src="{{ $dashboardCompanyLogoUrl }}" alt="{{ $dashboardCompanyName ?: 'Logótipo da empresa' }}" class="size-7 rounded-full object-contain">
-                    @if ($dashboardCompanyName)
-                        <span class="max-w-40 truncate text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">{{ $dashboardCompanyName }}</span>
-                    @endif
-                </div>
+                <img src="{{ $dashboardCompanyLogoUrl }}" alt="{{ $dashboardCompanyName ?: 'Logótipo da empresa' }}" class="h-8 w-auto max-w-24 object-contain">
             </div>
         @endif
 
