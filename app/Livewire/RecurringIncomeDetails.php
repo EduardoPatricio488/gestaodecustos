@@ -54,6 +54,27 @@ class RecurringIncomeDetails extends Component
         return $name === '' && ($record->source === 'emprego' || str_contains(Str::lower((string) $record->description), 'mind')) ? 'MIND' : (string) $name;
     }
 
+    private function detailTypeFor(RecurringIncome $record): string
+    {
+        $meta = $record->metadata ?? [];
+        if (! empty($meta['detail_type'])) {
+            return (string) $meta['detail_type'];
+        }
+        if (($meta['income_type'] ?? null) === 'meal_card_allowance') {
+            return 'allowance';
+        }
+        if ($record->source === 'emprego' && (isset($meta['salary_gross']) || isset($meta['contract_type']) || isset($meta['position']))) {
+            return 'salary';
+        }
+
+        return match ($record->source) {
+            'imobiliario' => 'rent',
+            'reforma' => 'pension',
+            'freelance' => 'recurring_service',
+            default => 'other',
+        };
+    }
+
     private function formFromRecord(RecurringIncome $record): array
     {
         $meta = $record->metadata ?? [];
@@ -62,17 +83,7 @@ class RecurringIncomeDetails extends Component
             'source' => $record->source ?: 'outro', 'frequency' => $record->frequency ?: 'mensal',
             'is_active' => (bool) $record->is_active, 'notes' => $record->notes,
             'company_name' => $this->companyNameFor($record),
-            'detail_type' => $meta['detail_type'] ?? (
-                ($meta['income_type'] ?? null) === 'meal_card_allowance' ? 'allowance'
-                    : (($record->source === 'emprego' && (isset($meta['salary_gross']) || isset($meta['contract_type']) || isset($meta['position'])))
-                        ? 'salary'
-                        : match ($record->source) {
-                            'imobiliario' => 'rent',
-                            'reforma' => 'pension',
-                            'freelance' => 'recurring_service',
-                            default => 'other',
-                        })
-            ),
+            'detail_type' => $this->detailTypeFor($record),
             'category' => $meta['category'] ?? '', 'subcategory' => $meta['subcategory'] ?? '',
             'start_date' => $meta['start_date'] ?? '', 'end_date' => $meta['end_date'] ?? '',
             'payment_method' => $meta['payment_method'] ?? '',
