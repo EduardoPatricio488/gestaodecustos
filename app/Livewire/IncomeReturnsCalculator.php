@@ -35,12 +35,40 @@ class IncomeReturnsCalculator extends Component
                 : ($record->source === 'emprego' && (isset($meta['salary_gross']) || isset($meta['contract_type']) || isset($meta['position'])));
 
             if ($isSalary) {
+                $this->inputs['annual_payments'] = in_array((int) ($meta['annual_payments'] ?? 14), [12, 14], true)
+                    ? (int) ($meta['annual_payments'] ?? 14)
+                    : 14;
                 $this->inputs['salary_gross_monthly'] = (float) ($meta['salary_gross'] ?? $record->amount);
                 $this->inputs['salary_gross_annual'] = (float) $this->inputs['salary_gross_monthly'] * (int) $this->inputs['annual_payments'];
                 $this->inputs['meal_daily'] = (float) ($meta['meal_allowance'] ?? 0);
                 $this->inputs['meal_days_month'] = (int) ($meta['working_days'] ?? 22);
                 $this->inputs['meal_days_year'] = (int) ($meta['working_days'] ?? 22) * 10;
-                $this->inputs['duodecimos_enabled'] = (float) ($meta['monthly_duodecimos'] ?? 0) > 0;
+                $this->inputs['meal_include'] = (float) ($meta['meal_allowance'] ?? 0) > 0;
+                $this->inputs['meal_payment'] = ($meta['meal_allowance_destination'] ?? 'cash') === 'meal_card' ? 'card' : 'cash';
+                $duodecimosPercent = max(0, min(100, (int) ($meta['duodecimos_percentage'] ?? (! empty($meta['allowances_in_duodecimos']) ? 100 : 0))));
+                $this->inputs['duodecimos_enabled'] = $this->inputs['annual_payments'] === 14 && $duodecimosPercent > 0;
+                $this->inputs['vacation_duodecimos_percent'] = $duodecimosPercent;
+                $this->inputs['christmas_duodecimos_percent'] = $duodecimosPercent;
+                $this->inputs['vacation_subsidy_gross'] = ! ($meta['holiday_allowance_same_as_salary'] ?? true)
+                    ? (float) ($meta['holiday_allowance_gross'] ?? 0)
+                    : 0;
+                $this->inputs['christmas_subsidy_gross'] = ! ($meta['christmas_allowance_same_as_salary'] ?? true)
+                    ? (float) ($meta['christmas_allowance_gross'] ?? 0)
+                    : 0;
+                $this->inputs['civil_status'] = $meta['civil_status'] ?? 'solteiro';
+                $this->inputs['dependents'] = (int) ($meta['dependents'] ?? 0);
+                $this->inputs['irs_jovem'] = (bool) ($meta['irs_jovem'] ?? $this->inputs['irs_jovem']);
+                $this->inputs['irs_jovem_year'] = (int) ($meta['irs_jovem_year'] ?? 1);
+                if (($meta['withholding_status'] ?? 'normal') === 'exempt') {
+                    $this->inputs['irs_enabled'] = false;
+                    $this->inputs['irs_automatic'] = false;
+                }
+                $monthlyBonus = ($meta['bonus']['type'] ?? null) === 'monthly' ? (float) ($meta['bonus']['gross'] ?? 0) : 0;
+                $this->inputs['other_monthly_income'] = (float) ($meta['other_complements'] ?? 0)
+                    + (float) ($meta['productivity_bonus'] ?? 0)
+                    + (float) ($meta['overtime'] ?? 0)
+                    + (float) ($meta['other_income'] ?? 0)
+                    + $monthlyBonus;
             } else {
                 // Rendimentos não salariais entram como outro rendimento, nunca como salário base.
                 $this->inputs['salary_gross_monthly'] = 0;
@@ -55,8 +83,10 @@ class IncomeReturnsCalculator extends Component
                 $this->inputs['irs_jovem'] = false;
             }
 
-            $this->inputs['vacation_duodecimos_percent'] = 100;
-            $this->inputs['christmas_duodecimos_percent'] = 100;
+            if (! $isSalary) {
+                $this->inputs['vacation_duodecimos_percent'] = 100;
+                $this->inputs['christmas_duodecimos_percent'] = 100;
+            }
         }
 
         $this->refreshSavedSimulations();
