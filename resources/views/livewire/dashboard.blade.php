@@ -871,7 +871,9 @@
 
         @if ($dashboardCompanyLogoUrl)
             <div class="flex justify-center">
-                <img src="{{ $dashboardCompanyLogoUrl }}" alt="{{ $dashboardCompanyName ?: 'Logótipo da empresa' }}" class="h-8 w-auto max-w-24 object-contain">
+                <a href="{{ route('recurring-income.show', 17) }}" aria-label="Ver detalhes do rendimento fixo" class="inline-flex cursor-pointer transition-transform duration-200 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 rounded">
+                    <img src="{{ $dashboardCompanyLogoUrl }}" alt="{{ $dashboardCompanyName ?: 'Logótipo da empresa' }}" class="h-8 w-auto max-w-24 object-contain">
+                </a>
             </div>
         @endif
 
