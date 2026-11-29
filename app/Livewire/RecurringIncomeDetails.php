@@ -45,7 +45,7 @@ class RecurringIncomeDetails extends Component
     {
         $meta = $record->metadata ?? [];
         $name = $meta['company_name'] ?? $meta['employer_name'] ?? $meta['employer'] ?? $meta['pension_entity'] ?? '';
-        return $name === '' && str_contains(Str::lower((string) $record->description), 'mind') ? 'MIND' : (string) $name;
+        return $name === '' && ($record->source === 'emprego' || str_contains(Str::lower((string) $record->description), 'mind')) ? 'MIND' : (string) $name;
     }
 
     private function formFromRecord(RecurringIncome $record): array
@@ -238,8 +238,9 @@ class RecurringIncomeDetails extends Component
             + $paidPayments->filter(fn ($item) => $item->paid_at?->isSameMonth(now()))->sum('net_received');
         $yearTotal = $movements->filter(fn ($item) => $item->received_at?->year === now()->year)->sum($movementValue)
             + $paidPayments->where('payment_year', now()->year)->sum('net_received');
-        $occurrences = match ($record->frequency ?? 'mensal') { 'diario'=>365,'semanal'=>52,'quinzenal'=>26,'trimestral'=>4,'semestral'=>2,'anual'=>1, default=>12 };
-        $annualProjection = $record->is_active ? (float) $record->amount * $occurrences : null;
+        $occurrences = match ($record->frequency ?? 'mensal') { 'diario'=>365,'semanal'=>52,'quinzenal'=>26,'mensal'=>12,'trimestral'=>4,'semestral'=>2,'anual'=>1, default=>null };
+        if ($record->source === 'emprego') $occurrences = max(1, (int) ($meta['annual_payments'] ?? 12));
+        $annualProjection = $record->is_active && $occurrences !== null ? round((float) $record->amount * $occurrences, 2) : null;
         $chart = collect(range(11, 0))->map(function ($offset) use ($movements, $paidPayments, $movementValue) {
             $date = now()->copy()->subMonthsNoOverflow($offset);
             $total = $movements->filter(fn ($item) => $item->received_at?->year === $date->year && $item->received_at?->month === $date->month)->sum($movementValue);
@@ -253,7 +254,7 @@ class RecurringIncomeDetails extends Component
             if ($nextPayment->lt(now()->startOfDay())) $nextPayment = $record->paymentDateInMonth(now()->addMonthNoOverflow());
         }
         $gross = $meta['salary_gross'] ?? $meta['gross_amount'] ?? $meta['rental_gross'] ?? $meta['pension_gross'] ?? null;
-        $tax = $meta['calculated_irs'] ?? $meta['tax_amount'] ?? $record->tax_estimate;
+        $tax = $meta['calculated_irs'] ?? $meta['tax_amount'] ?? null;
         $deductions = $meta['calculated_ss'] ?? $meta['other_deductions'] ?? null;
         $currency = strtoupper((string) (auth()->user()->currentWorkspace?->currency ?? 'EUR'));
         $canManage = ! auth()->user()->isViewer();
