@@ -256,10 +256,25 @@ class IncomeSimulationCalculator
             $ss = $input['social_security_enabled']
                 ? ($input['social_security_mode'] === 'percent' ? $mid * ((float) $input['social_security_value'] / 100) : (float) $input['social_security_value'])
                 : 0;
-            $irs = $input['irs_enabled'] && ! $input['irs_automatic']
-                ? ($input['irs_mode'] === 'percent' ? $mid * ((float) $input['irs_value'] / 100) : (float) $input['irs_value'])
-                : 0;
-            $estimated = $mid - $ss - $irs;
+            if ($input['irs_enabled'] && $input['irs_automatic'] && (int) $input['tax_year'] === 2026) {
+                $tax = $this->netPay->calculate(
+                    gross: $mid,
+                    civilStatus: $input['civil_status'],
+                    dependents: (int) $input['dependents'],
+                    mealPerDay: 0,
+                    workingDays: 0,
+                    irsJovem: (bool) $input['irs_jovem'],
+                    irsJovemYear: (int) $input['irs_jovem_year'],
+                );
+                $irs = (float) $tax['irs'];
+            } else {
+                $irs = $input['irs_enabled']
+                    ? ($input['irs_mode'] === 'percent' ? $mid * ((float) $input['irs_value'] / 100) : (float) $input['irs_value'])
+                    : 0;
+            }
+            $other = $this->configuredAmount($mid, $input['other_withholding_mode'], (float) $input['other_withholding_value'])
+                + $this->configuredAmount($mid, $input['other_deductions_mode'], (float) $input['other_deductions_value']);
+            $estimated = $mid - $ss - $irs - $other;
             if ($estimated < $net) {
                 $low = $mid;
             } else {
@@ -281,16 +296,31 @@ class IncomeSimulationCalculator
             throw new InvalidArgumentException('O número de pagamentos anuais tem de ser 12 ou 14.');
         }
 
-        foreach (['salary_gross_monthly', 'salary_gross_annual', 'salary_net_monthly', 'meal_daily', 'increase_percent', 'bonus_percent', 'other_monthly_income', 'social_security_value', 'irs_value', 'other_withholding_value', 'other_deductions_value'] as $field) {
+        foreach (['salary_gross_monthly', 'salary_gross_annual', 'salary_net_monthly', 'meal_daily', 'bonus_percent', 'other_monthly_income', 'social_security_value', 'irs_value', 'other_withholding_value', 'other_deductions_value', 'vacation_duodecimos_percent', 'christmas_duodecimos_percent'] as $field) {
             if (! is_numeric($input[$field]) || (float) $input[$field] < 0 || (float) $input[$field] > 100000000) {
                 throw new InvalidArgumentException('Um dos valores introduzidos está fora do intervalo permitido.');
             }
         }
 
+        if (! is_numeric($input['increase_percent']) || (float) $input['increase_percent'] < -100 || (float) $input['increase_percent'] > 500) {
+            throw new InvalidArgumentException('A percentagem de aumento ou redução deve estar entre -100% e 500%.');
+        }
+
+        if ((float) $input['vacation_duodecimos_percent'] > 100 || (float) $input['christmas_duodecimos_percent'] > 100) {
+            throw new InvalidArgumentException('Cada subsídio pode ser distribuído entre 0% e 100% em duodécimos.');
+        }
+
+        if ((int) $input['meal_days_month'] < 0 || (int) $input['meal_days_month'] > 31
+            || (int) $input['meal_days_year'] < 0 || (int) $input['meal_days_year'] > 366) {
+            throw new InvalidArgumentException('Os dias de subsídio de alimentação são inválidos.');
+        }
+
         if (! in_array($input['salary_input_type'], ['gross', 'net'], true)
             || ! in_array($input['meal_payment'], ['card', 'cash'], true)
             || ! in_array($input['social_security_mode'], ['percent', 'amount'], true)
-            || ! in_array($input['irs_mode'], ['percent', 'amount'], true)) {
+            || ! in_array($input['irs_mode'], ['percent', 'amount'], true)
+            || ! in_array($input['other_withholding_mode'], ['percent', 'amount'], true)
+            || ! in_array($input['other_deductions_mode'], ['percent', 'amount'], true)) {
             throw new InvalidArgumentException('Uma das opções selecionadas é inválida.');
         }
 
