@@ -1,12 +1,7 @@
 <div class="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <a href="{{ route('hub.incomes') }}" class="inline-flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-indigo-600"><flux:icon name="arrow-left" class="size-4" /> Voltar aos rendimentos</a>
-        <div class="flex gap-2">
-            @if($canManage)
-                <button type="button" wire:click="$set('editing', true)" class="rounded-xl border border-zinc-200 px-4 py-2 text-xs font-black text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"><flux:icon name="pencil-square" class="mr-1 inline size-4" /> Editar registo</button>
-                @if($canDelete)<button type="button" wire:click="deleteIncome" wire:confirm="Tens a certeza de que pretendes eliminar este rendimento fixo? Os pagamentos e documentos associados serão removidos; movimentos de recebimento existentes serão preservados." class="rounded-xl border border-rose-200 px-4 py-2 text-xs font-black text-rose-600">Eliminar</button>@endif
-            @endif
-        </div>
+        <span class="rounded-full bg-zinc-100 px-3 py-2 text-[10px] font-bold text-zinc-500 dark:bg-zinc-800">Modo de consulta</span>
     </div>
 
     <section class="overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
@@ -36,42 +31,13 @@
                 </div>
             </div>
         </div>
-        @if($canManage)
-            <div class="grid gap-3 border-b border-zinc-100 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/30 sm:grid-cols-[1fr_auto] sm:items-end">
-                <div><label class="mb-1 block text-[9px] font-black uppercase tracking-widest text-zinc-500">Fotografia da entidade pagadora</label><input type="file" wire:model="logoFile" accept="image/png,image/jpeg,image/webp" class="block w-full text-xs text-zinc-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-100 file:px-3 file:py-2 file:text-[10px] file:font-black file:text-indigo-700 dark:text-zinc-300">@error('logoFile')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror<p class="mt-1 text-[10px] text-zinc-400">PNG, JPG ou WEBP até 5 MB. A imagem é reutilizada nos rendimentos da mesma entidade neste espaço.</p></div>
-                <div class="flex gap-2"><button type="button" wire:click="uploadLogo" wire:loading.attr="disabled" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-[10px] font-black uppercase text-white">Guardar fotografia</button>@if($logoUrl)<button type="button" wire:click="removeLogo" wire:confirm="Remover a fotografia desta entidade em todos os rendimentos associados?" class="rounded-xl border border-zinc-200 px-3 py-2 text-[10px] font-black dark:border-zinc-700">Remover</button>@endif</div>
-            </div>
-        @endif
     </section>
 
     <nav class="sticky top-2 z-20 -mx-1 flex gap-2 overflow-x-auto rounded-2xl border border-zinc-200/80 bg-white/90 p-2 shadow-lg shadow-zinc-900/5 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/90" aria-label="Navegação da ficha">
-        @foreach([['#overview','chart-bar','Resumo'],['#identity','id-card','Identificação'],['#financial','wallet','Financeiro'],['#history','history','Recebimentos'],['#evolution','chart-bar','Evolução'],['#documents','files','Documentos'],['#system','settings-2','Sistema']] as [$href,$icon,$label])
-            <a href="{{ $href }}" class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-black text-zinc-500 transition hover:bg-indigo-50 hover:text-indigo-700 dark:text-zinc-300 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-200"><flux:icon name="{{ $icon }}" class="size-3.5" />{{ $label }}</a>
+        @foreach([['#overview','Resumo'],['#identity','Identificação'],['#financial','Financeiro'],['#history','Recebimentos'],['#evolution','Evolução'],['#documents','Documentos'],['#system','Sistema']] as [$href,$label])
+            <a href="{{ $href }}" class="inline-flex shrink-0 items-center rounded-xl px-3 py-2 text-[10px] font-black text-zinc-500 transition hover:bg-indigo-50 hover:text-indigo-700 dark:text-zinc-300 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-200">{{ $label }}</a>
         @endforeach
     </nav>
-
-    @if($editing)
-        <section class="rounded-3xl border border-indigo-200 bg-white p-5 dark:border-indigo-900/50 dark:bg-zinc-900">
-            <div class="mb-4 flex items-center justify-between"><div><h2 class="text-sm font-black">Editar informação do rendimento</h2><p class="mt-1 text-xs text-zinc-500">Os metadados existentes são preservados.</p></div><button type="button" wire:click="$set('editing', false)" class="text-xs font-bold text-zinc-500">Fechar</button></div>
-            <form wire:submit.prevent="saveDetails" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <label class="text-xs font-bold">Designação<input wire:model="form.description" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950">@error('form.description')<span class="text-rose-600">{{ $message }}</span>@enderror</label>
-                <label class="text-xs font-bold">Valor recorrente<input type="number" step="0.01" min="0.01" wire:model="form.amount" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950">@error('form.amount')<span class="text-rose-600">{{ $message }}</span>@enderror</label>
-                <label class="text-xs font-bold">Entidade / empresa<input wire:model="form.company_name" placeholder="Ex.: MIND" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950"></label>
-                <label class="text-xs font-bold">Tipo<select wire:model="form.detail_type" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950"><option value="salary">Salário</option><option value="allowance">Subsídio</option><option value="rent">Renda</option><option value="pension">Pensão</option><option value="recurring_service">Serviço recorrente</option><option value="other">Outro</option></select></label>
-                <label class="text-xs font-bold">Origem<select wire:model="form.source" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950"><option value="emprego">Emprego</option><option value="imobiliario">Imobiliário</option><option value="freelance">Freelance</option><option value="investimento">Investimento</option><option value="reforma">Reforma / pensão</option><option value="bolsa">Bolsa</option><option value="outro">Outro</option></select></label>
-                <label class="text-xs font-bold">Categoria<input wire:model="form.category" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950"></label>
-                <label class="text-xs font-bold">Subcategoria<input wire:model="form.subcategory" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950"></label>
-                <label class="text-xs font-bold">Frequência<select wire:model="form.frequency" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950">@foreach(['pontual'=>'Pontual','diario'=>'Diária','semanal'=>'Semanal','quinzenal'=>'Quinzenal','mensal'=>'Mensal','trimestral'=>'Trimestral','semestral'=>'Semestral','anual'=>'Anual','variavel'=>'Variável'] as $value=>$label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select></label>
-                <label class="text-xs font-bold">Dia habitual de pagamento<input type="number" min="1" max="31" wire:model="form.day_of_month" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950"></label>
-                <label class="text-xs font-bold">Data de início<input type="date" wire:model="form.start_date" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950"></label>
-                <label class="text-xs font-bold">Data de fim<input type="date" wire:model="form.end_date" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950">@error('form.end_date')<span class="text-rose-600">{{ $message }}</span>@enderror</label>
-                <label class="text-xs font-bold">Método de pagamento<input wire:model="form.payment_method" placeholder="Transferência, numerário, cartão..." class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950"></label>
-                <label class="text-xs font-bold">Estado<select wire:model="form.status" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950"><option value="active">Ativo</option><option value="ended">Terminado</option><option value="suspended">Suspenso</option></select></label>
-                <label class="text-xs font-bold md:col-span-2 xl:col-span-3">Notas<textarea wire:model="form.notes" rows="3" class="mt-1 w-full rounded-xl border-zinc-200 text-sm dark:border-zinc-700 dark:bg-zinc-950"></textarea></label>
-                <div class="flex justify-end gap-2 md:col-span-2 xl:col-span-3"><button type="button" wire:click="$set('editing', false)" class="rounded-xl border px-4 py-2 text-xs font-bold">Cancelar</button><button type="submit" class="rounded-xl bg-indigo-600 px-5 py-2 text-xs font-black text-white">Guardar alterações</button></div>
-            </form>
-        </section>
-    @endif
 
     <section id="overview" class="scroll-mt-24 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         @foreach([['Recebido acumulado',$receivedTotal,'Movimentos confirmados'],['Recebido este mês',$monthTotal,'Movimentos deste mês'],['Recebido este ano',$yearTotal,'Movimentos deste ano'],['Projeção anual',$annualProjection,'Estimativa baseada no valor e frequência']] as [$label,$value,$hint])
@@ -103,17 +69,6 @@
             <article id="history" x-data="{ search: '' }" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-sm font-black">Histórico de recebimentos</h2><p class="mt-1 text-[10px] text-zinc-400">Movimentos efetivos e pagamentos salariais registados.</p></div><span class="rounded-full bg-zinc-100 px-3 py-1 text-[10px] font-black dark:bg-zinc-800">{{ $movements->count() + $payments->count() }} registos</span></div>
                 <label class="relative w-full sm:max-w-xs"><span class="sr-only">Pesquisar recebimentos</span><flux:icon name="search" class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" /><input x-model.debounce.200ms="search" type="search" placeholder="Pesquisar nos recebimentos..." class="w-full rounded-xl border-zinc-200 py-2 pl-9 pr-3 text-xs dark:border-zinc-700 dark:bg-zinc-950"></label></div>
-                @if($canManage && $detailType !== 'salary')
-                    <form wire:submit.prevent="addMovement" class="mt-4 grid grid-cols-1 gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/20 sm:grid-cols-2">
-                        <label class="text-[10px] font-bold">Descrição<input wire:model="movementForm.description" class="mt-1 w-full rounded-lg border-zinc-200 text-xs dark:border-zinc-700 dark:bg-zinc-950"></label>
-                        <label class="text-[10px] font-bold">Valor recebido<input type="number" min="0.01" step="0.01" wire:model="movementForm.amount" class="mt-1 w-full rounded-lg border-zinc-200 text-xs dark:border-zinc-700 dark:bg-zinc-950"></label>
-                        <label class="text-[10px] font-bold">Data de recebimento<input type="date" wire:model="movementForm.received_at" class="mt-1 w-full rounded-lg border-zinc-200 text-xs dark:border-zinc-700 dark:bg-zinc-950"></label>
-                        <label class="text-[10px] font-bold">Conta bancária (opcional)<select wire:model="movementForm.bank_account_id" class="mt-1 w-full rounded-lg border-zinc-200 text-xs dark:border-zinc-700 dark:bg-zinc-950"><option value="">Não associar</option>@foreach($accounts as $account)<option value="{{ $account->id }}">{{ $account->name }}</option>@endforeach</select></label>
-                        <label class="text-[10px] font-bold sm:col-span-2">Notas (opcional)<input wire:model="movementForm.notes" class="mt-1 w-full rounded-lg border-zinc-200 text-xs dark:border-zinc-700 dark:bg-zinc-950"></label>
-                        <div class="flex justify-end sm:col-span-2"><button type="submit" class="rounded-xl bg-indigo-600 px-4 py-2 text-[10px] font-black uppercase text-white">Registar recebimento</button></div>
-                        @error('movementForm.amount')<p class="text-xs text-rose-600 sm:col-span-2">{{ $message }}</p>@enderror
-                    </form>
-                @endif
                 <div class="mt-4 space-y-2">
                     @forelse($movements as $movement)
                         <div x-show="!search || $el.innerText.toLowerCase().includes(search.toLowerCase())" x-transition.opacity class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 p-3 transition hover:border-emerald-200 hover:bg-emerald-50/30 dark:border-zinc-800 dark:hover:bg-emerald-950/10"><div><p class="text-xs font-bold">{{ $movement->description }}</p><p class="mt-1 text-[10px] text-zinc-400">{{ $movement->received_at?->format('d/m/Y') ?? 'Data não indicada' }} · {{ $movement->bankAccount?->name ?? 'Conta não associada' }}</p>@if($movement->notes)<p class="mt-1 text-[10px] text-zinc-500">{{ $movement->notes }}</p>@endif</div><p class="text-sm font-black text-emerald-600">+{{ number_format((float)($movement->amount_converted ?? $movement->amount),2,',',' ') }} {{ $currency }}</p></div>
@@ -141,12 +96,9 @@
 
             <article id="documents" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
                 <h2 class="text-sm font-black">Documentos e comprovativos</h2>
-                @if($canManage)
-                    <form wire:submit.prevent="uploadDocument" class="mt-4 space-y-3 rounded-2xl bg-zinc-50 p-3 dark:bg-zinc-950"><input type="file" wire:model="documentFile" accept=".pdf,.jpg,.jpeg,.png,.webp" class="block w-full text-[10px] text-zinc-500"><select wire:model="documentType" class="w-full rounded-lg border-zinc-200 text-xs dark:border-zinc-700 dark:bg-zinc-900"><option value="contract">Contrato</option><option value="payslip">Recibo de vencimento</option><option value="irs">IRS</option><option value="payment_proof">Comprovativo de pagamento</option><option value="other">Outro</option></select><button type="submit" class="w-full rounded-xl bg-zinc-900 px-4 py-2 text-[10px] font-black uppercase text-white dark:bg-white dark:text-zinc-900">Guardar documento</button>@error('documentFile')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror</form>
-                @endif
                 <div class="mt-3 space-y-2">
                     @forelse($documents as $document)
-                        <div class="flex items-center justify-between gap-2 rounded-xl border border-zinc-100 p-3 dark:border-zinc-800"><div class="min-w-0"><p class="truncate text-xs font-bold">{{ $document->original_name }}</p><p class="text-[9px] text-zinc-400">{{ strtoupper($document->document_type) }} · {{ number_format($document->file_size / 1024,0) }} KB</p></div><div class="flex shrink-0 gap-2"><a href="{{ route('salary-documents.preview', $document) }}" target="_blank" class="text-[10px] font-black text-indigo-600">Abrir</a>@if($canManage)<button type="button" wire:click="deleteDocument({{ $document->id }})" wire:confirm="Eliminar este documento?" class="text-[10px] font-black text-rose-600">Eliminar</button>@endif</div></div>
+                        <div class="flex items-center justify-between gap-2 rounded-xl border border-zinc-100 p-3 dark:border-zinc-800"><div class="min-w-0"><p class="truncate text-xs font-bold">{{ $document->original_name }}</p><p class="text-[9px] text-zinc-400">{{ strtoupper($document->document_type) }} · {{ number_format($document->file_size / 1024,0) }} KB</p></div><div class="flex shrink-0 gap-2"><a href="{{ route('salary-documents.preview', $document) }}" target="_blank" class="text-[10px] font-black text-indigo-600">Abrir</a></div></div>
                     @empty<p class="py-4 text-center text-xs text-zinc-400">Sem documentos associados.</p>@endforelse
                 </div>
             </article>
