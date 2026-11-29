@@ -84,6 +84,39 @@ it('allows negative percentage changes for salary reductions', function () {
     expect($result['adjusted_base_gross'])->toBe(1080.00);
 });
 
+it('converts a known net salary back to gross including duodecimos', function () {
+    $base = array_replace($this->calculator->defaults(), [
+        'duodecimos_enabled' => true,
+        'irs_enabled' => true,
+        'irs_automatic' => true,
+        'irs_jovem' => true,
+    ]);
+    $grossResult = $this->calculator->calculate($base);
+    $netInput = array_replace($base, [
+        'salary_input_type' => 'net',
+        'salary_net_monthly' => $grossResult['monthly_net_salary'],
+    ]);
+
+    $netResult = $this->calculator->calculate($netInput);
+
+    expect($netResult['monthly_gross'])->toBe($grossResult['monthly_gross'])
+        ->and($netResult['monthly_net_salary'])->toBe($grossResult['monthly_net_salary']);
+});
+
+it('calculates hourly, daily and weekly values from configured work hours and work days', function () {
+    $result = $this->calculator->calculate(array_replace($this->calculator->defaults(), [
+        'duodecimos_enabled' => true,
+        'irs_enabled' => false,
+        'irs_automatic' => false,
+        'irs_jovem' => false,
+    ]));
+
+    expect($result['hourly_gross'])->toBe(9.55)
+        ->and($result['daily_gross'])->toBe(76.36)
+        ->and($result['weekly_gross'])->toBe(381.82)
+        ->and($result['meal_weekly'])->toBe(52.30);
+});
+
 it('does not apply automatic IRS tables to a year without configured tables', function () {
     $result = $this->calculator->calculate(array_replace($this->calculator->defaults(), [
         'tax_year' => 2027,
