@@ -341,9 +341,6 @@ class IncomeSimulationCalculator
         $payments = max(1, (int) $input['annual_payments']);
         $vacationGrossForNet = (float) $input['vacation_subsidy_gross'] > 0 ? (float) $input['vacation_subsidy_gross'] : null;
         $christmasGrossForNet = (float) $input['christmas_subsidy_gross'] > 0 ? (float) $input['christmas_subsidy_gross'] : null;
-        $duodecimosRate = ! empty($input['duodecimos_enabled']) && $payments === 14
-            ? 0.0
-            : 0.0;
         $increaseFactor = 1 + ((float) $input['increase_percent'] / 100);
         $mealPayment = $input['meal_payment'] === 'cash' ? 'numerario' : 'cartao';
         $mealTaxable = 0.0;
