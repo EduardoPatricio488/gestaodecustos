@@ -158,12 +158,12 @@ class IncomeSimulationCalculator
         $separateSubsidies = $payments === 14
             ? $this->money(max(0, $annualExtras - $annualDuodecimos))
             : 0.0;
-        $annualSs = $this->money($ssMonthly * 12);
-        $annualIrs = $this->money($irsMonthly * 12);
-        $annualOtherDeductions = $this->money(($otherWithholding + $otherDeductions) * 12);
         $deductionRate = $regularGross > 0
             ? min(1, ($ssMonthly + $irsMonthly + $otherWithholding + $otherDeductions) / $regularGross)
             : 0;
+        $annualSs = $this->money(($ssMonthly * 12) + ($separateSubsidies * ($regularGross > 0 ? $ssMonthly / $regularGross : 0)));
+        $annualIrs = $this->money(($irsMonthly * 12) + ($separateSubsidies * ($regularGross > 0 ? $irsMonthly / $regularGross : 0)));
+        $annualOtherDeductions = $this->money((($otherWithholding + $otherDeductions) * 12) + ($separateSubsidies * ($regularGross > 0 ? ($otherWithholding + $otherDeductions) / $regularGross : 0)));
         $separateSubsidiesNet = $this->money($separateSubsidies * (1 - $deductionRate));
         $annualNetSalary = max(0, $this->money(($monthlyNetSalary * 12) + $separateSubsidiesNet));
         $annualNetTotal = $this->money($annualNetSalary + $mealAnnual);
