@@ -119,6 +119,10 @@ class IncomeReturnsCalculator extends Component
             throw ValidationException::withMessages(['inputs.name' => 'Indica um nome até 120 caracteres.']);
         }
 
+        if ($this->linkedIncomeId) {
+            $this->ownedRecurringIncome($this->linkedIncomeId);
+        }
+
         $results = app(IncomeSimulationCalculator::class)->calculate($this->inputs);
         if (! empty($results['error'])) {
             throw ValidationException::withMessages(['inputs' => $results['error']]);
