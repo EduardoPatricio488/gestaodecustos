@@ -83,7 +83,10 @@
                 <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-7">
                     <div class="mb-5 flex items-center gap-3"><span class="flex size-10 items-center justify-center rounded-2xl bg-violet-100 text-xl dark:bg-violet-950">🧩</span><div><h2 class="text-lg font-black">2. Componentes salariais</h2><p class="text-xs text-zinc-500">Subsídios, duodécimos, prémios e outros complementos.</p></div></div>
                     <div class="rounded-2xl border border-zinc-100 p-4 dark:border-zinc-800">
-                        <label class="flex items-center justify-between gap-4 text-sm font-black"><span>Ativar duodécimos</span><input type="checkbox" wire:model.live="inputs.duodecimos_enabled" class="size-5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"></label>
+                        <label class="flex items-center justify-between gap-4 text-sm font-black"><span>Ativar duodécimos</span><input type="checkbox" wire:model.live="inputs.duodecimos_enabled" {{ (int) ($inputs['annual_payments'] ?? 14) === 12 ? 'disabled' : '' }} class="size-5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-40"></label>
+                        @if((int) ($inputs['annual_payments'] ?? 14) === 12)
+                            <p class="mt-2 text-[10px] text-amber-700 dark:text-amber-300">Com 12 pagamentos anuais, esta simulação não considera subsídios separados nem duodécimos. Seleciona 14 pagamentos para distribuir os subsídios.</p>
+                        @endif
                         @if($inputs['duodecimos_enabled'] ?? false)
                             <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <label class="text-xs font-bold text-zinc-500">Subsídio de férias em duodécimos (%)
