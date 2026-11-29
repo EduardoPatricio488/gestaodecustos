@@ -199,9 +199,14 @@
                         </div>
                     @endif
                     <label class="mt-3 flex items-center justify-between gap-4 text-xs font-bold"><span>Usar tabelas automáticas de IRS (2026)</span><input type="checkbox" wire:model.live="inputs.irs_automatic" class="size-4 rounded text-indigo-600"></label>
-                    <label class="mt-3 block text-xs font-bold text-zinc-500">Ano fiscal
-                        <select wire:model.live="inputs.tax_year" class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-700 dark:bg-zinc-950"><option value="2026">2026</option><option value="2027">2027</option><option value="2025">2025</option></select>
-                    </label>
+                    <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label class="text-xs font-bold text-zinc-500">Ano fiscal
+                            <select wire:model.live="inputs.tax_year" class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-700 dark:bg-zinc-950"><option value="2026">2026</option><option value="2027">2027</option><option value="2025">2025</option></select>
+                        </label>
+                        <label class="text-xs font-bold text-zinc-500">Região fiscal
+                            <select wire:model.live="inputs.tax_region" class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-700 dark:bg-zinc-950"><option value="continente">Continente</option><option value="madeira">Madeira</option><option value="acores">Açores</option></select>
+                        </label>
+                    </div>
                     @if($inputs['irs_automatic'] ?? false)
                         <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <select wire:model.live="inputs.civil_status" class="h-10 rounded-xl border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-700 dark:bg-zinc-950"><option value="solteiro">Não casado</option><option value="casado_1">Casado · único titular</option><option value="casado_2">Casado · dois titulares</option></select>
@@ -347,7 +352,7 @@
                         @endif
                         <p>O subsídio de alimentação representa <strong>{{ number_format($results['meal_monthly'],2,',',' ') }} €</strong> por mês, com base em {{ (int)$inputs['meal_days_month'] }} dias pagos.</p>
                         @if($results['irs_jovem_savings'] > 0)<p>A estimativa do IRS Jovem reduz a retenção mensal em cerca de <strong>{{ number_format($results['irs_jovem_savings'],2,',',' ') }} €</strong>, sujeita a elegibilidade e limites.</p>@endif
-                        @if(!$results['tax_year_supported'] && ($inputs['irs_automatic'] ?? false))<p class="font-bold text-amber-700 dark:text-amber-300">Não existem tabelas automáticas configuradas para {{ $inputs['tax_year'] }}. O IRS não foi calculado automaticamente.</p>@endif
+                        @if(!$results['tax_year_supported'] && ($inputs['irs_automatic'] ?? false))<p class="font-bold text-amber-700 dark:text-amber-300">Não existem tabelas automáticas configuradas para {{ $inputs['tax_year'] }} · {{ ucfirst($inputs['tax_region']) }}. O IRS não foi calculado automaticamente.</p>@endif
                     </div>
                 </section>
 
