@@ -91,6 +91,25 @@ class IncomeReturnsCalculator extends Component
         $this->feedback = null;
     }
 
+    public function updatedInputsSalaryGrossMonthly($value): void
+    {
+        $payments = max(1, (int) ($this->inputs['annual_payments'] ?? 14));
+        $this->inputs['salary_gross_annual'] = round(max(0, (float) $value) * $payments, 2);
+    }
+
+    public function updatedInputsSalaryGrossAnnual($value): void
+    {
+        $payments = max(1, (int) ($this->inputs['annual_payments'] ?? 14));
+        $this->inputs['salary_gross_monthly'] = round(max(0, (float) $value) / $payments, 2);
+    }
+
+    public function updatedInputsAnnualPayments($value): void
+    {
+        if (($this->inputs['salary_input_type'] ?? 'gross') === 'gross') {
+            $this->inputs['salary_gross_annual'] = round(max(0, (float) ($this->inputs['salary_gross_monthly'] ?? 0)) * max(1, (int) $value), 2);
+        }
+    }
+
     public function saveSimulation(): void
     {
         $this->authorizeWorkspace();
