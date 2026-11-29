@@ -346,17 +346,25 @@
                 </div>
                 <div class="mt-5 overflow-x-auto">
                     <table class="w-full min-w-[700px] text-left text-xs">
-                        <thead><tr class="border-b border-zinc-200 text-[10px] uppercase tracking-wider text-zinc-400 dark:border-zinc-700"><th class="px-3 py-3">Cenário</th><th class="px-3 py-3 text-right">Total mensal</th><th class="px-3 py-3 text-right">Líquido mensal</th><th class="px-3 py-3 text-right">Total anual</th><th class="px-3 py-3 text-right">Diferença mensal</th><th class="px-3 py-3 text-right">Ações</th></tr></thead>
+                        <thead><tr class="border-b border-zinc-200 text-[10px] uppercase tracking-wider text-zinc-400 dark:border-zinc-700"><th class="px-3 py-3">Cenário</th><th class="px-3 py-3 text-right">Total mensal</th><th class="px-3 py-3 text-right">Líquido mensal</th><th class="px-3 py-3 text-right">Total anual</th><th class="px-3 py-3 text-right">Diferença mensal</th><th class="px-3 py-3 text-right">Diferença anual</th><th class="px-3 py-3 text-right">Ações</th></tr></thead>
                         <tbody>
-                            @php $baseline = (float) ($comparison[0]['monthly_total'] ?? 0); @endphp
+                            @php
+                                $baseline = (float) ($comparison[0]['monthly_total'] ?? 0);
+                                $annualBaseline = (float) ($comparison[0]['annual_total'] ?? 0);
+                            @endphp
                             @foreach($comparison as $scenario)
-                                @php $difference = $scenario['monthly_total'] - $baseline; $percentage = $baseline > 0 ? ($difference / $baseline) * 100 : 0; @endphp
+                                @php
+                                    $difference = $scenario['monthly_total'] - $baseline;
+                                    $percentage = $baseline > 0 ? ($difference / $baseline) * 100 : 0;
+                                    $annualDifference = $scenario['annual_total'] - $annualBaseline;
+                                @endphp
                                 <tr class="border-b border-zinc-100 last:border-0 dark:border-zinc-800">
                                     <td class="px-3 py-4"><p class="font-black">{{ $scenario['name'] }}</p><p class="mt-1 text-[10px] text-zinc-400">{{ $scenario['updated_at'] }}</p></td>
                                     <td class="px-3 py-4 text-right font-black">{{ number_format($scenario['monthly_total'],2,',',' ') }} €</td>
                                     <td class="px-3 py-4 text-right">{{ number_format($scenario['monthly_net'],2,',',' ') }} €</td>
                                     <td class="px-3 py-4 text-right">{{ number_format($scenario['annual_total'],2,',',' ') }} €</td>
                                     <td class="px-3 py-4 text-right {{ $difference >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">{{ $difference >= 0 ? '+' : '' }}{{ number_format($difference,2,',',' ') }} €<span class="block text-[9px]">{{ $percentage >= 0 ? '+' : '' }}{{ number_format($percentage,1,',',' ') }}%</span></td>
+                                    <td class="px-3 py-4 text-right {{ $annualDifference >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">{{ $annualDifference >= 0 ? '+' : '' }}{{ number_format($annualDifference,2,',',' ') }} €</td>
                                     <td class="px-3 py-4 text-right"><div class="inline-flex gap-2"><button type="button" wire:click="loadSimulation({{ $scenario['id'] }})" class="font-black text-indigo-600 hover:underline">Abrir</button><button type="button" wire:click="duplicateSimulation({{ $scenario['id'] }})" class="font-black text-zinc-500 hover:underline">Duplicar</button></div></td>
                                 </tr>
                             @endforeach
