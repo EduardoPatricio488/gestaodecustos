@@ -56,6 +56,7 @@ class IncomeReturnsCalculator extends Component
                     ? (float) ($meta['christmas_allowance_gross'] ?? 0)
                     : 0;
                 $this->inputs['civil_status'] = $meta['civil_status'] ?? 'solteiro';
+                $this->inputs['tax_region'] = $meta['tax_region'] ?? 'continente';
                 $this->inputs['dependents'] = (int) ($meta['dependents'] ?? 0);
                 $this->inputs['irs_jovem'] = (bool) ($meta['irs_jovem'] ?? $this->inputs['irs_jovem']);
                 $this->inputs['irs_jovem_year'] = (int) ($meta['irs_jovem_year'] ?? 1);
