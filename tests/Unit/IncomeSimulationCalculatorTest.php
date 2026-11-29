@@ -73,6 +73,23 @@ it('supports partial duodecimos and leaves the remaining subsidy separate', func
         ->and($result['annual_gross'])->toBe(16800.00);
 });
 
+it('uses independent gross amounts for holiday and Christmas subsidies', function () {
+    $result = $this->calculator->calculate(array_replace($this->calculator->defaults(), [
+        'vacation_subsidy_gross' => 1000,
+        'christmas_subsidy_gross' => 1500,
+        'duodecimos_enabled' => true,
+        'irs_enabled' => false,
+        'irs_automatic' => false,
+        'irs_jovem' => false,
+    ]));
+
+    expect($result['annual_gross'])->toBe(16900.00)
+        ->and($result['vacation_subsidy_gross'])->toBe(1000.00)
+        ->and($result['christmas_subsidy_gross'])->toBe(1500.00)
+        ->and($result['monthly_duodecimos'])->toBe(208.33)
+        ->and($result['annual_subsidies'])->toBe(2500.00);
+});
+
 it('allows negative percentage changes for salary reductions', function () {
     $result = $this->calculator->calculate(array_replace($this->calculator->defaults(), [
         'increase_percent' => -10,
