@@ -86,11 +86,11 @@
                     <div class="mb-5 flex items-center gap-3"><span class="flex size-10 items-center justify-center rounded-2xl bg-violet-100 text-xl dark:bg-violet-950">🧩</span><div><h2 class="text-lg font-black">2. Componentes salariais</h2><p class="text-xs text-zinc-500">Subsídios, duodécimos, prémios e outros complementos.</p></div></div>
                     <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <label class="text-xs font-bold text-zinc-500">Valor bruto do subsídio de férias (€)
-                            <input type="number" min="0" step="0.01" wire:model.live="inputs.vacation_subsidy_gross" class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-bold dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
+                            <input type="number" min="0" step="0.01" wire:model.live="inputs.vacation_subsidy_gross" {{ (int) ($inputs['annual_payments'] ?? 14) === 12 ? 'disabled' : '' }} class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-bold dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
                             <span class="mt-1 block text-[10px] font-normal text-zinc-400">0 € = igual ao salário base.</span>
                         </label>
                         <label class="text-xs font-bold text-zinc-500">Valor bruto do subsídio de Natal (€)
-                            <input type="number" min="0" step="0.01" wire:model.live="inputs.christmas_subsidy_gross" class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-bold dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
+                            <input type="number" min="0" step="0.01" wire:model.live="inputs.christmas_subsidy_gross" {{ (int) ($inputs['annual_payments'] ?? 14) === 12 ? 'disabled' : '' }} class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-bold dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
                             <span class="mt-1 block text-[10px] font-normal text-zinc-400">0 € = igual ao salário base.</span>
                         </label>
                     </div>
