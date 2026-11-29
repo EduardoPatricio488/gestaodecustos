@@ -104,11 +104,15 @@
                             </div>
                             <p class="mt-2 text-[11px] text-violet-700 dark:text-violet-300">Total mensal em duodécimos: {{ number_format($results['monthly_duodecimos'],2,',',' ') }} €. Parcela ainda paga separadamente: {{ number_format($results['separate_subsidies'],2,',',' ') }} € por ano.</p>
                         @else
-                            <div class="mt-3 grid grid-cols-2 gap-2 text-[10px]">
-                                <p class="rounded-lg bg-zinc-50 p-2 text-zinc-600 dark:bg-zinc-950 dark:text-zinc-300">Subsídio de férias: <strong>{{ number_format($results['separate_vacation_subsidy'],2,',',' ') }} €</strong></p>
-                                <p class="rounded-lg bg-zinc-50 p-2 text-zinc-600 dark:bg-zinc-950 dark:text-zinc-300">Subsídio de Natal: <strong>{{ number_format($results['separate_christmas_subsidy'],2,',',' ') }} €</strong></p>
-                            </div>
-                            <p class="mt-2 text-[11px] text-zinc-400">Os subsídios são pagos separadamente quando existem 14 pagamentos anuais.</p>
+                            @if((int) ($inputs['annual_payments'] ?? 14) === 14)
+                                <div class="mt-3 grid grid-cols-2 gap-2 text-[10px]">
+                                    <p class="rounded-lg bg-zinc-50 p-2 text-zinc-600 dark:bg-zinc-950 dark:text-zinc-300">Subsídio de férias: <strong>{{ number_format($results['separate_vacation_subsidy'],2,',',' ') }} €</strong></p>
+                                    <p class="rounded-lg bg-zinc-50 p-2 text-zinc-600 dark:bg-zinc-950 dark:text-zinc-300">Subsídio de Natal: <strong>{{ number_format($results['separate_christmas_subsidy'],2,',',' ') }} €</strong></p>
+                                </div>
+                                <p class="mt-2 text-[11px] text-zinc-400">Os subsídios são pagos separadamente.</p>
+                            @else
+                                <p class="mt-2 text-[11px] text-zinc-400">Com 12 pagamentos anuais, não estão configurados subsídios adicionais.</p>
+                            @endif
                         @endif
                     </div>
                     <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
