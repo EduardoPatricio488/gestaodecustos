@@ -76,10 +76,14 @@ class IncomeReturnsCalculator extends Component
     private function ownedRecurringIncome(int $id): RecurringIncome
     {
         $user = auth()->user();
-        return RecurringIncome::query()
-            ->where('workspace_id', $user->current_workspace_id)
-            ->where('user_id', $user->id)
-            ->findOrFail($id);
+        $workspace = $user->currentWorkspace;
+        $query = RecurringIncome::query()->where('workspace_id', $user->current_workspace_id);
+
+        if (! in_array($workspace?->type, ['business', 'company'], true)) {
+            $query->where('user_id', $user->id);
+        }
+
+        return $query->findOrFail($id);
     }
 
     private function ownedSimulation(int $id): IncomeSimulation
@@ -272,7 +276,7 @@ class IncomeReturnsCalculator extends Component
             'comparison' => $this->comparison,
             'fixedIncomes' => RecurringIncome::query()
                 ->where('workspace_id', auth()->user()->current_workspace_id)
-                ->where('user_id', auth()->id())
+                ->when(! in_array(auth()->user()->currentWorkspace?->type, ['business', 'company'], true), fn ($query) => $query->where('user_id', auth()->id()))
                 ->orderBy('description')
                 ->get(['id', 'description', 'amount', 'source']),
         ]);
