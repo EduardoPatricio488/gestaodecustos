@@ -92,11 +92,7 @@ class RecurringIncomeDetails extends Component
 
     private function assertCanManage(): void
     {
-        $user = auth()->user();
-        abort_if($user->isViewer(), 403);
-        if ($user->currentWorkspace && in_array($user->currentWorkspace->type, ['business', 'company'], true)) {
-            app(BusinessAccessService::class)->assert('manage_financials', $user, $user->currentWorkspace);
-        }
+        abort(403, 'Esta ficha é apenas de consulta. As alterações devem ser feitas na área de gestão de rendimentos.');
     }
 
     public function saveDetails(): void
@@ -238,6 +234,7 @@ class RecurringIncomeDetails extends Component
 
     public function deleteIncome(): mixed
     {
+        abort(403, 'Esta ficha é apenas de consulta.');
         $user = auth()->user();
         $workspace = $user->currentWorkspace;
         if ($workspace && in_array($workspace->type, ['business', 'company'], true)) {
