@@ -1,4 +1,5 @@
-<div class="mx-auto w-full max-w-screen-2xl space-y-8 px-4 py-7 sm:px-6 lg:px-10 lg:py-10">
+<div x-data="{ activeSection: 'overview', scrollProgress: 0 }" x-on:scroll.window="scrollProgress = Math.min(100, (window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight)) * 100)" class="mx-auto w-full max-w-screen-2xl space-y-9 px-4 py-7 sm:px-6 lg:px-10 lg:py-10">
+    <div class="fixed inset-x-0 top-0 z-50 h-1 bg-transparent"><div class="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-400 transition-[width] duration-150" x-bind:style="`width: ${scrollProgress}%`"></div></div>
     <div class="flex flex-wrap items-center justify-between gap-3">
         <a href="{{ route('hub.incomes') }}" class="inline-flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-indigo-600"><span aria-hidden="true">←</span> Voltar aos rendimentos</a>
         <span class="rounded-full bg-zinc-100 px-3 py-2 text-[10px] font-bold text-zinc-500 dark:bg-zinc-800">Modo de consulta</span>
@@ -70,13 +71,13 @@
         </div>
     </section>
 
-    <nav class="sticky top-2 z-20 -mx-1 flex gap-3 overflow-x-auto rounded-2xl border border-zinc-200/80 bg-white/95 p-3 shadow-xl dark:border-zinc-700 dark:bg-zinc-900/95 shadow-lg shadow-zinc-900/5 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/90" aria-label="Navegação da ficha">
+    <nav class="sticky top-2 z-30 -mx-1 flex gap-2 overflow-x-auto rounded-2xl border border-zinc-200/80 bg-white/95 p-2 shadow-xl shadow-zinc-900/5 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/95" aria-label="Navegação da ficha">
         @foreach([['#overview','Resumo'],['#identity','Identificação'],['#financial','Financeiro'],['#history','Recebimentos'],['#evolution','Evolução'],['#documents','Documentos'],['#system','Sistema']] as [$href,$label])
-            <a href="{{ $href }}" class="inline-flex shrink-0 items-center rounded-xl px-5 py-3 text-xs font-black text-zinc-500 transition hover:bg-indigo-50 hover:text-indigo-700 dark:text-zinc-300 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-200">{{ $label }}</a>
+            <a href="{{ $href }}" x-on:click="activeSection = '{{ ltrim($href, '#') }}'" x-bind:class="activeSection === '{{ ltrim($href, '#') }}' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20' : 'text-zinc-500 hover:bg-indigo-50 hover:text-indigo-700 dark:text-zinc-300 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-200'" class="inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-3 text-xs font-black transition duration-200">{{ $label }} <span class="text-[9px] opacity-60">↘</span></a>
         @endforeach
     </nav>
 
-    <section id="overview" class="scroll-mt-24 space-y-4">
+    <section id="overview" class="scroll-mt-28 space-y-6">
         <div class="flex flex-wrap items-end justify-between gap-3">
             <div><p class="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 dark:text-indigo-300">Visão geral</p><h2 class="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Resumo financeiro</h2><p class="mt-1 max-w-2xl text-sm leading-relaxed text-zinc-500">Acompanha quanto este rendimento já gerou, o que entrou nos períodos recentes e quanto poderá representar num ano completo.</p></div>
             <span class="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-[10px] font-bold text-zinc-500 shadow-sm dark:border-zinc-700 dark:bg-zinc-900"><span class="size-1.5 rounded-full bg-emerald-500"></span> Dados deste rendimento</span>
@@ -121,20 +122,21 @@
         </div>
     </section>
 
-    <div class="space-y-8">
+    <div class="space-y-9">
+        <div class="flex items-center gap-3 px-1"><span class="h-8 w-1 rounded-full bg-indigo-500"></span><div><p class="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 dark:text-indigo-300">Detalhes do registo</p><p class="mt-0.5 text-sm text-zinc-500">Identificação, configuração financeira e histórico completo.</p></div></div>
         <section class="grid grid-cols-1 gap-7 2xl:grid-cols-2">
             <article id="identity" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-7 shadow-md sm:p-8 transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex items-center gap-3"><span class="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-lg dark:bg-indigo-950/60">▦</span><div><h2 class="text-xl font-black tracking-tight sm:text-2xl">Identificação do rendimento</h2><p class="text-[11px] text-zinc-400">Entidade, classificação e condições</p></div></div>
                 <div class="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     @foreach([['Entidade pagadora',$companyName ?: 'Não indicada'],['Tipo',ucfirst(str_replace('_',' ',$meta['detail_type'] ?? 'Não especificado'))],['Origem',ucfirst(str_replace('_',' ',$record->source ?: 'Não indicada'))],['Categoria',$meta['category'] ?? 'Não indicada'],['Subcategoria',$meta['subcategory'] ?? 'Não indicada'],['Frequência',ucfirst($record->frequency ?: 'Não indicada')],['Dia habitual',$record->day_of_month ? 'Dia '.$record->day_of_month : 'Não indicado'],['Início',!empty($meta['start_date']) ? \Carbon\Carbon::parse($meta['start_date'])->format('d/m/Y') : 'Não indicado'],['Fim',!empty($meta['end_date']) ? \Carbon\Carbon::parse($meta['end_date'])->format('d/m/Y') : 'Sem data definida'],['Método de pagamento',$meta['payment_method'] ?? 'Não indicado'],['Conta bancária',$record->bankAccount?->name ?? 'Não associada'],['Última atualização',$record->updated_at?->format('d/m/Y H:i') ?? '—']] as [$label,$value])
-                        <div class="min-w-0 rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/60"><p class="text-[9px] font-black uppercase tracking-wider text-zinc-400">{{ $label }}</p><p class="mt-1.5 break-words text-xs font-bold leading-relaxed text-zinc-800 dark:text-zinc-100">{{ $value }}</p></div>
+                        <div class="min-w-0 rounded-2xl border border-zinc-100 bg-zinc-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/60"><p class="text-[9px] font-black uppercase tracking-wider text-zinc-400">{{ $label }}</p><p class="mt-2 break-words text-sm font-bold leading-relaxed text-zinc-800 dark:text-zinc-100">{{ $value }}</p></div>
                     @endforeach
                 </div>
                 @if($record->notes)<div class="mt-5 rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-950"><p class="text-[9px] font-black uppercase tracking-widest text-zinc-400">Notas</p><p class="mt-2 whitespace-pre-line text-sm">{{ $record->notes }}</p></div>@endif
             </article>
 
             <article id="financial" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-7 shadow-md sm:p-8 transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
-                <div class="flex items-center gap-3"><span class="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-lg dark:bg-emerald-950/60">€</span><div><h2 class="text-xl font-black tracking-tight sm:text-2xl">Composição financeira</h2><p class="text-[11px] text-zinc-400">Valores configurados neste registo</p></div></div><p class="mt-3 rounded-xl bg-zinc-50 px-3 py-2 text-[10px] text-zinc-500 dark:bg-zinc-950">Apenas são apresentados valores existentes. “—” significa que a informação não está configurada.</p>
+                <div class="flex items-center gap-3"><span class="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-lg dark:bg-emerald-950/60">€</span><div><h2 class="text-xl font-black tracking-tight sm:text-2xl">Composição financeira</h2><p class="text-[11px] text-zinc-400">Valores configurados neste registo</p></div></div><p class="mt-4 rounded-2xl border border-sky-100 bg-sky-50/70 px-4 py-3 text-xs leading-relaxed text-sky-900 dark:border-sky-900/50 dark:bg-sky-950/30 dark:text-sky-200 dark:bg-zinc-950">Apenas são apresentados valores existentes. “—” significa que a informação não está configurada.</p>
                 <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     @foreach([['Valor recorrente',$record->amount],['Valor bruto configurado',$gross],['Imposto / retenção',$tax],['Descontos / contribuições',$deductions],['Taxa estimada',$record->tax_estimate === null ? null : $record->tax_estimate.'%'],['Movimentos registados',$movements->count() + $payments->count()]] as [$label,$value])
                         <div class="rounded-2xl border border-zinc-100 bg-gradient-to-br from-zinc-50 to-white p-5 dark:border-zinc-800 dark:from-zinc-950 dark:to-zinc-900"><p class="min-h-7 text-[9px] font-black uppercase leading-relaxed tracking-wide text-zinc-400">{{ $label }}</p><p class="mt-2 break-words text-base font-black tabular-nums">{{ $value === null ? '—' : (is_numeric($value) ? number_format((float)$value,2,',',' ').' '.$currency : $value) }}</p></div>
@@ -158,19 +160,20 @@
             </article>
         </section>
 
-        <aside class="grid grid-cols-1 gap-7 lg:grid-cols-3">
-            <article id="evolution" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-7 shadow-md sm:p-8 transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
+        <div class="flex items-center gap-3 px-1"><span class="h-8 w-1 rounded-full bg-violet-500"></span><div><p class="text-[10px] font-black uppercase tracking-[0.2em] text-violet-600 dark:text-violet-300">Análise e arquivo</p><p class="mt-0.5 text-sm text-zinc-500">Tendência dos recebimentos, documentos e informação técnica.</p></div></div>
+        <aside class="grid grid-cols-1 gap-7 xl:grid-cols-3">
+            <article id="evolution" class="scroll-mt-28 rounded-3xl border border-zinc-200 bg-white p-7 shadow-md sm:p-8 transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex items-center gap-3"><span class="flex size-9 items-center justify-center rounded-xl bg-violet-50 text-lg dark:bg-violet-950/60">▥</span><div><h2 class="text-xl font-black tracking-tight sm:text-2xl">Evolução dos recebimentos</h2><p class="text-[11px] text-zinc-400">Últimos 12 meses · movimentos recebidos</p></div></div>
-                <div class="mt-7 flex h-60 items-end gap-3 border-b border-zinc-200 pb-2 dark:border-zinc-700">
+                <div class="mt-7 flex h-64 items-end gap-3 rounded-2xl border border-zinc-100 bg-gradient-to-b from-indigo-50/50 to-transparent px-4 pt-5 dark:border-zinc-800 dark:from-indigo-950/20">
                     @foreach($chart as $point)
                         @php $height = $point['total'] > 0 ? max(5, ($point['total'] / $chartMax) * 100) : 2; @endphp
-                        <div class="flex min-w-0 flex-1 flex-col items-center justify-end gap-2" title="{{ number_format($point['total'],2,',',' ') }} {{ $currency }}"><div class="w-full origin-bottom rounded-t-md bg-gradient-to-t from-indigo-700 via-indigo-500 to-sky-400 shadow-sm transition-all duration-700 ease-out hover:scale-x-110 hover:brightness-110" style="height: {{ $height }}%"></div><span class="text-[8px] font-bold text-zinc-400">{{ $point['label'] }}</span></div>
+                        <div class="group/bar flex min-w-0 flex-1 flex-col items-center justify-end gap-2" title="{{ number_format($point['total'],2,',',' ') }} {{ $currency }}"><div class="w-full origin-bottom rounded-t-lg bg-gradient-to-t from-indigo-700 via-indigo-500 to-sky-400 shadow-sm transition-all duration-500 ease-out group-hover/bar:scale-x-110 group-hover/bar:brightness-110" style="height: {{ $height }}%"></div><span class="text-[9px] font-bold text-zinc-500 dark:text-zinc-400">{{ $point['label'] }}</span></div>
                     @endforeach
                 </div>
                 <div class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2"><div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950"><p class="text-[9px] font-bold uppercase text-zinc-400">Média mensal registada</p><p class="mt-1 text-sm font-black">{{ number_format((float)$chart->avg('total'),2,',',' ') }} {{ $currency }}</p></div><div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950"><p class="text-[9px] font-bold uppercase text-zinc-400">Próximo pagamento previsto</p><p class="mt-1 text-sm font-black">{{ $nextPayment?->format('d/m/Y') ?? 'Não calculável' }}</p></div></div>
             </article>
 
-            <article id="documents" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-7 shadow-md sm:p-8 transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
+            <article id="documents" class="scroll-mt-28 rounded-3xl border border-zinc-200 bg-white p-7 shadow-md sm:p-8 transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex items-center gap-3"><span class="flex size-9 items-center justify-center rounded-xl bg-amber-50 text-lg dark:bg-amber-950/60">▤</span><div><h2 class="text-xl font-black tracking-tight sm:text-2xl">Documentos e comprovativos</h2><p class="text-[11px] text-zinc-400">Ficheiros associados ao rendimento</p></div></div>
                 <div class="mt-3 space-y-2">
                     @forelse($documents as $document)
@@ -179,7 +182,7 @@
                 </div>
             </article>
 
-            <article id="system" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-7 shadow-md sm:p-8 transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"><div class="flex items-center gap-3"><span class="flex size-9 items-center justify-center rounded-xl bg-zinc-100 text-lg dark:bg-zinc-800">⚙</span><div><h2 class="text-xl font-black tracking-tight sm:text-2xl">Dados do sistema</h2><p class="text-[11px] text-zinc-400">Informação técnica do registo</p></div></div><dl class="mt-3 space-y-3 text-xs"><div class="flex justify-between gap-3"><dt class="text-zinc-400">Identificador</dt><dd class="font-bold">#{{ $record->id }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Criado</dt><dd class="font-bold">{{ $record->created_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Atualizado</dt><dd class="font-bold">{{ $record->updated_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Estado</dt><dd class="font-bold">{{ ['active' => 'Ativo', 'ended' => 'Terminado', 'suspended' => 'Suspenso'][$meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended')] ?? 'Ativo' }}</dd></div></dl></article>
+            <article id="system" class="scroll-mt-28 rounded-3xl border border-zinc-200 bg-white p-7 shadow-md sm:p-8 transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"><div class="flex items-center gap-3"><span class="flex size-9 items-center justify-center rounded-xl bg-zinc-100 text-lg dark:bg-zinc-800">⚙</span><div><h2 class="text-xl font-black tracking-tight sm:text-2xl">Dados do sistema</h2><p class="text-[11px] text-zinc-400">Informação técnica do registo</p></div></div><dl class="mt-3 space-y-3 text-xs"><div class="flex justify-between gap-3"><dt class="text-zinc-400">Identificador</dt><dd class="font-bold">#{{ $record->id }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Criado</dt><dd class="font-bold">{{ $record->created_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Atualizado</dt><dd class="font-bold">{{ $record->updated_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Estado</dt><dd class="font-bold">{{ ['active' => 'Ativo', 'ended' => 'Terminado', 'suspended' => 'Suspenso'][$meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended')] ?? 'Ativo' }}</dd></div></dl></article>
         </aside>
     </div>
 </div>
