@@ -29,7 +29,7 @@
         <tr><th>Pagamentos anuais</th><td class="value">{{ $inputs['annual_payments'] ?? '—' }}</td></tr>
         <tr><th>Duodécimos</th><td class="value">{{ !empty($inputs['duodecimos_enabled']) ? 'Ativados' : 'Desativados' }}</td></tr>
         <tr><th>Subsídio de alimentação diário</th><td class="value">{{ number_format((float) ($inputs['meal_daily'] ?? 0), 2, ',', ' ') }} €</td></tr>
-        <tr><th>Ano fiscal selecionado</th><td class="value">{{ $inputs['tax_year'] ?? '—' }}</td></tr>
+        <tr><th>Ano e região fiscal</th><td class="value">{{ $inputs['tax_year'] ?? '—' }} · {{ ucfirst($inputs['tax_region'] ?? 'continente') }}</td></tr>
         <tr><th>Subsídios de férias e Natal · total bruto anual</th><td class="value">{{ number_format((float) ($results['annual_subsidies'] ?? 0), 2, ',', ' ') }} €</td></tr>
     </table>
 
