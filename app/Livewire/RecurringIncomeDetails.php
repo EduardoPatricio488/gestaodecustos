@@ -174,7 +174,7 @@ class RecurringIncomeDetails extends Component
         if (! $path) throw new \RuntimeException('Não foi possível guardar a fotografia.');
         foreach (RecurringIncome::query()->where('workspace_id', $record->workspace_id)->get() as $related) {
             if (Str::lower($this->companyNameFor($related)) === Str::lower($company)) {
-                $meta = $related->metadata ?? []; $meta['company_name'] = $company; $meta['company_logo_path'] = $path;
+                $meta = $related->metadata ?? []; $meta['company_name'] = $company; $meta['company_logo_path'] = $path; $meta['company_logo_hidden'] = false;
                 $related->metadata = $meta; $related->save();
             }
         }
@@ -189,7 +189,7 @@ class RecurringIncomeDetails extends Component
         $record = $this->record(); $company = $this->companyNameFor($record); $path = $record->metadata['company_logo_path'] ?? null;
         foreach (RecurringIncome::query()->where('workspace_id', $record->workspace_id)->get() as $related) {
             if (Str::lower($this->companyNameFor($related)) === Str::lower($company)) {
-                $meta = $related->metadata ?? []; unset($meta['company_logo_path']); $related->metadata = $meta; $related->save();
+                $meta = $related->metadata ?? []; unset($meta['company_logo_path']); $meta['company_logo_hidden'] = true; $related->metadata = $meta; $related->save();
             }
         }
         if ($path && Storage::disk('public')->exists($path)) Storage::disk('public')->delete($path);
@@ -254,8 +254,8 @@ class RecurringIncomeDetails extends Component
     {
         $record = $this->record(); $meta = $record->metadata ?? []; $companyName = $this->companyNameFor($record);
         $logoPath = $meta['company_logo_path'] ?? null;
-        $logoUrl = $logoPath && Storage::disk('public')->exists($logoPath) ? Storage::disk('public')->url($logoPath)
-            : (($companyName !== '' && Str::lower($companyName) === 'mind' && file_exists(public_path('images/companies/mind.png'))) ? asset('images/companies/mind.png') : null);
+        $logoUrl = $meta['company_logo_hidden'] ?? false ? null : ($logoPath && Storage::disk('public')->exists($logoPath) ? Storage::disk('public')->url($logoPath)
+            : (($companyName !== '' && Str::lower($companyName) === 'mind' && file_exists(public_path('images/companies/mind.png'))) ? asset('images/companies/mind.png') : null));
 
         $movements = Income::query()->with('bankAccount')->where('workspace_id', $record->workspace_id)
             ->where(fn ($q) => $q->where('recurring_income_id', $record->id)->orWhere('salary_recurring_income_id', $record->id))
