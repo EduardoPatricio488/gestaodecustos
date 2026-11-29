@@ -100,7 +100,10 @@ class IncomeReturnsCalculator extends Component
         try {
             return app(IncomeSimulationCalculator::class)->calculate($this->inputs);
         } catch (\Throwable $exception) {
-            return ['error' => $exception->getMessage()];
+            $fallback = app(IncomeSimulationCalculator::class)->calculate(app(IncomeSimulationCalculator::class)->defaults());
+            $fallback['error'] = $exception->getMessage();
+
+            return $fallback;
         }
     }
 
