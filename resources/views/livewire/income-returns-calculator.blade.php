@@ -184,6 +184,7 @@
                             <select wire:model.live="inputs.civil_status" class="h-10 rounded-xl border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-700 dark:bg-zinc-950"><option value="solteiro">Não casado</option><option value="casado_1">Casado · único titular</option><option value="casado_2">Casado · dois titulares</option></select>
                             <input type="number" min="0" max="20" wire:model.live="inputs.dependents" placeholder="Dependentes" class="h-10 rounded-xl border-zinc-200 bg-zinc-50 px-3 text-xs dark:border-zinc-700 dark:bg-zinc-950">
                         </div>
+                        <label class="mt-3 flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300"><input type="checkbox" wire:model.live="inputs.is_disabled" class="size-4 rounded text-indigo-600"> Pessoa com incapacidade fiscalmente relevante</label>
                         <label class="mt-3 flex items-center gap-2 text-xs font-semibold"><input type="checkbox" wire:model.live="inputs.irs_jovem" class="size-4 rounded text-indigo-600"> Aplicar IRS Jovem (se elegível)</label>
                         @if($inputs['irs_jovem'] ?? false)
                             <label class="mt-2 block text-xs font-bold text-zinc-500">Ano de benefício IRS Jovem
