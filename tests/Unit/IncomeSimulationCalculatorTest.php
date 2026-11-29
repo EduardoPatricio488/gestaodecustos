@@ -1,0 +1,98 @@
+<?php
+
+use App\Services\IncomeSimulationCalculator;
+
+beforeEach(function () {
+    $this->calculator = app(IncomeSimulationCalculator::class);
+});
+
+it('calculates the 1200 euro salary with full duodecimos and meal allowance', function () {
+    $input = array_replace($this->calculator->defaults(), [
+        'salary_gross_monthly' => 1200,
+        'salary_gross_annual' => 16800,
+        'annual_payments' => 14,
+        'duodecimos_enabled' => true,
+        'vacation_duodecimos_percent' => 100,
+        'christmas_duodecimos_percent' => 100,
+        'meal_daily' => 10.46,
+        'meal_days_month' => 22,
+        'meal_days_year' => 220,
+        'meal_payment' => 'card',
+        'irs_enabled' => true,
+        'irs_automatic' => true,
+        'irs_jovem' => true,
+        'irs_jovem_year' => 1,
+    ]);
+
+    $result = $this->calculator->calculate($input);
+
+    expect($result['monthly_gross'])->toBe(1400.00)
+        ->and($result['monthly_duodecimos'])->toBe(200.00)
+        ->and($result['annual_gross'])->toBe(16800.00)
+        ->and($result['meal_monthly'])->toBe(230.12)
+        ->and($result['meal_annual'])->toBe(2301.20)
+        ->and($result['irs_monthly'])->toBe(0.00)
+        ->and($result['social_security_monthly'])->toBe(154.01)
+        ->and($result['monthly_net_total'])->toBe(1476.11);
+});
+
+it('keeps the annual gross unchanged when subsidies move into full duodecimos', function () {
+    $calculator = $this->calculator;
+    $base = array_replace($calculator->defaults(), [
+        'irs_enabled' => false,
+        'irs_automatic' => false,
+        'irs_jovem' => false,
+    ]);
+
+    $separate = $calculator->calculate($base);
+    $monthly = $calculator->calculate(array_replace($base, ['duodecimos_enabled' => true]));
+
+    expect($separate['annual_gross'])->toBe(16800.00)
+        ->and($monthly['annual_gross'])->toBe(16800.00)
+        ->and($separate['separate_subsidies'])->toBe(2400.00)
+        ->and($monthly['monthly_duodecimos'])->toBe(200.00)
+        ->and($monthly['separate_subsidies'])->toBe(0.00);
+});
+
+it('supports partial duodecimos and leaves the remaining subsidy separate', function () {
+    $input = array_replace($this->calculator->defaults(), [
+        'duodecimos_enabled' => true,
+        'vacation_duodecimos_percent' => 50,
+        'christmas_duodecimos_percent' => 100,
+        'irs_enabled' => false,
+        'irs_automatic' => false,
+        'irs_jovem' => false,
+    ]);
+
+    $result = $this->calculator->calculate($input);
+
+    expect($result['monthly_duodecimos'])->toBe(150.00)
+        ->and($result['annual_duodecimos'])->toBe(1800.00)
+        ->and($result['separate_subsidies'])->toBe(600.00)
+        ->and($result['annual_subsidies'])->toBe(2400.00)
+        ->and($result['annual_gross'])->toBe(16800.00);
+});
+
+it('allows negative percentage changes for salary reductions', function () {
+    $result = $this->calculator->calculate(array_replace($this->calculator->defaults(), [
+        'increase_percent' => -10,
+        'irs_enabled' => false,
+        'irs_automatic' => false,
+        'irs_jovem' => false,
+    ]));
+
+    expect($result['adjusted_base_gross'])->toBe(1080.00);
+});
+
+it('does not apply automatic IRS tables to a year without configured tables', function () {
+    $result = $this->calculator->calculate(array_replace($this->calculator->defaults(), [
+        'tax_year' => 2027,
+        'irs_enabled' => true,
+        'irs_automatic' => true,
+        'irs_value' => 0,
+    ]));
+
+    expect($result['tax_year_supported'])->toBeFalse()
+        ->and($result['irs_monthly'])->toBe(0.00)
+        ->and($result['irs_label'])->toBe('Estimativa manual');
+});
