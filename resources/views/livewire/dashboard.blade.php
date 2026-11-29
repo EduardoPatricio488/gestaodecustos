@@ -871,7 +871,7 @@
 
         @if ($dashboardCompanyLogoUrl)
             <div class="flex justify-center py-1">
-                <a href="{{ route('recurring-income.show', 17) }}"
+                <a href="{{ route('hub.incomes.fixed.show', 17) }}"
                    aria-label="Ver detalhes do rendimento fixo"
                    title="Ver detalhes do rendimento fixo"
                    class="group/company-logo relative inline-flex items-center justify-center rounded-full p-1 transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-4 focus-visible:ring-offset-transparent motion-reduce:transform-none">
