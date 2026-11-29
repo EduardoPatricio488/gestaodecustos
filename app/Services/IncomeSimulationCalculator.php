@@ -20,6 +20,8 @@ class IncomeSimulationCalculator
             'salary_gross_annual' => 16800,
             'salary_net_monthly' => 0,
             'annual_payments' => 14,
+            'vacation_subsidy_gross' => 0,
+            'christmas_subsidy_gross' => 0,
             'working_days_month' => 22,
             'working_days_year' => 220,
             'hours_day' => 8,
@@ -78,24 +80,32 @@ class IncomeSimulationCalculator
         $adjustedBase = $this->money($baseGross * (1 + ($increase / 100)));
         $bonus = $this->money($adjustedBase * ((float) $input['bonus_percent'] / 100));
         $otherIncome = $this->money((float) $input['other_monthly_income']);
+        $vacationPercent = (float) $input['vacation_duodecimos_percent'];
+        $christmasPercent = (float) $input['christmas_duodecimos_percent'];
+        $vacationSubsidyGross = (float) $input['vacation_subsidy_gross'] > 0
+            ? $this->money((float) $input['vacation_subsidy_gross'])
+            : $adjustedBase;
+        $christmasSubsidyGross = (float) $input['christmas_subsidy_gross'] > 0
+            ? $this->money((float) $input['christmas_subsidy_gross'])
+            : $adjustedBase;
         $vacationDuodecimosMonthly = $input['duodecimos_enabled'] && $payments === 14
-            ? $this->money($adjustedBase * (float) $input['vacation_duodecimos_percent'] / 1200)
+            ? $this->money($vacationSubsidyGross * $vacationPercent / 1200)
             : 0.0;
         $christmasDuodecimosMonthly = $input['duodecimos_enabled'] && $payments === 14
-            ? $this->money($adjustedBase * (float) $input['christmas_duodecimos_percent'] / 1200)
+            ? $this->money($christmasSubsidyGross * $christmasPercent / 1200)
             : 0.0;
         $monthlyDuodecimos = $this->money($vacationDuodecimosMonthly + $christmasDuodecimosMonthly);
 
         $regularGross = $this->money($adjustedBase + $monthlyDuodecimos + $bonus + $otherIncome);
-        $annualBaseGross = $this->money($adjustedBase * $payments);
-        $vacationPercent = (float) $input['vacation_duodecimos_percent'];
-        $christmasPercent = (float) $input['christmas_duodecimos_percent'];
         $separateVacationSubsidy = $payments === 14
-            ? $this->money($adjustedBase * (1 - ($input['duodecimos_enabled'] ? $vacationPercent : 0) / 100))
+            ? $this->money($vacationSubsidyGross * (1 - ($input['duodecimos_enabled'] ? $vacationPercent : 0) / 100))
             : 0.0;
         $separateChristmasSubsidy = $payments === 14
-            ? $this->money($adjustedBase * (1 - ($input['duodecimos_enabled'] ? $christmasPercent : 0) / 100))
+            ? $this->money($christmasSubsidyGross * (1 - ($input['duodecimos_enabled'] ? $christmasPercent : 0) / 100))
             : 0.0;
+        $annualBaseGross = $payments === 14
+            ? $this->money(($adjustedBase * 12) + $vacationSubsidyGross + $christmasSubsidyGross)
+            : $this->money($adjustedBase * 12);
         // O valor anual base mantém-se igual com ou sem duodécimos: muda apenas a distribuição mensal.
         $annualGross = $this->money($annualBaseGross + ($bonus + $otherIncome) * 12);
         $annualDuodecimos = $this->money($monthlyDuodecimos * 12);
@@ -262,6 +272,8 @@ class IncomeSimulationCalculator
             'adjusted_base_gross' => $adjustedBase,
             'regular_gross' => $regularGross,
             'monthly_duodecimos' => $monthlyDuodecimos,
+            'vacation_subsidy_gross' => $payments === 14 ? $vacationSubsidyGross : 0.0,
+            'christmas_subsidy_gross' => $payments === 14 ? $christmasSubsidyGross : 0.0,
             'vacation_duodecimos_monthly' => $vacationDuodecimosMonthly,
             'christmas_duodecimos_monthly' => $christmasDuodecimosMonthly,
             'separate_vacation_subsidy' => $separateVacationSubsidy,
@@ -326,8 +338,10 @@ class IncomeSimulationCalculator
         }
 
         $payments = max(1, (int) $input['annual_payments']);
+        $vacationGrossForNet = (float) $input['vacation_subsidy_gross'] > 0 ? (float) $input['vacation_subsidy_gross'] : null;
+        $christmasGrossForNet = (float) $input['christmas_subsidy_gross'] > 0 ? (float) $input['christmas_subsidy_gross'] : null;
         $duodecimosRate = ! empty($input['duodecimos_enabled']) && $payments === 14
-            ? ((float) $input['vacation_duodecimos_percent'] + (float) $input['christmas_duodecimos_percent']) / 1200
+            ? 0.0
             : 0.0;
         $increaseFactor = 1 + ((float) $input['increase_percent'] / 100);
         $mealPayment = $input['meal_payment'] === 'cash' ? 'numerario' : 'cartao';
@@ -346,7 +360,12 @@ class IncomeSimulationCalculator
         for ($i = 0; $i < 52; $i++) {
             $base = ($low + $high) / 2;
             $adjusted = $base * $increaseFactor;
-            $duodecimos = $adjusted * $duodecimosRate;
+            $vacationGross = $vacationGrossForNet ?? $adjusted;
+            $christmasGross = $christmasGrossForNet ?? $adjusted;
+            $duodecimos = ! empty($input['duodecimos_enabled']) && $payments === 14
+                ? ($vacationGross * (float) $input['vacation_duodecimos_percent'] / 1200)
+                    + ($christmasGross * (float) $input['christmas_duodecimos_percent'] / 1200)
+                : 0.0;
             $bonus = $adjusted * ((float) $input['bonus_percent'] / 100);
             $regularGross = $adjusted + $duodecimos + $bonus + (float) $input['other_monthly_income'];
 
@@ -403,7 +422,7 @@ class IncomeSimulationCalculator
             throw new InvalidArgumentException('O número de pagamentos anuais tem de ser 12 ou 14.');
         }
 
-        foreach (['salary_gross_monthly', 'salary_gross_annual', 'salary_net_monthly', 'meal_daily', 'bonus_percent', 'other_monthly_income', 'social_security_value', 'irs_value', 'other_withholding_value', 'other_deductions_value', 'vacation_duodecimos_percent', 'christmas_duodecimos_percent'] as $field) {
+        foreach (['salary_gross_monthly', 'salary_gross_annual', 'salary_net_monthly', 'vacation_subsidy_gross', 'christmas_subsidy_gross', 'meal_daily', 'bonus_percent', 'other_monthly_income', 'social_security_value', 'irs_value', 'other_withholding_value', 'other_deductions_value', 'vacation_duodecimos_percent', 'christmas_duodecimos_percent'] as $field) {
             if (! is_numeric($input[$field]) || (float) $input[$field] < 0 || (float) $input[$field] > 100000000) {
                 throw new InvalidArgumentException('Um dos valores introduzidos está fora do intervalo permitido.');
             }
