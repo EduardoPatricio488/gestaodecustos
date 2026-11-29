@@ -297,10 +297,10 @@ class IncomeSimulationCalculator
         $hoursMonth = $daysMonth * $hoursDay;
         $salaryDaily = $daysMonth > 0 ? $this->money($regularGross / $daysMonth) : 0.0;
         $salaryHourly = $hoursMonth > 0 ? $this->money($regularGross / $hoursMonth) : 0.0;
-        $salaryWeekly = $this->money($salaryHourly * $hoursWeek);
+        $salaryWeekly = $hoursMonth > 0 ? $this->money(($regularGross / $hoursMonth) * $hoursWeek) : 0.0;
         $netDaily = $daysMonth > 0 ? $this->money($monthlyNetSalary / $daysMonth) : 0.0;
         $netHourly = $hoursMonth > 0 ? $this->money($monthlyNetSalary / $hoursMonth) : 0.0;
-        $netWeekly = $this->money($netHourly * $hoursWeek);
+        $netWeekly = $hoursMonth > 0 ? $this->money(($monthlyNetSalary / $hoursMonth) * $hoursWeek) : 0.0;
         $annualizedDailyGross = $daysYear > 0 ? $this->money($annualGross / $daysYear) : 0.0;
         $annualizedHourlyGross = $hoursYear > 0 ? $this->money($annualGross / $hoursYear) : 0.0;
         $annualizedWeeklyGross = $workWeeksYear > 0 ? $this->money($annualGross / $workWeeksYear) : 0.0;
