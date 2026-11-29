@@ -52,6 +52,7 @@
                             <select wire:model.live="inputs.annual_payments" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 text-sm font-semibold text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
                                 <option value="14">14 pagamentos</option><option value="12">12 pagamentos</option>
                             </select>
+                            <span class="mt-1 block text-[10px] font-normal text-zinc-400">14 = 12 salários + férias e Natal. 12 = 12 salários, sem subsídios adicionais.</span>
                         </label>
                         @if(($inputs['salary_input_type'] ?? 'gross') === 'gross')
                             <label class="text-xs font-bold text-zinc-500">Salário bruto mensal (€)
