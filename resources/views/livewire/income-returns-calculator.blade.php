@@ -182,6 +182,9 @@
                     </div>
                     <div class="mt-4 rounded-xl bg-cyan-50 p-4 text-xs text-cyan-950 dark:bg-cyan-950/30 dark:text-cyan-100">Salário base: <strong>{{ number_format($results['base_gross'],2,',',' ') }} €</strong> → após variação: <strong>{{ number_format($results['adjusted_base_gross'],2,',',' ') }} €</strong>.</div>
                     <div class="mt-3 rounded-xl bg-violet-50 p-4 text-xs text-violet-950 dark:bg-violet-950/30 dark:text-violet-100">A percentagem de prémio representa <strong>{{ number_format($results['bonus_monthly'],2,',',' ') }} €</strong> adicionais por mês, antes de retenções.</div>
+                    @if((float) ($inputs['increase_percent'] ?? 0) !== 0)
+                        <p class="mt-3 rounded-xl bg-cyan-50 p-3 text-xs text-cyan-900 dark:bg-cyan-950/30 dark:text-cyan-100">Com a variação de {{ number_format((float) $inputs['increase_percent'],1,',',' ') }}%, o salário base bruto passa de <strong>{{ number_format($results['base_gross'],2,',',' ') }} €</strong> para <strong>{{ number_format($results['adjusted_base_gross'],2,',',' ') }} €</strong>.</p>
+                    @endif
                 </section>
 
                 <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-7">
@@ -341,7 +344,7 @@
 
                 <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                     <h2 class="text-base font-black">Impacto dos duodécimos</h2>
-                    <p class="mt-1 text-[10px] text-zinc-500">A distribuição mensal muda, mas o total anual dos subsídios mantém-se.</p>
+                    <p class="mt-1 text-[10px] text-zinc-500">@if((int) ($inputs['annual_payments'] ?? 14) === 14) A distribuição mensal muda, mas o total anual dos subsídios mantém-se. @else Com 12 pagamentos anuais, não são considerados subsídios adicionais. @endif</p>
                     <div class="mt-4 grid grid-cols-2 gap-3">
                         <div class="rounded-xl bg-violet-50 p-3 dark:bg-violet-950/20"><p class="text-[9px] font-bold uppercase text-violet-700 dark:text-violet-300">Mensal em duodécimos</p><p class="mt-1 text-lg font-black">{{ number_format($results['monthly_duodecimos'],2,',',' ') }} €</p></div>
                         <div class="rounded-xl bg-zinc-100 p-3 dark:bg-zinc-800"><p class="text-[9px] font-bold uppercase text-zinc-500">Pago separadamente</p><p class="mt-1 text-lg font-black">{{ number_format($results['separate_subsidies'],2,',',' ') }} €</p></div>
@@ -359,7 +362,7 @@
                     <div class="mt-3 space-y-3 text-xs leading-5 text-zinc-600 dark:text-zinc-300">
                         <p>Com esta configuração, o rendimento bruto mensal calculado é de <strong>{{ number_format($results['monthly_gross'],2,',',' ') }} €</strong>.</p>
                         @if($inputs['duodecimos_enabled'] ?? false)
-                            <p>Os duodécimos acrescentam <strong>{{ number_format($results['monthly_duodecimos'],2,',',' ') }} €</strong> por mês. Os subsídios são distribuídos ao longo dos 12 meses.</p>
+                            <p>Os duodécimos acrescentam <strong>{{ number_format($results['monthly_duodecimos'],2,',',' ') }} €</strong> por mês. A parte restante é paga separadamente: <strong>{{ number_format($results['separate_subsidies'],2,',',' ') }} €</strong> por ano.</p>
                         @elseif($results['separate_subsidies'] > 0)
                             <p>Os subsídios de férias e Natal são considerados separadamente, num total bruto anual de <strong>{{ number_format($results['separate_subsidies'],2,',',' ') }} €</strong>.</p>
                         @endif
