@@ -274,7 +274,8 @@ class RecurringIncomeDetails extends Component
         $statusKey = $meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended');
         $isCurrent = $statusKey === 'active';
         $occurrences = match ($record->frequency ?? 'mensal') { 'diario'=>365,'semanal'=>52,'quinzenal'=>26,'mensal'=>12,'trimestral'=>4,'semestral'=>2,'anual'=>1, default=>null };
-        if ($record->source === 'emprego') $occurrences = max(1, (int) ($meta['annual_payments'] ?? 12));
+        if ($record->source === 'emprego' && $this->detailTypeFor($record) === 'salary') $occurrences = max(1, (int) ($meta['annual_payments'] ?? 12));
+        if (in_array($record->frequency, ['pontual', 'variavel'], true)) $occurrences = null;
         $annualProjection = $isCurrent && $occurrences !== null ? round((float) $record->amount * $occurrences, 2) : null;
         $chart = collect(range(11, 0))->map(function ($offset) use ($movements, $paidPayments, $movementValue) {
             $date = now()->copy()->subMonthsNoOverflow($offset);
