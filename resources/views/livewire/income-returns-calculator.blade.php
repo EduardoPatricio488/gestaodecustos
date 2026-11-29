@@ -413,6 +413,7 @@
                                     $difference = $scenario['monthly_total'] - $baseline;
                                     $percentage = $baseline > 0 ? ($difference / $baseline) * 100 : 0;
                                     $annualDifference = $scenario['annual_total'] - $annualBaseline;
+                                    $annualPercentage = $annualBaseline > 0 ? ($annualDifference / $annualBaseline) * 100 : 0;
                                 @endphp
                                 <tr class="border-b border-zinc-100 last:border-0 dark:border-zinc-800">
                                     <td class="px-3 py-4"><p class="font-black">{{ $scenario['name'] }}</p><p class="mt-1 text-[10px] text-zinc-400">{{ $scenario['updated_at'] }}</p></td>
@@ -420,7 +421,7 @@
                                     <td class="px-3 py-4 text-right">{{ number_format($scenario['monthly_net'],2,',',' ') }} €</td>
                                     <td class="px-3 py-4 text-right">{{ number_format($scenario['annual_total'],2,',',' ') }} €</td>
                                     <td class="px-3 py-4 text-right {{ $difference >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">{{ $difference >= 0 ? '+' : '' }}{{ number_format($difference,2,',',' ') }} €<span class="block text-[9px]">{{ $percentage >= 0 ? '+' : '' }}{{ number_format($percentage,1,',',' ') }}%</span></td>
-                                    <td class="px-3 py-4 text-right {{ $annualDifference >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">{{ $annualDifference >= 0 ? '+' : '' }}{{ number_format($annualDifference,2,',',' ') }} €</td>
+                                    <td class="px-3 py-4 text-right {{ $annualDifference >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">{{ $annualDifference >= 0 ? '+' : '' }}{{ number_format($annualDifference,2,',',' ') }} €<span class="block text-[9px]">{{ $annualPercentage >= 0 ? '+' : '' }}{{ number_format($annualPercentage,1,',',' ') }}%</span></td>
                                     <td class="px-3 py-4 text-right"><div class="inline-flex gap-2"><button type="button" wire:click="loadSimulation({{ $scenario['id'] }})" class="font-black text-indigo-600 hover:underline">Abrir</button><button type="button" wire:click="duplicateSimulation({{ $scenario['id'] }})" class="font-black text-zinc-500 hover:underline">Duplicar</button></div></td>
                                 </tr>
                             @endforeach
