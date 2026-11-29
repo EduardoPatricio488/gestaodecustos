@@ -877,7 +877,7 @@
                    class="inline-flex items-center justify-center p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                     <img src="{{ $dashboardCompanyLogoUrl }}"
                          alt="{{ $dashboardCompanyName ?: 'Logótipo da empresa' }}"
-                         class="h-16 w-auto max-w-40 object-contain sm:h-[4.5rem] sm:max-w-44">
+                         class="h-14 w-auto max-w-36 object-contain sm:h-16 sm:max-w-40">
                 </a>
             </div>
         @endif
