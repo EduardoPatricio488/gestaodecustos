@@ -208,6 +208,25 @@ class IncomeSimulationCalculator
 
         $otherWithholding = $this->configuredAmount($regularGross, $input['other_withholding_mode'], (float) $input['other_withholding_value']);
         $otherDeductions = $this->configuredAmount($regularGross, $input['other_deductions_mode'], (float) $input['other_deductions_value']);
+
+        $taxableMealAnnual = 0.0;
+        if ($input['meal_include'] && $mealExemptionKnown) {
+            $dailyLimit = $mealPayment === 'numerario'
+                ? PortugueseNetPayCalculator::MEAL_EXEMPT_CASH
+                : PortugueseNetPayCalculator::MEAL_EXEMPT_CARD;
+            $taxableMealAnnual = $this->money(max(0, (float) $input['meal_daily'] - $dailyLimit) * (int) $input['meal_days_year']);
+        }
+        $mealTaxableAnnualAdjustment = $this->money($taxableMealAnnual - ($taxableMeal * 12));
+        $ssMealAdjustment = $input['social_security_enabled'] && $input['social_security_mode'] === 'percent'
+            ? $this->money($mealTaxableAnnualAdjustment * ((float) $input['social_security_value'] / 100))
+            : 0.0;
+        $irsMealRate = 0.0;
+        if ($input['irs_enabled'] && $automaticTaxAvailable && $regularGross + $taxableMeal > 0) {
+            $irsMealRate = $irsMonthly / ($regularGross + $taxableMeal);
+        } elseif ($input['irs_enabled'] && ! $automaticTaxRequested && $input['irs_mode'] === 'percent') {
+            $irsMealRate = (float) $input['irs_value'] / 100;
+        }
+        $irsMealAdjustment = $this->money($mealTaxableAnnualAdjustment * $irsMealRate);
         $monthlyNetSalary = max(0, $this->money($regularGross - $ssMonthly - $irsMonthly - $otherWithholding - $otherDeductions));
         $monthlyNetTotal = $this->money($monthlyNetSalary + $mealMonthly);
 
@@ -267,11 +286,11 @@ class IncomeSimulationCalculator
         }
 
         $separateSubsidiesNet = $this->money($separateSubsidiesNet);
-        $annualSs = $this->money(($ssMonthly * 12) + $separateSubsidiesSs);
-        $annualIrs = $this->money(($irsMonthly * 12) + $separateSubsidiesIrs);
+        $annualSs = $this->money(($ssMonthly * 12) + $separateSubsidiesSs + $ssMealAdjustment);
+        $annualIrs = $this->money(($irsMonthly * 12) + $separateSubsidiesIrs + $irsMealAdjustment);
         $annualOtherDeductions = $this->money((($otherWithholding + $otherDeductions) * 12) + $separateSubsidiesOther);
         $duodecimosRoundingAdjustment = $annualDuodecimos - ($monthlyDuodecimos * 12);
-        $annualNetSalary = max(0, $this->money(($monthlyNetSalary * 12) + $separateSubsidiesNet + ($duodecimosRoundingAdjustment * (1 - $deductionRate))));
+        $annualNetSalary = max(0, $this->money(($monthlyNetSalary * 12) + $separateSubsidiesNet + ($duodecimosRoundingAdjustment * (1 - $deductionRate)) - $ssMealAdjustment - $irsMealAdjustment));
         $annualNetTotal = $this->money($annualNetSalary + $mealAnnual);
 
         $hoursMonth = $hoursYear / 12;
@@ -322,6 +341,7 @@ class IncomeSimulationCalculator
             'meal_annual' => $mealAnnual,
             'meal_exempt_monthly' => $mealExempt,
             'meal_taxable_monthly' => $taxableMeal,
+            'meal_taxable_annual' => $taxableMealAnnual,
             'meal_exemption_known' => $mealExemptionKnown,
             'social_security_monthly' => $ssMonthly,
             'irs_monthly' => $irsMonthly,
