@@ -837,7 +837,7 @@
 </div>
 
     {{-- MENU DE ÂNCORAS: navegação rápida pelas secções da dashboard --}}
-    <nav aria-label="Menu de Âncoras" class="sticky top-2 z-30 flex w-full min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-sky-200/80 bg-gradient-to-r from-white via-sky-50/95 to-blue-50/90 p-3 shadow-lg shadow-sky-950/10 backdrop-blur-xl dark:border-sky-400/20 dark:from-zinc-950 dark:via-slate-900 dark:to-blue-950/40 sm:flex-row sm:items-center sm:gap-3 sm:px-4">
+    <nav aria-label="Menu de Âncoras" class="sticky top-2 z-30 mx-auto flex w-[98%] min-w-0 flex-col gap-2 overflow-hidden rounded-xl border border-sky-200/80 bg-gradient-to-r from-white via-sky-50/95 to-blue-50/90 p-3 shadow-lg shadow-sky-950/10 backdrop-blur-xl dark:border-sky-400/20 dark:from-zinc-950 dark:via-slate-900 dark:to-blue-950/40 sm:flex-row sm:items-center sm:gap-3 sm:px-4">
         <div class="flex shrink-0 items-center gap-2 px-1 sm:border-r sm:border-sky-200 sm:pr-2 dark:sm:border-sky-400/20">
             <span class="flex size-7 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-blue-500 text-white shadow-md shadow-blue-500/20 transition duration-300 hover:rotate-6 hover:scale-110">
                 <span aria-hidden="true" class="text-base font-black leading-none">☷</span>
