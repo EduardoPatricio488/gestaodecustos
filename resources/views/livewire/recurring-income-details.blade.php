@@ -45,7 +45,7 @@
     </section>
 
     <nav class="sticky top-2 z-20 -mx-1 flex gap-2 overflow-x-auto rounded-2xl border border-zinc-200/80 bg-white/90 p-2 shadow-lg shadow-zinc-900/5 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/90" aria-label="Navegação da ficha">
-        @foreach([['#overview','chart-no-axes-combined','Resumo'],['#identity','id-card','Identificação'],['#financial','wallet','Financeiro'],['#history','history','Recebimentos'],['#evolution','chart-column-increasing','Evolução'],['#documents','files','Documentos'],['#system','settings-2','Sistema']] as [$href,$icon,$label])
+        @foreach([['#overview','chart-bar','Resumo'],['#identity','id-card','Identificação'],['#financial','wallet','Financeiro'],['#history','history','Recebimentos'],['#evolution','chart-bar','Evolução'],['#documents','files','Documentos'],['#system','settings-2','Sistema']] as [$href,$icon,$label])
             <a href="{{ $href }}" class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-black text-zinc-500 transition hover:bg-indigo-50 hover:text-indigo-700 dark:text-zinc-300 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-200"><flux:icon name="{{ $icon }}" class="size-3.5" />{{ $label }}</a>
         @endforeach
     </nav>
