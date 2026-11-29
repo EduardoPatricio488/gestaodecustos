@@ -261,6 +261,8 @@ class IncomeSimulationCalculator
             'separate_subsidies' => $separateSubsidies,
             'bonus_monthly' => $bonus,
             'other_income_monthly' => $otherIncome,
+            'annual_bonus' => $this->money($bonus * 12),
+            'annual_other_income' => $this->money($otherIncome * 12),
             'meal_daily' => $mealDaily,
             'meal_weekly' => $mealWeekly,
             'meal_monthly' => $mealMonthly,
