@@ -30,6 +30,9 @@
         <tr><th>Duodécimos</th><td class="value">{{ !empty($inputs['duodecimos_enabled']) ? 'Ativados' : 'Desativados' }}</td></tr>
         <tr><th>Subsídio de alimentação diário</th><td class="value">{{ number_format((float) ($inputs['meal_daily'] ?? 0), 2, ',', ' ') }} €</td></tr>
         <tr><th>Ano e região fiscal</th><td class="value">{{ $inputs['tax_year'] ?? '—' }} · {{ ucfirst($inputs['tax_region'] ?? 'continente') }}</td></tr>
+        <tr><th>Subsídio de férias · valor bruto</th><td class="value">{{ number_format((float) ($results['vacation_subsidy_gross'] ?? 0), 2, ',', ' ') }} €</td></tr>
+        <tr><th>Subsídio de Natal · valor bruto</th><td class="value">{{ number_format((float) ($results['christmas_subsidy_gross'] ?? 0), 2, ',', ' ') }} €</td></tr>
+        <tr><th>Duodécimos mensais</th><td class="value">{{ number_format((float) ($results['monthly_duodecimos'] ?? 0), 2, ',', ' ') }} €</td></tr>
         <tr><th>Subsídios de férias e Natal · total bruto anual</th><td class="value">{{ number_format((float) ($results['annual_subsidies'] ?? 0), 2, ',', ' ') }} €</td></tr>
     </table>
 
