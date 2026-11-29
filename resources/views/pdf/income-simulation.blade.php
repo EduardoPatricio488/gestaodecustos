@@ -43,6 +43,7 @@
             'hourly_net' => 'Líquido estimado por hora (mês regular)',
             'annualized_hourly_gross' => 'Média anual bruta por hora',
             'annualized_hourly_net' => 'Média anual líquida por hora',
+            'annualized_hourly_additional' => 'Média anual de componentes adicionais por hora',
             'daily_gross' => 'Bruto por dia de trabalho (mês regular)',
             'daily_net' => 'Líquido estimado por dia (mês regular)',
             'annualized_daily_gross' => 'Média anual bruta por dia trabalhado',
