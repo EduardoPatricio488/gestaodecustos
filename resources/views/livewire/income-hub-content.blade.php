@@ -678,7 +678,7 @@
             $contractLabels = ['sem_termo' => 'Sem termo', 'termo_certo' => 'Termo certo', 'termo_incerto' => 'Termo incerto', 'estagio' => 'Estágio', 'prestacao_servicos' => 'Prestação de serviços', 'outro' => 'Outro'];
             $mealTotal = (float) ($fixedMeta['calculated_sa'] ?? ((float) ($fixedMeta['meal_allowance'] ?? 0) * (int) ($fixedMeta['working_days'] ?? 0)));
         @endphp
-        <button type="button" wire:click="openSalaryDetails({{ $fixed->id }})" class="group rounded-2xl border border-zinc-200 bg-white p-5 text-left shadow-sm transition hover:border-indigo-400 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/40 dark:border-zinc-800 dark:bg-zinc-900">
+        <a href="{{ route('hub.incomes.fixed.show', $fixed->id) }}" class="group block rounded-2xl border border-zinc-200 bg-white p-5 text-left shadow-sm transition hover:border-indigo-400 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/40 dark:border-zinc-800 dark:bg-zinc-900">
             <span class="flex items-start justify-between gap-4">
                 <span class="min-w-0">
                     <span class="block truncate text-base font-black uppercase tracking-tight text-zinc-900 dark:text-white">{{ $fixed->description }}</span>
@@ -696,7 +696,7 @@
                 Ver detalhes completos
                 <flux:icon name="arrow-right" variant="micro" class="size-4 transition group-hover:translate-x-1" />
             </span>
-        </button>
+        </a>
       @empty
         <div class="rounded-2xl border-2 border-dashed border-zinc-200 p-10 text-center dark:border-zinc-800 xl:col-span-2">
             <p class="text-sm font-semibold text-zinc-600 dark:text-zinc-300">Não foram encontrados salários com estes filtros.</p>
@@ -869,6 +869,7 @@
                     </div>
 
                     <div class="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+                        <a href="{{ route('hub.incomes.fixed.show', $job->id) }}" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[9px] font-black uppercase text-indigo-700 shadow-sm dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">Ficha completa</a>
                         <button type="button" wire:click="openSalaryPaymentHistory({{ $job->id }})" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[9px] font-black uppercase text-indigo-700 shadow-sm transition hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">
                             Histórico de pagamentos
                         </button>
@@ -1644,6 +1645,7 @@
                             Aumento Renda
                         </button>
 
+                        <a href="{{ route('hub.incomes.fixed.show', $fixed->id) }}" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[9px] font-black uppercase text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">Ver ficha completa</a>
                         <flux:button wire:click="editFixed({{ $fixed->id }})" variant="ghost" icon="pencil-square" size="xs" />
                         <flux:button wire:click="deleteFixed({{ $fixed->id }})" wire:confirm="Desejas mesmo eliminar este registo imobiliário?" variant="ghost" icon="trash" size="xs" color="red" />
                     </div>
@@ -1745,6 +1747,7 @@
                             <flux:icon name="rocket-launch" variant="micro" class="size-3" />
                             Aumento
                         </button>
+                        <a href="{{ route('hub.incomes.fixed.show', $fixed->id) }}" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[9px] font-black uppercase text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">Ver ficha completa</a>
                         <flux:button wire:click="editFixed({{ $fixed->id }})" variant="ghost" icon="pencil-square" size="xs" />
                         <flux:button wire:click="deleteFixed({{ $fixed->id }})" wire:confirm="Apagar?" variant="ghost" icon="trash" size="xs" color="red" />
                     </div>
@@ -1844,6 +1847,7 @@
                             <flux:icon name="rocket-launch" variant="micro" class="size-3" />
                             Aumento
                         </button>
+                        <a href="{{ route('hub.incomes.fixed.show', $fixed->id) }}" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[9px] font-black uppercase text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">Ver ficha completa</a>
                         <flux:button wire:click="editFixed({{ $fixed->id }})" variant="ghost" icon="pencil-square" size="xs" />
                         <flux:button wire:click="deleteFixed({{ $fixed->id }})" wire:confirm="Apagar?" variant="ghost" icon="trash" size="xs" color="red" />
                     </div>
@@ -1942,6 +1946,7 @@
                             <flux:icon name="rocket-launch" variant="micro" class="size-3" />
                             Aumento
                         </button>
+                        <a href="{{ route('hub.incomes.fixed.show', $fixed->id) }}" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[9px] font-black uppercase text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">Ver ficha completa</a>
                         <flux:button wire:click="editFixed({{ $fixed->id }})" variant="ghost" icon="pencil-square" size="xs" />
                         <flux:button wire:click="deleteFixed({{ $fixed->id }})" wire:confirm="Apagar?" variant="ghost" icon="trash" size="xs" color="red" />
                     </div>
@@ -2031,6 +2036,7 @@
                             <flux:icon name="rocket-launch" variant="micro" class="size-3" />
                             Aumento
                         </button>
+                        <a href="{{ route('hub.incomes.fixed.show', $fixed->id) }}" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[9px] font-black uppercase text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">Ver ficha completa</a>
                         <flux:button wire:click="editFixed({{ $fixed->id }})" variant="ghost" icon="pencil-square" size="xs" />
                         <flux:button wire:click="deleteFixed({{ $fixed->id }})" wire:confirm="Apagar?" variant="ghost" icon="trash" size="xs" color="red" />
                     </div>
@@ -2117,6 +2123,7 @@
                             <flux:icon name="rocket-launch" variant="micro" class="size-3" />
                             Aumento
                         </button>
+                        <a href="{{ route('hub.incomes.fixed.show', $fixed->id) }}" class="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[9px] font-black uppercase text-indigo-700 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300">Ver ficha completa</a>
                         <flux:button wire:click="editFixed({{ $fixed->id }})" variant="ghost" icon="pencil-square" size="xs" />
                         <flux:button wire:click="deleteFixed({{ $fixed->id }})" wire:confirm="Apagar?" variant="ghost" icon="trash" size="xs" color="red" />
                     </div>
