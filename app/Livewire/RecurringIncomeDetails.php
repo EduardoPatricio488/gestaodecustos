@@ -238,7 +238,13 @@ class RecurringIncomeDetails extends Component
 
     public function deleteIncome(): mixed
     {
-        $this->assertCanManage();
+        $user = auth()->user();
+        $workspace = $user->currentWorkspace;
+        if ($workspace && in_array($workspace->type, ['business', 'company'], true)) {
+            app(BusinessAccessService::class)->assert('delete_financials', $user, $workspace);
+        } else {
+            abort_unless($user->isOwner(), 403);
+        }
         $record = $this->record();
         foreach ($this->documentsQuery()->get() as $document) {
             if (Storage::disk('local')->exists($document->file_path) && ! Storage::disk('local')->delete($document->file_path)) {
@@ -297,8 +303,10 @@ class RecurringIncomeDetails extends Component
         $user = auth()->user();
         $workspace = $user->currentWorkspace;
         $canManage = ! $user->isViewer();
+        $canDelete = $user->isOwner();
         if ($workspace && in_array($workspace->type, ['business', 'company'], true)) {
             $canManage = app(BusinessAccessService::class)->can('manage_financials', $user, $workspace);
+            $canDelete = app(BusinessAccessService::class)->can('delete_financials', $user, $workspace);
         }
         $accounts = \App\Models\BankAccount::query()->where('workspace_id', $record->workspace_id)
             ->when(auth()->user()->currentWorkspace?->type === 'personal', fn ($q) => $q->where('user_id', auth()->id()))
@@ -306,7 +314,7 @@ class RecurringIncomeDetails extends Component
 
         return view('livewire.recurring-income-details', compact(
             'record','meta','companyName','logoUrl','movements','payments','documents','receivedTotal','monthTotal','yearTotal',
-            'annualProjection','chart','chartMax','nextPayment','gross','tax','deductions','currency','canManage','accounts','movementValue','statusKey','detailType'
+            'annualProjection','chart','chartMax','nextPayment','gross','tax','deductions','currency','canManage','canDelete','accounts','movementValue','statusKey','detailType'
         ));
     }
 }
