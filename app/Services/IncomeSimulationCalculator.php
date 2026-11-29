@@ -93,7 +93,9 @@ class IncomeSimulationCalculator
         $workDaysPerWeek = $hoursDay > 0 ? $hoursWeek / $hoursDay : 0;
         $workWeeksYear = $workDaysPerWeek > 0 ? $daysYear / $workDaysPerWeek : 0;
         $hoursYear = $daysYear * $hoursDay;
-        $mealWeekly = $input['meal_include'] ? $this->money((float) $input['meal_daily'] * $workDaysPerWeek) : 0.0;
+        $mealWeekly = $input['meal_include'] && $workWeeksYear > 0
+            ? $this->money((float) $input['meal_daily'] * ((int) $input['meal_days_year'] / $workWeeksYear))
+            : 0.0;
 
         $taxYearSupported = (int) $input['tax_year'] === 2026;
         $automaticTaxAvailable = $taxYearSupported && (bool) $input['irs_automatic'];
@@ -178,7 +180,9 @@ class IncomeSimulationCalculator
         $netHourly = $hoursYear > 0 ? $this->money($annualNetSalary / $hoursYear) : 0.0;
         $netDaily = $daysYear > 0 ? $this->money($annualNetSalary / $daysYear) : 0.0;
         $netWeekly = $workWeeksYear > 0 ? $this->money($annualNetSalary / $workWeeksYear) : 0.0;
-        $mealDaily = $input['meal_include'] ? $this->money((float) $input['meal_daily']) : 0.0;
+        $mealDaily = $input['meal_include'] && (int) $input['meal_days_year'] > 0
+            ? $this->money((float) $input['meal_daily'])
+            : 0.0;
         $dailyTotal = $this->money($netDaily + $mealDaily);
         $weeklyTotal = $this->money($netWeekly + $mealWeekly);
         $annualSubsidies = $this->money($annualDuodecimos + $separateSubsidies);
