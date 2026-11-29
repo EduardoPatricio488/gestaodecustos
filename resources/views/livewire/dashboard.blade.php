@@ -885,11 +885,14 @@
 
             <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
             <span class="mr-1 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Filtrar cartões</span>
-            <button type="button" wire:click="resetDashboardToCurrentMonth"
-                class="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-xs font-bold text-sky-700 shadow-sm transition hover:border-sky-300 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:border-sky-400/20 dark:bg-slate-900 dark:text-sky-200 dark:hover:bg-sky-400/10">
-                <flux:icon name="arrow-uturn-left" class="size-3.5" />
-                Mês atual
-            </button>
+            @if (($dashboardPeriodType === 'year' && (int) $dashboardSelectedYear !== now()->year)
+                || ($dashboardPeriodType === 'month' && $dashboardSelectedMonth !== now()->format('Y-m')))
+                <button type="button" wire:click="resetDashboardToCurrentMonth"
+                    class="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-xs font-bold text-sky-700 shadow-sm transition hover:border-sky-300 hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 dark:border-sky-400/20 dark:bg-slate-900 dark:text-sky-200 dark:hover:bg-sky-400/10">
+                    <flux:icon name="arrow-uturn-left" class="size-3.5" />
+                    Mês atual
+                </button>
+            @endif
             <div class="inline-flex rounded-xl border border-sky-200 bg-sky-50 p-1 shadow-sm dark:border-sky-400/20 dark:bg-slate-900">
                 <button type="button" wire:click="$set('dashboardPeriodType', 'month')"
                     class="rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $dashboardPeriodType === 'month' ? 'bg-white text-sky-700 shadow-sm dark:bg-sky-400/15 dark:text-sky-200' : 'text-slate-500 hover:text-sky-700 dark:text-slate-400 dark:hover:text-sky-200' }}">
