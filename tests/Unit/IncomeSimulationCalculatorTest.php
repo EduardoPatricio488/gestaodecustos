@@ -1,9 +1,10 @@
 <?php
 
 use App\Services\IncomeSimulationCalculator;
+use App\Services\PortugueseNetPayCalculator;
 
 beforeEach(function () {
-    $this->calculator = app(IncomeSimulationCalculator::class);
+    $this->calculator = new IncomeSimulationCalculator(new PortugueseNetPayCalculator);
 });
 
 it('calculates the 1200 euro salary with full duodecimos and meal allowance', function () {
