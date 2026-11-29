@@ -117,6 +117,18 @@ it('calculates hourly, daily and weekly values from configured work hours and wo
         ->and($result['meal_weekly'])->toBe(52.30);
 });
 
+it('does not apply continental IRS tables to island tax regions', function () {
+    $result = $this->calculator->calculate(array_replace($this->calculator->defaults(), [
+        'tax_region' => 'madeira',
+        'irs_enabled' => true,
+        'irs_automatic' => true,
+        'irs_value' => 0,
+    ]));
+
+    expect($result['tax_year_supported'])->toBeFalse()
+        ->and($result['irs_monthly'])->toBe(0.00);
+});
+
 it('does not apply automatic IRS tables to a year without configured tables', function () {
     $result = $this->calculator->calculate(array_replace($this->calculator->defaults(), [
         'tax_year' => 2027,
