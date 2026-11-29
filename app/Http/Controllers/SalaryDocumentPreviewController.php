@@ -19,10 +19,8 @@ class SalaryDocumentPreviewController extends Controller
         );
 
         RecurringIncome::where('id', $salaryDocument->recurring_income_id)
-            ->where('user_id', $user->id)
+            ->where('user_id', $salaryDocument->user_id)
             ->where('workspace_id', $user->current_workspace_id)
-            ->where('source', 'emprego')
-            ->whereNull('metadata->income_type')
             ->firstOrFail();
 
         abort_unless(Storage::disk('local')->exists($salaryDocument->file_path), 404);
