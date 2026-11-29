@@ -81,7 +81,7 @@ class RecurringIncomeDetails extends Component
         return [
             'description' => $record->description, 'amount' => $record->amount, 'day_of_month' => $record->day_of_month,
             'source' => $record->source ?: 'outro', 'frequency' => $record->frequency ?: 'mensal',
-            'is_active' => (bool) $record->is_active, 'notes' => $record->notes,
+            'is_active' => (bool) $record->is_active, 'status' => $meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended'), 'notes' => $record->notes,
             'company_name' => $this->companyNameFor($record),
             'detail_type' => $this->detailTypeFor($record),
             'category' => $meta['category'] ?? '', 'subcategory' => $meta['subcategory'] ?? '',
@@ -108,8 +108,8 @@ class RecurringIncomeDetails extends Component
             'form.amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
             'form.day_of_month' => ['required', 'integer', 'between:1,31'],
             'form.source' => ['required', Rule::in(['emprego','imobiliario','freelance','investimento','reforma','bolsa','outro'])],
-            'form.frequency' => ['required', Rule::in(['diario','semanal','quinzenal','mensal','trimestral','semestral','anual','variavel'])],
-            'form.is_active' => ['boolean'], 'form.notes' => ['nullable','string','max:5000'],
+            'form.frequency' => ['required', Rule::in(['pontual','diario','semanal','quinzenal','mensal','trimestral','semestral','anual','variavel'])],
+            'form.status' => ['required', Rule::in(['active','ended','suspended'])], 'form.notes' => ['nullable','string','max:5000'],
             'form.company_name' => ['nullable','string','max:255'],
             'form.detail_type' => ['required', Rule::in(['salary','allowance','rent','pension','recurring_service','other'])],
             'form.category' => ['nullable','string','max:120'], 'form.subcategory' => ['nullable','string','max:120'],
@@ -121,10 +121,11 @@ class RecurringIncomeDetails extends Component
             $value = $data['form'][$key] ?? null;
             if ($value === null || $value === '') unset($meta[$key]); else $meta[$key] = $value;
         }
+        $meta['contract_status'] = $data['form']['status'];
         $record->fill([
             'description' => $data['form']['description'], 'amount' => $data['form']['amount'],
             'day_of_month' => $data['form']['day_of_month'], 'source' => $data['form']['source'],
-            'frequency' => $data['form']['frequency'], 'is_active' => (bool) $data['form']['is_active'],
+            'frequency' => $data['form']['frequency'], 'is_active' => $data['form']['status'] === 'active',
             'notes' => $data['form']['notes'] ?: null, 'metadata' => $meta,
         ])->save();
         $this->form = $this->formFromRecord($record->fresh());
@@ -269,9 +270,11 @@ class RecurringIncomeDetails extends Component
             + $paidPayments->filter(fn ($item) => $item->paid_at?->isSameMonth(now()))->sum('net_received');
         $yearTotal = $movements->filter(fn ($item) => $item->received_at?->year === now()->year)->sum($movementValue)
             + $paidPayments->where('payment_year', now()->year)->sum('net_received');
+        $statusKey = $meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended');
+        $isCurrent = $statusKey === 'active';
         $occurrences = match ($record->frequency ?? 'mensal') { 'diario'=>365,'semanal'=>52,'quinzenal'=>26,'mensal'=>12,'trimestral'=>4,'semestral'=>2,'anual'=>1, default=>null };
         if ($record->source === 'emprego') $occurrences = max(1, (int) ($meta['annual_payments'] ?? 12));
-        $annualProjection = $record->is_active && $occurrences !== null ? round((float) $record->amount * $occurrences, 2) : null;
+        $annualProjection = $isCurrent && $occurrences !== null ? round((float) $record->amount * $occurrences, 2) : null;
         $chart = collect(range(11, 0))->map(function ($offset) use ($movements, $paidPayments, $movementValue) {
             $date = now()->copy()->subMonthsNoOverflow($offset);
             $total = $movements->filter(fn ($item) => $item->received_at?->year === $date->year && $item->received_at?->month === $date->month)->sum($movementValue);
@@ -280,7 +283,7 @@ class RecurringIncomeDetails extends Component
         });
         $chartMax = max(1, (float) $chart->max('total'));
         $nextPayment = null;
-        if ($record->is_active && ($record->frequency ?? 'mensal') === 'mensal') {
+        if ($isCurrent && ($record->frequency ?? 'mensal') === 'mensal') {
             $nextPayment = $record->paymentDateInMonth(now());
             if ($nextPayment->lt(now()->startOfDay())) $nextPayment = $record->paymentDateInMonth(now()->addMonthNoOverflow());
         }
@@ -300,7 +303,7 @@ class RecurringIncomeDetails extends Component
 
         return view('livewire.recurring-income-details', compact(
             'record','meta','companyName','logoUrl','movements','payments','documents','receivedTotal','monthTotal','yearTotal',
-            'annualProjection','chart','chartMax','nextPayment','gross','tax','deductions','currency','canManage','accounts','movementValue'
+            'annualProjection','chart','chartMax','nextPayment','gross','tax','deductions','currency','canManage','accounts','movementValue','statusKey'
         ));
     }
 }
