@@ -385,6 +385,13 @@ class Dashboard extends Component
         }
     }
 
+    public function resetDashboardToCurrentMonth(): void
+    {
+        $this->dashboardPeriodType = 'month';
+        $this->dashboardSelectedMonth = now()->format('Y-m');
+        $this->forgetDashboardPeriodCaches();
+    }
+
     public function setExportPeriod($period)
     {
         switch ($period) {
