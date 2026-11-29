@@ -449,6 +449,6 @@ class IncomeSimulationCalculator
 
     private function money(float $value): float
     {
-        return round($value + 0.00000001, 2);
+        return round($value, 2, PHP_ROUND_HALF_UP);
     }
 }
