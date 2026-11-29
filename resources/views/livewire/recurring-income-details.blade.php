@@ -1,11 +1,6 @@
-<div x-data="{ activeSection: 'overview', scrollProgress: 0 }" x-on:scroll.window="scrollProgress = Math.min(100, (window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight)) * 100)" class="mx-auto w-full max-w-screen-2xl space-y-9 px-4 py-7 sm:px-6 lg:px-10 lg:py-10">
+<div x-data="{ activeSection: 'overview', scrollProgress: 0 }" x-on:scroll.window="scrollProgress = Math.min(100, (window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight)) * 100)" class="mx-auto w-full max-w-screen-2xl space-y-9 px-4 pt-2 pb-7 sm:px-6 lg:px-10 lg:pt-3 lg:pb-10">
     <div class="fixed inset-x-0 top-0 z-50 h-1 bg-transparent"><div class="h-full bg-gradient-to-r from-indigo-500 via-violet-500 to-cyan-400 transition-[width] duration-150" x-bind:style="`width: ${scrollProgress}%`"></div></div>
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <a href="{{ route('hub.incomes') }}" class="inline-flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-indigo-600"><span aria-hidden="true">←</span> Voltar aos rendimentos</a>
-        <span class="rounded-full bg-zinc-100 px-3 py-2 text-[10px] font-bold text-zinc-500 dark:bg-zinc-800">Modo de consulta</span>
-    </div>
-
-    <section class="relative isolate overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 text-white shadow-2xl shadow-slate-950/10 dark:border-slate-700">
+    <section class="!mt-0 relative isolate overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 text-white shadow-2xl shadow-slate-950/10 dark:border-slate-700">
         <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
             <div class="absolute -left-24 -top-32 size-96 rounded-full bg-indigo-500/20 blur-3xl"></div>
             <div class="absolute -right-20 top-10 size-80 rounded-full bg-cyan-400/10 blur-3xl"></div>
