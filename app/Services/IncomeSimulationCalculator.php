@@ -1,0 +1,309 @@
+<?php
+
+namespace App\Services;
+
+use InvalidArgumentException;
+
+class IncomeSimulationCalculator
+{
+    public function __construct(private readonly PortugueseNetPayCalculator $netPay)
+    {
+    }
+
+    public function defaults(): array
+    {
+        return [
+            'name' => 'Nova simulação',
+            'tax_year' => 2026,
+            'salary_input_type' => 'gross',
+            'salary_gross_monthly' => 1200,
+            'salary_gross_annual' => 16800,
+            'salary_net_monthly' => 0,
+            'annual_payments' => 14,
+            'working_days_month' => 22,
+            'working_days_year' => 220,
+            'hours_day' => 8,
+            'hours_week' => 40,
+            'duodecimos_enabled' => false,
+            'vacation_duodecimos_percent' => 100,
+            'christmas_duodecimos_percent' => 100,
+            'meal_daily' => 10.46,
+            'meal_days_month' => 22,
+            'meal_days_year' => 220,
+            'meal_payment' => 'card',
+            'meal_include' => true,
+            'increase_percent' => 0,
+            'bonus_percent' => 0,
+            'other_monthly_income' => 0,
+            'social_security_enabled' => true,
+            'social_security_mode' => 'percent',
+            'social_security_value' => 11,
+            'irs_enabled' => false,
+            'irs_mode' => 'percent',
+            'irs_value' => 0,
+            'irs_automatic' => false,
+            'civil_status' => 'solteiro',
+            'dependents' => 0,
+            'irs_jovem' => false,
+            'irs_jovem_year' => 1,
+            'other_withholding_mode' => 'amount',
+            'other_withholding_value' => 0,
+            'other_deductions_mode' => 'amount',
+            'other_deductions_value' => 0,
+        ];
+    }
+
+    public function calculate(array $raw): array
+    {
+        $input = array_replace($this->defaults(), $raw);
+        $this->validate($input);
+
+        $payments = (int) $input['annual_payments'];
+        $daysMonth = (int) $input['working_days_month'];
+        $daysYear = (int) $input['working_days_year'];
+        $hoursDay = (float) $input['hours_day'];
+        $hoursWeek = (float) $input['hours_week'];
+
+        $baseGross = $input['salary_input_type'] === 'net'
+            ? $this->grossFromNet((float) $input['salary_net_monthly'], $input)
+            : (float) $input['salary_gross_monthly'];
+
+        if ($input['salary_input_type'] === 'gross' && (float) $input['salary_gross_annual'] > 0 && (float) $input['salary_gross_monthly'] <= 0) {
+            $baseGross = (float) $input['salary_gross_annual'] / max(1, $payments);
+        }
+
+        $baseGross = $this->money($baseGross);
+        $increase = (float) $input['increase_percent'];
+        $adjustedBase = $this->money($baseGross * (1 + ($increase / 100)));
+        $bonus = $this->money($adjustedBase * ((float) $input['bonus_percent'] / 100));
+        $otherIncome = $this->money((float) $input['other_monthly_income']);
+        $monthlyDuodecimos = $input['duodecimos_enabled']
+            ? $this->money($adjustedBase * ((float) $input['vacation_duodecimos_percent'] + (float) $input['christmas_duodecimos_percent']) / 1200)
+            : 0.0;
+
+        $regularGross = $this->money($adjustedBase + $monthlyDuodecimos + $bonus + $otherIncome);
+        $annualBaseGross = $this->money($adjustedBase * $payments);
+        $annualExtras = $payments === 14 ? $this->money($adjustedBase * 2) : 0.0;
+        $annualGross = $this->money($annualBaseGross + ($bonus + $otherIncome) * 12);
+        $annualDuodecimos = $this->money($monthlyDuodecimos * 12);
+        if ($input['duodecimos_enabled']) {
+            $annualGross = $this->money($annualGross + $annualDuodecimos);
+        } else {
+            $annualGross = $this->money($annualGross);
+        }
+
+        $mealMonthly = $input['meal_include'] ? $this->money((float) $input['meal_daily'] * (int) $input['meal_days_month']) : 0.0;
+        $mealAnnual = $input['meal_include'] ? $this->money((float) $input['meal_daily'] * (int) $input['meal_days_year']) : 0.0;
+        $mealWeeklyDays = $daysYear / 52;
+        $mealWeekly = $input['meal_include'] ? $this->money((float) $input['meal_daily'] * $mealWeeklyDays) : 0.0;
+
+        $taxYearSupported = (int) $input['tax_year'] === 2026;
+        $automaticTaxAvailable = $taxYearSupported && (bool) $input['irs_automatic'];
+        $mealPayment = $input['meal_payment'] === 'cash' ? 'numerario' : 'cartao';
+
+        $taxableMeal = 0.0;
+        $mealExempt = $mealMonthly;
+        $ssMonthly = 0.0;
+        $irsMonthly = 0.0;
+        $irsLabel = 'Não calculado';
+        $taxTable = null;
+        $irsJovemSavings = 0.0;
+
+        if ($automaticTaxAvailable) {
+            $tax = $this->netPay->calculate(
+                gross: $regularGross,
+                civilStatus: $input['civil_status'],
+                dependents: (int) $input['dependents'],
+                mealPerDay: $input['meal_include'] ? (float) $input['meal_daily'] : 0,
+                workingDays: $input['meal_include'] ? (int) $input['meal_days_month'] : 0,
+                mealPayment: $mealPayment,
+                irsJovem: (bool) $input['irs_jovem'],
+                irsJovemYear: (int) $input['irs_jovem_year'],
+            );
+            $ssMonthly = (float) $tax['social_security'];
+            $irsMonthly = (float) $tax['irs'];
+            $taxableMeal = (float) $tax['meal_taxable'];
+            $mealExempt = (float) $tax['meal_exempt'];
+            $irsLabel = 'Estimativa automática · tabelas 2026';
+            $taxTable = $tax['table'];
+            $irsJovemSavings = (float) $tax['irs_jovem_estimated_savings'];
+        } else {
+            if ($input['social_security_enabled']) {
+                $ssMonthly = $input['social_security_mode'] === 'percent'
+                    ? $this->money($regularGross * ((float) $input['social_security_value'] / 100))
+                    : $this->money((float) $input['social_security_value']);
+            }
+
+            if ($input['irs_enabled']) {
+                $irsMonthly = $input['irs_mode'] === 'percent'
+                    ? $this->money(($regularGross + $taxableMeal) * ((float) $input['irs_value'] / 100))
+                    : $this->money((float) $input['irs_value']);
+                $irsLabel = 'Estimativa manual';
+            }
+        }
+
+        $otherWithholding = $this->configuredAmount($regularGross, $input['other_withholding_mode'], (float) $input['other_withholding_value']);
+        $otherDeductions = $this->configuredAmount($regularGross, $input['other_deductions_mode'], (float) $input['other_deductions_value']);
+        $monthlyNetSalary = max(0, $this->money($regularGross - $ssMonthly - $irsMonthly - $otherWithholding - $otherDeductions));
+        $monthlyNetTotal = $this->money($monthlyNetSalary + $mealMonthly);
+
+        $separateSubsidies = ! $input['duodecimos_enabled'] && $payments === 14 ? $annualExtras : 0.0;
+        $annualSs = $this->money($ssMonthly * 12);
+        $annualIrs = $this->money($irsMonthly * 12);
+        $annualOtherDeductions = $this->money(($otherWithholding + $otherDeductions) * 12);
+        $annualNetSalary = max(0, $this->money($annualGross - $annualSs - $annualIrs - $annualOtherDeductions));
+        $annualNetTotal = $this->money($annualNetSalary + $mealAnnual);
+
+        $hoursMonth = $hoursWeek * 52 / 12;
+        $workDaysWeek = $daysYear / 52;
+        $salaryDaily = $daysYear > 0 ? $this->money($annualGross / $daysYear) : 0.0;
+        $salaryWeekly = $this->money($annualGross / 52);
+        $salaryHourly = $hoursMonth > 0 ? $this->money($regularGross / $hoursMonth) : 0.0;
+        $netHourly = $hoursMonth > 0 ? $this->money($monthlyNetSalary / $hoursMonth) : 0.0;
+        $netDaily = $daysYear > 0 ? $this->money($annualNetSalary / $daysYear) : 0.0;
+        $netWeekly = $this->money($annualNetSalary / 52);
+        $mealDaily = $input['meal_include'] ? $this->money((float) $input['meal_daily']) : 0.0;
+        $dailyTotal = $this->money($netDaily + $mealDaily);
+        $weeklyTotal = $this->money($netWeekly + $mealWeekly);
+        $hourlyAdditional = $hoursMonth > 0 ? $this->money(($monthlyDuodecimos + $bonus + $otherIncome) / $hoursMonth) : 0.0;
+
+        $annualSubsidies = $input['duodecimos_enabled'] ? $annualDuodecimos : $separateSubsidies;
+        $annualNetSubsidies = $input['duodecimos_enabled']
+            ? $this->money(max(0, $annualDuodecimos - (($ssMonthly + $irsMonthly) * 12 * ($monthlyDuodecimos / max(0.01, $regularGross)))))
+            : $this->money(max(0, $separateSubsidies - ($separateSubsidies * (($ssMonthly + $irsMonthly) / max(0.01, $regularGross)))));
+
+        $scenarios = [
+            'base' => $this->scenarioSummary($baseGross, $adjustedBase, $regularGross, $monthlyNetSalary, $mealMonthly, $annualGross, $annualNetTotal),
+            'adjusted' => $this->scenarioSummary($baseGross, $adjustedBase, $regularGross, $monthlyNetSalary, $mealMonthly, $annualGross, $annualNetTotal),
+        ];
+
+        return [
+            'input' => $input,
+            'base_gross' => $baseGross,
+            'adjusted_base_gross' => $adjustedBase,
+            'regular_gross' => $regularGross,
+            'monthly_duodecimos' => $monthlyDuodecimos,
+            'annual_duodecimos' => $annualDuodecimos,
+            'annual_subsidies' => $annualSubsidies,
+            'separate_subsidies' => $separateSubsidies,
+            'bonus_monthly' => $bonus,
+            'other_income_monthly' => $otherIncome,
+            'meal_daily' => $mealDaily,
+            'meal_weekly' => $mealWeekly,
+            'meal_monthly' => $mealMonthly,
+            'meal_annual' => $mealAnnual,
+            'meal_exempt_monthly' => $mealExempt,
+            'meal_taxable_monthly' => $taxableMeal,
+            'social_security_monthly' => $ssMonthly,
+            'irs_monthly' => $irsMonthly,
+            'irs_label' => $irsLabel,
+            'irs_table' => $taxTable,
+            'irs_jovem_savings' => $irsJovemSavings,
+            'other_withholding_monthly' => $otherWithholding,
+            'other_deductions_monthly' => $otherDeductions,
+            'monthly_net_salary' => $monthlyNetSalary,
+            'monthly_net_total' => $monthlyNetTotal,
+            'annual_gross' => $annualGross,
+            'annual_net_salary' => $annualNetSalary,
+            'annual_net_total' => $annualNetTotal,
+            'annual_ss' => $annualSs,
+            'annual_irs' => $annualIrs,
+            'annual_other_deductions' => $annualOtherDeductions,
+            'annual_meal' => $mealAnnual,
+            'annual_subsidies_net_estimate' => $annualNetSubsidies,
+            'hourly_gross' => $salaryHourly,
+            'hourly_net' => $netHourly,
+            'hourly_additional' => $hourlyAdditional,
+            'daily_gross' => $salaryDaily,
+            'daily_net' => $netDaily,
+            'daily_total' => $dailyTotal,
+            'weekly_gross' => $salaryWeekly,
+            'weekly_net' => $netWeekly,
+            'weekly_total' => $weeklyTotal,
+            'monthly_gross' => $regularGross,
+            'monthly_total' => $this->money($regularGross + $mealMonthly),
+            'annual_total' => $this->money($annualGross + $mealAnnual),
+            'hours_month' => $hoursMonth,
+            'work_days_week' => $workDaysWeek,
+            'tax_year_supported' => $taxYearSupported,
+            'tax_estimate' => $automaticTaxAvailable || (bool) $input['irs_enabled'] || (bool) $input['social_security_enabled'],
+            'scenarios' => $scenarios,
+        ];
+    }
+
+    private function grossFromNet(float $net, array $input): float
+    {
+        if ($net <= 0) {
+            return 0;
+        }
+
+        $low = 0.0;
+        $high = max(1000, $net * 3);
+        for ($i = 0; $i < 48; $i++) {
+            $mid = ($low + $high) / 2;
+            $ss = $input['social_security_enabled']
+                ? ($input['social_security_mode'] === 'percent' ? $mid * ((float) $input['social_security_value'] / 100) : (float) $input['social_security_value'])
+                : 0;
+            $irs = $input['irs_enabled'] && ! $input['irs_automatic']
+                ? ($input['irs_mode'] === 'percent' ? $mid * ((float) $input['irs_value'] / 100) : (float) $input['irs_value'])
+                : 0;
+            $estimated = $mid - $ss - $irs;
+            if ($estimated < $net) {
+                $low = $mid;
+            } else {
+                $high = $mid;
+            }
+        }
+
+        return $this->money(($low + $high) / 2);
+    }
+
+    private function configuredAmount(float $base, string $mode, float $value): float
+    {
+        return $this->money($mode === 'percent' ? $base * ($value / 100) : $value);
+    }
+
+    private function validate(array $input): void
+    {
+        if (! in_array((int) $input['annual_payments'], [12, 14], true)) {
+            throw new InvalidArgumentException('O número de pagamentos anuais tem de ser 12 ou 14.');
+        }
+
+        foreach (['salary_gross_monthly', 'salary_gross_annual', 'salary_net_monthly', 'meal_daily', 'increase_percent', 'bonus_percent', 'other_monthly_income', 'social_security_value', 'irs_value', 'other_withholding_value', 'other_deductions_value'] as $field) {
+            if (! is_numeric($input[$field]) || (float) $input[$field] < 0 || (float) $input[$field] > 100000000) {
+                throw new InvalidArgumentException('Um dos valores introduzidos está fora do intervalo permitido.');
+            }
+        }
+
+        if (! in_array($input['salary_input_type'], ['gross', 'net'], true)
+            || ! in_array($input['meal_payment'], ['card', 'cash'], true)
+            || ! in_array($input['social_security_mode'], ['percent', 'amount'], true)
+            || ! in_array($input['irs_mode'], ['percent', 'amount'], true)) {
+            throw new InvalidArgumentException('Uma das opções selecionadas é inválida.');
+        }
+
+        if ((int) $input['working_days_month'] < 1 || (int) $input['working_days_month'] > 31
+            || (int) $input['working_days_year'] < 1 || (int) $input['working_days_year'] > 366
+            || (float) $input['hours_day'] <= 0 || (float) $input['hours_day'] > 24
+            || (float) $input['hours_week'] <= 0 || (float) $input['hours_week'] > 168) {
+            throw new InvalidArgumentException('Os dias e as horas de trabalho têm valores inválidos.');
+        }
+    }
+
+    private function scenarioSummary(float $base, float $adjusted, float $gross, float $net, float $meal, float $annualGross, float $annualNet): array
+    {
+        return [
+            'base' => $this->money($base),
+            'adjusted' => $this->money($adjusted),
+            'monthly_gross' => $this->money($gross),
+            'monthly_net' => $this->money($net + $meal),
+            'annual_gross' => $this->money($annualGross),
+            'annual_net' => $this->money($annualNet),
+        ];
+    }
+
+    private function money(float $value): float
+    {
+        return round($value + 0.00000001, 2);
+    }
+}
