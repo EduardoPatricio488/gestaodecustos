@@ -874,10 +874,10 @@
                 <a href="{{ route('hub.incomes.fixed.show', 17) }}"
                    aria-label="Ver detalhes do rendimento fixo"
                    title="Ver detalhes do rendimento fixo"
-                   class="inline-flex items-center justify-center p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
+                   class="group inline-flex items-center justify-center p-0 transition-transform duration-300 ease-out hover:-translate-y-0.5 hover:scale-[1.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                     <img src="{{ $dashboardCompanyLogoUrl }}"
                          alt="{{ $dashboardCompanyName ?: 'Logótipo da empresa' }}"
-                         class="h-14 w-auto max-w-36 object-contain sm:h-16 sm:max-w-40">
+                         class="h-14 w-auto max-w-36 object-contain drop-shadow-sm transition-[filter] duration-300 group-hover:drop-shadow-md sm:h-16 sm:max-w-40">
                 </a>
             </div>
         @endif
