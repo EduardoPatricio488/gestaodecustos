@@ -155,7 +155,9 @@ class IncomeSimulationCalculator
         $monthlyNetSalary = max(0, $this->money($regularGross - $ssMonthly - $irsMonthly - $otherWithholding - $otherDeductions));
         $monthlyNetTotal = $this->money($monthlyNetSalary + $mealMonthly);
 
-        $separateSubsidies = ! $input['duodecimos_enabled'] && $payments === 14 ? $annualExtras : 0.0;
+        $separateSubsidies = $payments === 14
+            ? $this->money(max(0, $annualExtras - $annualDuodecimos))
+            : 0.0;
         $annualSs = $this->money($ssMonthly * 12);
         $annualIrs = $this->money($irsMonthly * 12);
         $annualOtherDeductions = $this->money(($otherWithholding + $otherDeductions) * 12);
@@ -179,10 +181,8 @@ class IncomeSimulationCalculator
         $weeklyTotal = $this->money($netWeekly + $mealWeekly);
         $hourlyAdditional = $hoursMonth > 0 ? $this->money(($monthlyDuodecimos + $bonus + $otherIncome) / $hoursMonth) : 0.0;
 
-        $annualSubsidies = $input['duodecimos_enabled'] ? $annualDuodecimos : $separateSubsidies;
-        $annualNetSubsidies = $input['duodecimos_enabled']
-            ? $this->money($annualDuodecimos * (1 - $deductionRate))
-            : $separateSubsidiesNet;
+        $annualSubsidies = $this->money($annualDuodecimos + $separateSubsidies);
+        $annualNetSubsidies = $this->money(($annualDuodecimos * (1 - $deductionRate)) + $separateSubsidiesNet);
 
         $scenarios = [
             'base' => $this->scenarioSummary($baseGross, $adjustedBase, $regularGross, $monthlyNetSalary, $mealMonthly, $annualGross, $annualNetTotal),
