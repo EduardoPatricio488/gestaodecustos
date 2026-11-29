@@ -293,21 +293,28 @@ class IncomeSimulationCalculator
         $annualNetSalary = max(0, $this->money(($monthlyNetSalary * 12) + $separateSubsidiesNet + ($duodecimosRoundingAdjustment * (1 - $deductionRate)) - $ssMealAdjustment - $irsMealAdjustment));
         $annualNetTotal = $this->money($annualNetSalary + $mealAnnual);
 
-        $hoursMonth = $hoursYear / 12;
-        $salaryDaily = $daysYear > 0 ? $this->money($annualGross / $daysYear) : 0.0;
-        $salaryWeekly = $workWeeksYear > 0 ? $this->money($annualGross / $workWeeksYear) : 0.0;
-        $salaryHourly = $hoursYear > 0 ? $this->money($annualGross / $hoursYear) : 0.0;
-        $netHourly = $hoursYear > 0 ? $this->money($annualNetSalary / $hoursYear) : 0.0;
-        $netDaily = $daysYear > 0 ? $this->money($annualNetSalary / $daysYear) : 0.0;
-        $netWeekly = $workWeeksYear > 0 ? $this->money($annualNetSalary / $workWeeksYear) : 0.0;
+        // Os valores regulares por hora/dia/semana partem do pagamento mensal e dos dias úteis definidos.
+        $hoursMonth = $daysMonth * $hoursDay;
+        $salaryDaily = $daysMonth > 0 ? $this->money($regularGross / $daysMonth) : 0.0;
+        $salaryHourly = $hoursMonth > 0 ? $this->money($regularGross / $hoursMonth) : 0.0;
+        $salaryWeekly = $this->money($salaryHourly * $hoursWeek);
+        $netDaily = $daysMonth > 0 ? $this->money($monthlyNetSalary / $daysMonth) : 0.0;
+        $netHourly = $hoursMonth > 0 ? $this->money($monthlyNetSalary / $hoursMonth) : 0.0;
+        $netWeekly = $this->money($netHourly * $hoursWeek);
+        $annualizedDailyGross = $daysYear > 0 ? $this->money($annualGross / $daysYear) : 0.0;
+        $annualizedHourlyGross = $hoursYear > 0 ? $this->money($annualGross / $hoursYear) : 0.0;
+        $annualizedWeeklyGross = $workWeeksYear > 0 ? $this->money($annualGross / $workWeeksYear) : 0.0;
+        $annualizedDailyNet = $daysYear > 0 ? $this->money($annualNetSalary / $daysYear) : 0.0;
+        $annualizedHourlyNet = $hoursYear > 0 ? $this->money($annualNetSalary / $hoursYear) : 0.0;
+        $annualizedWeeklyNet = $workWeeksYear > 0 ? $this->money($annualNetSalary / $workWeeksYear) : 0.0;
         $mealDaily = $input['meal_include'] && (int) $input['meal_days_year'] > 0
             ? $this->money((float) $input['meal_daily'])
             : 0.0;
         $dailyTotal = $this->money($netDaily + $mealDaily);
         $weeklyTotal = $this->money($netWeekly + $mealWeekly);
         $annualSubsidies = $this->money($annualDuodecimos + $separateSubsidies);
-        $hourlyAdditional = $hoursYear > 0
-            ? $this->money(($annualSubsidies + (($bonus + $otherIncome) * 12)) / $hoursYear)
+        $hourlyAdditional = $hoursMonth > 0
+            ? $this->money(($monthlyDuodecimos + $bonus + $otherIncome) / $hoursMonth)
             : 0.0;
         $annualNetSubsidies = $this->money(($annualDuodecimos * (1 - $deductionRate)) + $separateSubsidiesNet);
 
@@ -363,12 +370,18 @@ class IncomeSimulationCalculator
             'hourly_gross' => $salaryHourly,
             'hourly_net' => $netHourly,
             'hourly_additional' => $hourlyAdditional,
+            'annualized_hourly_gross' => $annualizedHourlyGross,
+            'annualized_hourly_net' => $annualizedHourlyNet,
             'daily_gross' => $salaryDaily,
             'daily_net' => $netDaily,
             'daily_total' => $dailyTotal,
+            'annualized_daily_gross' => $annualizedDailyGross,
+            'annualized_daily_net' => $annualizedDailyNet,
             'weekly_gross' => $salaryWeekly,
             'weekly_net' => $netWeekly,
             'weekly_total' => $weeklyTotal,
+            'annualized_weekly_gross' => $annualizedWeeklyGross,
+            'annualized_weekly_net' => $annualizedWeeklyNet,
             'monthly_gross' => $regularGross,
             'monthly_total' => $this->money($regularGross + $mealMonthly),
             'annual_total' => $this->money($annualGross + $mealAnnual),
