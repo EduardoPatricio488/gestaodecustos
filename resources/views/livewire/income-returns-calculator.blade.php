@@ -200,7 +200,9 @@
                             <input type="number" min="0" step=".01" wire:model.live="inputs.irs_value" class="h-10 rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-bold dark:border-zinc-700 dark:bg-zinc-950">
                         </div>
                     @endif
-                    <label class="mt-3 flex items-center justify-between gap-4 text-xs font-bold"><span>Usar tabelas automáticas de IRS (2026)</span><input type="checkbox" wire:model.live="inputs.irs_automatic" class="size-4 rounded text-indigo-600"></label>
+                    @if($inputs['irs_enabled'] ?? false)
+                        <label class="mt-3 flex items-center justify-between gap-4 text-xs font-bold"><span>Usar tabelas automáticas de IRS quando disponíveis</span><input type="checkbox" wire:model.live="inputs.irs_automatic" class="size-4 rounded text-indigo-600"></label>
+                    @endif
                     <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <label class="text-xs font-bold text-zinc-500">Ano fiscal
                             <select wire:model.live="inputs.tax_year" class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-700 dark:bg-zinc-950"><option value="2026">2026</option><option value="2027">2027</option><option value="2025">2025</option></select>
