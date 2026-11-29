@@ -286,6 +286,7 @@ class IncomeReturnsCalculator extends Component
     {
         foreach ([
             'salary_gross_monthly', 'salary_gross_annual', 'salary_net_monthly',
+            'vacation_subsidy_gross', 'christmas_subsidy_gross',
             'meal_daily', 'bonus_percent', 'other_monthly_income', 'increase_percent',
             'social_security_value', 'irs_value', 'other_withholding_value', 'other_deductions_value',
         ] as $field) {
@@ -301,6 +302,10 @@ class IncomeReturnsCalculator extends Component
         $this->inputs['meal_days_month'] = 0;
         $this->inputs['meal_days_year'] = 0;
         $this->inputs['tax_year'] = 2026;
+        $this->inputs['tax_region'] = 'continente';
+        $this->inputs['civil_status'] = 'solteiro';
+        $this->inputs['dependents'] = 0;
+        $this->inputs['irs_jovem_year'] = 1;
         $this->inputs['salary_input_type'] = 'gross';
         $this->inputs['meal_payment'] = 'card';
         $this->inputs['social_security_mode'] = 'percent';
@@ -314,6 +319,7 @@ class IncomeReturnsCalculator extends Component
         $this->inputs['irs_jovem'] = false;
         $this->inputs['is_disabled'] = false;
         $this->inputs['duodecimos_enabled'] = false;
+        $this->linkedIncomeId = null;
         $this->feedback = 'Campos limpos.';
     }
 
