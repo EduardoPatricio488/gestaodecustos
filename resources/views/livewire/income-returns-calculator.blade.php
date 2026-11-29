@@ -163,6 +163,7 @@
                             <div class="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/20"><p class="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Parcela isenta / mês</p><p class="mt-1 text-sm font-black">{{ number_format($results['meal_exempt_monthly'],2,',',' ') }} €</p></div>
                             <div class="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/20"><p class="text-[9px] font-bold uppercase text-amber-700 dark:text-amber-300">Parcela tributável / mês</p><p class="mt-1 text-sm font-black">{{ number_format($results['meal_taxable_monthly'],2,',',' ') }} €</p></div>
                         </div>
+                        <p class="mt-2 text-[10px] text-zinc-500">Parcela tributável estimada no ano: <strong>{{ number_format($results['meal_taxable_annual'],2,',',' ') }} €</strong>.</p>
                         <p class="mt-3 text-[10px] leading-5 text-zinc-500">Limites de isenção de 2026 considerados conforme o método de pagamento. O excedente diário é tratado como parcela tributável.</p>
                     @else
                         <p class="mt-3 rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Os limites legais de isenção do subsídio de alimentação para {{ $inputs['tax_year'] }} não estão configurados. A calculadora não classifica o valor como isento nem aplica tabelas fiscais automáticas para este ano.</p>
