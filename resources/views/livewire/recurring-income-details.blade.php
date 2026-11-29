@@ -46,8 +46,19 @@
                     </span>
                 </div>
 
-                <div class="mt-9 grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-stretch">
-                    <div class="rounded-3xl border border-white/10 bg-white/[0.06] px-6 py-5 text-left backdrop-blur-sm sm:px-7">
+                @php
+                    $mealAllowanceDaily = (float) ($meta['meal_allowance'] ?? 0);
+                    $mealAllowanceDays = (int) ($meta['working_days'] ?? 0);
+                    $mealAllowanceMonthly = (float) ($meta['calculated_sa'] ?? ($mealAllowanceDaily * $mealAllowanceDays));
+                    $mealAllowanceDestination = match ($meta['meal_allowance_destination'] ?? 'same') {
+                        'meal_card' => 'Cartão refeição',
+                        'cash' => 'Numerário',
+                        'bank' => 'Transferência bancária',
+                        default => 'Destino não especificado',
+                    };
+                @endphp
+                <div class="mt-9 grid w-full max-w-5xl grid-cols-1 gap-3 text-left lg:grid-cols-[1.15fr_1fr_auto]">
+                    <div class="rounded-3xl border border-white/10 bg-white/[0.06] px-6 py-5 backdrop-blur-sm sm:px-7">
                         <p class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Valor recorrente configurado</p>
                         <div class="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                             <p class="text-4xl font-black tracking-tight tabular-nums text-white sm:text-5xl">{{ number_format((float)$record->amount,2,',',' ') }}</p>
@@ -55,7 +66,30 @@
                         </div>
                         <p class="mt-2 text-xs text-slate-400">Montante previsto por cada período de pagamento.</p>
                     </div>
-                    <div class="flex min-w-36 flex-col justify-center rounded-3xl border border-indigo-300/20 bg-indigo-400/10 px-6 py-5 text-left sm:min-w-44">
+                    <div class="rounded-3xl border border-emerald-300/20 bg-emerald-400/10 px-6 py-5 backdrop-blur-sm sm:px-7">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-100/80">Subsídio de alimentação</p>
+                            <span class="rounded-full border border-emerald-200/20 bg-emerald-200/10 px-2.5 py-1 text-[9px] font-bold text-emerald-100">À parte</span>
+                        </div>
+                        @if($mealAllowanceMonthly > 0)
+                            <div class="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                                <p class="text-3xl font-black tracking-tight tabular-nums text-white sm:text-4xl">{{ number_format($mealAllowanceMonthly,2,',',' ') }}</p>
+                                <span class="text-sm font-bold text-emerald-100/80">{{ $currency }}<span class="text-xs">/mês</span></span>
+                            </div>
+                            <p class="mt-2 text-xs leading-relaxed text-emerald-100/75">
+                                @if($mealAllowanceDaily > 0)
+                                    {{ number_format($mealAllowanceDaily,2,',',' ') }} {{ $currency }} por dia
+                                    @if($mealAllowanceDays > 0) × {{ $mealAllowanceDays }} dias de trabalho @endif
+                                    ·
+                                @endif
+                                {{ $mealAllowanceDestination }}
+                            </p>
+                        @else
+                            <p class="mt-3 text-lg font-bold text-white">Não configurado</p>
+                            <p class="mt-1 text-xs text-emerald-100/70">Não existe um valor de subsídio registado neste contrato.</p>
+                        @endif
+                    </div>
+                    <div class="flex flex-col justify-center rounded-3xl border border-indigo-300/20 bg-indigo-400/10 px-6 py-5 sm:min-w-40">
                         <p class="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-200/70">Periodicidade</p>
                         <p class="mt-2 text-xl font-extrabold text-white">{{ ucfirst($record->frequency ?: 'Mensal') }}</p>
                         @if($record->day_of_month)
