@@ -1178,7 +1178,8 @@
                                     <tr><td class="p-3 font-semibold"><div class="flex items-center gap-2"><button type="button" wire:click="openSalaryPaymentForm({{ $payment->id }})" wire:loading.attr="disabled" wire:target="openSalaryPaymentForm" aria-label="Expandir ou recolher edição do pagamento" class="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 text-zinc-600 transform-gpu transition-[transform,colors,background-color,border-color] duration-300 ease-in-out hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-zinc-700 dark:text-zinc-300 {{ (int) $editingSalaryPaymentId === (int) $payment->id ? 'rotate-180 border-indigo-300 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40' : '' }}"><flux:icon name="chevron-down" class="size-4" /></button><div>{{ \Carbon\Carbon::create($payment->payment_year, $payment->payment_month)->translatedFormat('F Y') }}<span class="block text-[9px] text-zinc-400">{{ $payment->paid_at?->format('d/m/Y') ?? 'Data prevista: '.$salaryDetails->day_of_month.'/'.str_pad((string) $payment->payment_month, 2, '0', STR_PAD_LEFT).'/'.$payment->payment_year }}</span>@if($payment->is_automatic)<span class="mt-1 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[8px] font-black uppercase text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300">Automático</span>@endif</div></div></td><td class="p-3">{{ number_format((float) $payment->salary_base_gross, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->social_security, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->irs, 2, ',', ' ') }} €</td><td class="p-3">{{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} €</td><td class="p-3 font-bold">{{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</td><td class="p-3">{{ ['pending' => 'Pendente', 'paid' => 'Pago', 'late' => 'Atrasado'][$payment->status] ?? $payment->status }}</td></tr>
                                     @if((int) $editingSalaryPaymentId === (int) $payment->id)
                                     <tr wire:key="salary-payment-inline-editor-{{ $payment->id }}">
-                                        <td colspan="7" class="bg-indigo-50/50 p-0">
+                                        <td colspan="7" class="p-0">
+                                                <div class="bg-indigo-50/50 p-3 dark:bg-indigo-950/20">
 <form
     wire:submit.prevent="saveSalaryPayment"
     class="w-full rounded-xl border border-indigo-200 bg-white dark:border-indigo-900 dark:bg-zinc-950"
@@ -1227,6 +1228,16 @@
             </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 @foreach(['salary_base_gross' => 'Salário bruto','allowances_duodecimos' => 'Duodécimos','meal_allowance' => 'Sub. alimentação','social_security' => 'Segurança Social','irs' => 'IRS','net_received' => 'Valor líquido recebido','bank_balance_amount' => 'Valor lançado na conta'] as $field => $label)
+                    @if($field === 'meal_allowance')
+                        <label class="block min-w-0 text-[10px] font-bold text-zinc-500">Destino do sub. alimentação
+                            <select wire:model="salaryPaymentForm.meal_allowance_destination" class="mt-1 h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-900 transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
+                                <option value="meal_card">Cartão de refeição</option>
+                                @foreach($this->bankAccounts as $account)
+                                    <option value="bank:{{ $account->id }}">Conta bancária — {{ $account->name }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                    @endif
                     <label class="block min-w-0 text-[10px] font-bold text-zinc-500">{{ $label }}
                         <div class="relative mt-1">
                             <input type="number" min="0" step="0.01" wire:model="salaryPaymentForm.{{ $field }}" class="h-11 w-full rounded-xl border-zinc-200 bg-zinc-50 pl-3 pr-8 text-sm font-bold tabular-nums text-zinc-900 transition hover:border-zinc-300 focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:focus:bg-zinc-800">
@@ -1261,7 +1272,8 @@
             <span wire:loading wire:target="saveSalaryPayment" class="inline-flex items-center gap-2"><span class="size-3 animate-spin rounded-full border-2 border-white/30 border-t-white"></span>A guardar...</span>
         </button>
     </footer>
-                                                </div>
+ </form>
+                                                 </div>
                                         </td>
                                     </tr>
                                     @endif
