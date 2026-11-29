@@ -857,6 +857,29 @@
 
     {{-- Cartões de salário e subsídio de alimentação, com histórico --}}
     <section id="dashboard-salario-alimentacao" x-data="{ showSalaryHistory: false, showMealHistory: false }" class="scroll-mt-28 space-y-4">
+        @php
+            $dashboardCompanyMeta = $dashboardSalaryContracts->first()?->metadata ?? [];
+            $dashboardCompanyLogoPath = ($dashboardCompanyMeta['company_logo_hidden'] ?? false)
+                ? null
+                : ($dashboardCompanyMeta['company_logo_path'] ?? null);
+            $dashboardCompanyLogoUrl = $dashboardCompanyLogoPath
+                && \Illuminate\Support\Facades\Storage::disk('public')->exists($dashboardCompanyLogoPath)
+                    ? \Illuminate\Support\Facades\Storage::disk('public')->url($dashboardCompanyLogoPath)
+                    : null;
+            $dashboardCompanyName = $dashboardCompanyMeta['company_name'] ?? null;
+        @endphp
+
+        @if ($dashboardCompanyLogoUrl)
+            <div class="flex justify-center">
+                <div class="inline-flex items-center gap-2 rounded-full border border-zinc-200/80 bg-white/80 px-3 py-1.5 shadow-sm shadow-zinc-900/5 dark:border-zinc-700/70 dark:bg-zinc-900/70">
+                    <img src="{{ $dashboardCompanyLogoUrl }}" alt="{{ $dashboardCompanyName ?: 'Logótipo da empresa' }}" class="size-7 rounded-full object-contain">
+                    @if ($dashboardCompanyName)
+                        <span class="max-w-40 truncate text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">{{ $dashboardCompanyName }}</span>
+                    @endif
+                </div>
+            </div>
+        @endif
+
         <div class="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
             <div class="min-w-0 space-y-3">
             {{-- CARTÃO BANCÁRIO: FRENTE E VERSO --}}
