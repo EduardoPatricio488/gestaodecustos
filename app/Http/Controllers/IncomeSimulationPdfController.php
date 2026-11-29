@@ -11,8 +11,8 @@ class IncomeSimulationPdfController
     {
         $user = auth()->user();
         abort_unless(
-            $simulation->user_id === $user->id
-                && $simulation->workspace_id === $user->current_workspace_id,
+            (int) $simulation->user_id === (int) $user->id
+                && (int) $simulation->workspace_id === (int) $user->current_workspace_id,
             404
         );
 
