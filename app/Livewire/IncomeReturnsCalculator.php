@@ -70,6 +70,7 @@ class IncomeReturnsCalculator extends Component
                     + (float) ($meta['overtime'] ?? 0)
                     + (float) ($meta['other_income'] ?? 0)
                     + $monthlyBonus;
+                $this->syncAnnualGrossFromMonthly();
             } else {
                 // Rendimentos não salariais entram como outro rendimento, nunca como salário base.
                 $this->inputs['salary_gross_monthly'] = 0;
