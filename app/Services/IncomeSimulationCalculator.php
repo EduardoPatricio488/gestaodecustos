@@ -316,6 +316,9 @@ class IncomeSimulationCalculator
         $hourlyAdditional = $hoursMonth > 0
             ? $this->money(($monthlyDuodecimos + $bonus + $otherIncome) / $hoursMonth)
             : 0.0;
+        $annualizedHourlyAdditional = $hoursYear > 0
+            ? $this->money(($annualSubsidies + (($bonus + $otherIncome) * 12)) / $hoursYear)
+            : 0.0;
         $annualNetSubsidies = $this->money(($annualDuodecimos * (1 - $deductionRate)) + $separateSubsidiesNet);
 
         $scenarios = [
@@ -372,6 +375,7 @@ class IncomeSimulationCalculator
             'hourly_additional' => $hourlyAdditional,
             'annualized_hourly_gross' => $annualizedHourlyGross,
             'annualized_hourly_net' => $annualizedHourlyNet,
+            'annualized_hourly_additional' => $annualizedHourlyAdditional,
             'daily_gross' => $salaryDaily,
             'daily_net' => $netDaily,
             'daily_total' => $dailyTotal,
