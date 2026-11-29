@@ -37,8 +37,14 @@ class RecurringIncomeDetails extends Component
 
     private function record(): RecurringIncome
     {
+        $user = auth()->user();
+        $workspace = $user->currentWorkspace;
+        if ($workspace && in_array($workspace->type, ['business', 'company'], true)) {
+            app(BusinessAccessService::class)->assert('view_financials', $user, $workspace);
+        }
+
         return RecurringIncome::query()->with(['bankAccount', 'salaryPayments.bankAccount', 'salaryDocuments'])
-            ->where('workspace_id', auth()->user()->current_workspace_id)->findOrFail($this->incomeId);
+            ->where('workspace_id', $user->current_workspace_id)->findOrFail($this->incomeId);
     }
 
     private function companyNameFor(RecurringIncome $record): string
@@ -263,7 +269,12 @@ class RecurringIncomeDetails extends Component
         $tax = $meta['calculated_irs'] ?? $meta['tax_amount'] ?? null;
         $deductions = $meta['calculated_ss'] ?? $meta['other_deductions'] ?? null;
         $currency = strtoupper((string) (auth()->user()->currentWorkspace?->currency ?? 'EUR'));
-        $canManage = ! auth()->user()->isViewer();
+        $user = auth()->user();
+        $workspace = $user->currentWorkspace;
+        $canManage = ! $user->isViewer();
+        if ($workspace && in_array($workspace->type, ['business', 'company'], true)) {
+            $canManage = app(BusinessAccessService::class)->can('manage_financials', $user, $workspace);
+        }
         $accounts = \App\Models\BankAccount::query()->where('workspace_id', $record->workspace_id)
             ->when(auth()->user()->currentWorkspace?->type === 'personal', fn ($q) => $q->where('user_id', auth()->id()))
             ->orderBy('name')->get();
