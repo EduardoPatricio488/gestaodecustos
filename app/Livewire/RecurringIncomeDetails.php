@@ -137,6 +137,7 @@ class RecurringIncomeDetails extends Component
     {
         $this->assertCanManage();
         $record = $this->record();
+        abort_if($this->detailTypeFor($record) === 'salary', 422, 'Os pagamentos de salário são geridos no histórico salarial para evitar duplicações.');
         $data = $this->validate([
             'movementForm.description' => ['required','string','max:255'],
             'movementForm.amount' => ['required','numeric','gt:0','max:999999999'],
@@ -287,6 +288,7 @@ class RecurringIncomeDetails extends Component
             $nextPayment = $record->paymentDateInMonth(now());
             if ($nextPayment->lt(now()->startOfDay())) $nextPayment = $record->paymentDateInMonth(now()->addMonthNoOverflow());
         }
+        $detailType = $this->detailTypeFor($record);
         $gross = $meta['salary_gross'] ?? $meta['gross_amount'] ?? $meta['rental_gross'] ?? $meta['pension_gross'] ?? null;
         $tax = $meta['calculated_irs'] ?? $meta['tax_amount'] ?? null;
         $deductions = $meta['calculated_ss'] ?? $meta['other_deductions'] ?? null;
@@ -303,7 +305,7 @@ class RecurringIncomeDetails extends Component
 
         return view('livewire.recurring-income-details', compact(
             'record','meta','companyName','logoUrl','movements','payments','documents','receivedTotal','monthTotal','yearTotal',
-            'annualProjection','chart','chartMax','nextPayment','gross','tax','deductions','currency','canManage','accounts','movementValue','statusKey'
+            'annualProjection','chart','chartMax','nextPayment','gross','tax','deductions','currency','canManage','accounts','movementValue','statusKey','detailType'
         ));
     }
 }
