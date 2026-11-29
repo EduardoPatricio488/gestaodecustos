@@ -39,15 +39,48 @@
         @endforeach
     </nav>
 
-    <section id="overview" class="scroll-mt-24 space-y-3">
-        <div class="flex flex-wrap items-end justify-between gap-2"><div><p class="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 dark:text-indigo-300">Visão geral</p><h2 class="mt-1 text-lg font-black tracking-tight">Resumo financeiro</h2></div><p class="text-xs text-zinc-400">Valores associados a este rendimento</p></div>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            @foreach([['Recebido acumulado',$receivedTotal,'Movimentos confirmados','↗','from-emerald-500/10'],['Recebido este mês',$monthTotal,'Movimentos deste mês','◷','from-sky-500/10'],['Recebido este ano',$yearTotal,'Movimentos deste ano','▤','from-violet-500/10'],['Projeção anual',$annualProjection,'Estimativa pela frequência','⌁','from-amber-500/10']] as [$label,$value,$hint,$symbol,$tint])
-                <article class="group relative overflow-hidden rounded-2xl border border-zinc-200 bg-gradient-to-br {{ $tint }} via-white to-white p-4 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg dark:border-zinc-800 dark:via-zinc-900 dark:to-zinc-900">
-                    <div class="flex items-start justify-between gap-3"><p class="text-[10px] font-black uppercase tracking-wider text-zinc-500">{{ $label }}</p><span class="flex size-8 shrink-0 items-center justify-center rounded-xl bg-white/80 text-base font-black text-zinc-600 shadow-sm dark:bg-zinc-800 dark:text-zinc-200">{{ $symbol }}</span></div>
-                    <p class="mt-4 text-2xl font-black tracking-tight tabular-nums sm:text-[1.7rem]">{{ $value === null ? '—' : number_format((float)$value,2,',',' ').' '.$currency }}</p><p class="mt-1 text-[11px] text-zinc-500">{{ $hint }}</p>
-                </article>
-            @endforeach
+    <section id="overview" class="scroll-mt-24 space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+            <div><p class="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-600 dark:text-indigo-300">Visão geral</p><h2 class="mt-1 text-xl font-black tracking-tight">Resumo financeiro</h2><p class="mt-1 max-w-2xl text-xs leading-relaxed text-zinc-500">Acompanha quanto este rendimento já gerou, o que entrou nos períodos recentes e quanto poderá representar num ano completo.</p></div>
+            <span class="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-[10px] font-bold text-zinc-500 shadow-sm dark:border-zinc-700 dark:bg-zinc-900"><span class="size-1.5 rounded-full bg-emerald-500"></span> Dados deste rendimento</span>
+        </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+            <article class="group relative overflow-hidden rounded-2xl border border-emerald-200/80 bg-white p-4 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-emerald-300 hover:shadow-xl hover:shadow-emerald-900/5 dark:border-emerald-900/60 dark:bg-zinc-900">
+                <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-teal-500"></div>
+                <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Total recebido</span><span class="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-lg text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">↗</span></div>
+                <p class="mt-4 text-2xl font-black tracking-tight tabular-nums text-zinc-950 dark:text-white">{{ number_format((float)$receivedTotal,2,',',' ') }} {{ $currency }}</p>
+                <p class="mt-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">Desde o início · acumulado</p>
+                <p class="mt-3 border-t border-zinc-100 pt-3 text-[11px] leading-relaxed text-zinc-500 dark:border-zinc-800">Soma de todos os movimentos associados e dos pagamentos salariais marcados como pagos. Não inclui pagamentos pendentes.</p>
+                <a href="#history" class="mt-3 inline-flex items-center gap-1 text-[10px] font-black text-emerald-700 transition group-hover:gap-2 dark:text-emerald-300">Consultar recebimentos <span aria-hidden="true">→</span></a>
+            </article>
+            <article class="group relative overflow-hidden rounded-2xl border border-sky-200/80 bg-white p-4 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-sky-300 hover:shadow-xl hover:shadow-sky-900/5 dark:border-sky-900/60 dark:bg-zinc-900">
+                <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-sky-400 to-cyan-500"></div>
+                <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black uppercase tracking-wider text-sky-700 dark:text-sky-300">Recebido este mês</span><span class="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-lg text-sky-700 dark:bg-sky-950/60 dark:text-sky-300">◷</span></div>
+                <p class="mt-4 text-2xl font-black tracking-tight tabular-nums text-zinc-950 dark:text-white">{{ number_format((float)$monthTotal,2,',',' ') }} {{ $currency }}</p>
+                <p class="mt-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300">{{ now()->translatedFormat('F Y') }} · mês em curso</p>
+                <p class="mt-3 border-t border-zinc-100 pt-3 text-[11px] leading-relaxed text-zinc-500 dark:border-zinc-800">Valor efetivamente recebido desde o primeiro dia deste mês. É atualizado com os movimentos e pagamentos confirmados deste período.</p>
+                <a href="#history" class="mt-3 inline-flex items-center gap-1 text-[10px] font-black text-sky-700 transition group-hover:gap-2 dark:text-sky-300">Ver movimentos do mês <span aria-hidden="true">→</span></a>
+            </article>
+            <article class="group relative overflow-hidden rounded-2xl border border-violet-200/80 bg-white p-4 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-violet-300 hover:shadow-xl hover:shadow-violet-900/5 dark:border-violet-900/60 dark:bg-zinc-900">
+                <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-violet-400 to-indigo-500"></div>
+                <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black uppercase tracking-wider text-violet-700 dark:text-violet-300">Recebido este ano</span><span class="flex size-9 items-center justify-center rounded-xl bg-violet-50 text-lg text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">▤</span></div>
+                <p class="mt-4 text-2xl font-black tracking-tight tabular-nums text-zinc-950 dark:text-white">{{ number_format((float)$yearTotal,2,',',' ') }} {{ $currency }}</p>
+                <p class="mt-1 text-[11px] font-semibold text-violet-700 dark:text-violet-300">{{ now()->year }} · acumulado anual</p>
+                <p class="mt-3 border-t border-zinc-100 pt-3 text-[11px] leading-relaxed text-zinc-500 dark:border-zinc-800">Total recebido desde 1 de janeiro do ano atual. Conta apenas valores com data de recebimento ou pagamento reconhecido no ano.</p>
+                <a href="#evolution" class="mt-3 inline-flex items-center gap-1 text-[10px] font-black text-violet-700 transition group-hover:gap-2 dark:text-violet-300">Analisar evolução <span aria-hidden="true">→</span></a>
+            </article>
+            <article class="group relative overflow-hidden rounded-2xl border border-amber-200/80 bg-white p-4 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-amber-300 hover:shadow-xl hover:shadow-amber-900/5 dark:border-amber-900/60 dark:bg-zinc-900">
+                <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-orange-500"></div>
+                <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-300">Projeção anual</span><span class="flex size-9 items-center justify-center rounded-xl bg-amber-50 text-lg text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">⌁</span></div>
+                <p class="mt-4 text-2xl font-black tracking-tight tabular-nums text-zinc-950 dark:text-white">{{ $annualProjection === null ? '—' : number_format((float)$annualProjection,2,',',' ').' '.$currency }}</p>
+                <p class="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Estimativa para 12 meses</p>
+                <p class="mt-3 border-t border-zinc-100 pt-3 text-[11px] leading-relaxed text-zinc-500 dark:border-zinc-800">Calculada a partir do valor recorrente e da frequência configurada. É uma previsão teórica, não um total já recebido nem uma garantia de rendimento.</p>
+                <details class="mt-3 border-t border-zinc-100 pt-3 dark:border-zinc-800"><summary class="cursor-pointer list-none text-[10px] font-black text-amber-700 marker:hidden dark:text-amber-300">Como é calculada? <span class="float-right transition-transform">＋</span></summary><p class="mt-2 text-[11px] leading-relaxed text-zinc-500">Valor recorrente × número de ocorrências previsto num ano. Se o rendimento estiver suspenso, terminado ou tiver frequência variável/pontual, a projeção pode não estar disponível.</p></details>
+            </article>
+        </div>
+        <div class="flex flex-col gap-2 rounded-2xl border border-zinc-200 bg-zinc-50/80 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-zinc-800 dark:bg-zinc-950/60">
+            <div class="flex items-start gap-2"><span class="mt-0.5 text-sm text-indigo-600 dark:text-indigo-300">ⓘ</span><p class="text-[11px] leading-relaxed text-zinc-600 dark:text-zinc-300"><strong>Nota de leitura:</strong> recebido acumulado, mensal e anual representam dinheiro registado como recebido. A projeção anual é uma estimativa com base nas condições atuais do rendimento.</p></div>
+            <a href="#financial" class="shrink-0 text-[10px] font-black text-indigo-700 hover:underline dark:text-indigo-300">Ver composição financeira →</a>
         </div>
     </section>
 
