@@ -277,6 +277,13 @@
                                     <div><p class="text-[9px] text-zinc-400">Líquido estimado</p><p class="text-sm font-black tabular-nums text-emerald-600">{{ number_format($results[$period[2]],2,',',' ') }} €</p></div>
                                 </div>
                                 @if($period[3])<p class="mt-2 text-[10px] text-zinc-500">{{ in_array($period[3], ['meal_daily','meal_weekly','meal_monthly','annual_meal'], true) ? 'Subsídio de alimentação' : 'Valor adicional' }}: {{ number_format($results[$period[3]],2,',',' ') }} €</p>@endif
+                                @if($period[0] === 'Por hora')
+                                    <p class="mt-2 text-[9px] text-zinc-400">Média anual por hora: {{ number_format($results['annualized_hourly_gross'],2,',',' ') }} € brutos · {{ number_format($results['annualized_hourly_net'],2,',',' ') }} € líquidos estimados</p>
+                                @elseif($period[0] === 'Por dia de trabalho')
+                                    <p class="mt-2 text-[9px] text-zinc-400">Média anual por dia trabalhado: {{ number_format($results['annualized_daily_gross'],2,',',' ') }} € brutos · {{ number_format($results['annualized_daily_net'],2,',',' ') }} € líquidos estimados</p>
+                                @elseif($period[0] === 'Por semana')
+                                    <p class="mt-2 text-[9px] text-zinc-400">Média anual por semana de trabalho: {{ number_format($results['annualized_weekly_gross'],2,',',' ') }} € brutos · {{ number_format($results['annualized_weekly_net'],2,',',' ') }} € líquidos estimados</p>
+                                @endif
                             </div>
                         @endforeach
                     </div>
