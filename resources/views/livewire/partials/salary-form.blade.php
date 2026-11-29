@@ -4,6 +4,29 @@
                         <button type="button" x-on:click="salaryMode = 'scanner'" x-bind:class="salaryMode === 'scanner' ? 'bg-white text-indigo-600 shadow dark:bg-zinc-900' : 'text-zinc-500'" class="rounded-xl px-3 py-3 text-[10px] font-black uppercase transition">Scanner do contrato IA</button>
                     </div>
 
+                    <section class="space-y-3 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
+                        <div>
+                            <label class="block text-[10px] font-black uppercase tracking-widest text-zinc-600 dark:text-zinc-300">Fotografia / logótipo da empresa</label>
+                            <p class="mt-1 text-[10px] leading-4 text-zinc-500">A imagem será apresentada no cabeçalho da ficha deste rendimento fixo e reutilizada noutros salários da mesma empresa.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-4">
+                            @if($recCompanyLogoFile)
+                                <img src="{{ $recCompanyLogoFile->temporaryUrl() }}" alt="Pré-visualização do logótipo selecionado" class="h-20 w-20 rounded-xl border border-zinc-200 bg-white object-contain p-2 dark:border-zinc-700">
+                            @elseif($recCompanyLogoPath && \\Illuminate\\Support\\Facades\\Storage::disk('public')->exists($recCompanyLogoPath))
+                                <img src="{{ \\Illuminate\\Support\\Facades\\Storage::disk('public')->url($recCompanyLogoPath) }}" alt="Logótipo atual da empresa" class="h-20 w-20 rounded-xl border border-zinc-200 bg-white object-contain p-2 dark:border-zinc-700">
+                            @else
+                                <div class="flex h-20 w-20 items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50 text-2xl text-zinc-400 dark:border-zinc-700 dark:bg-zinc-900">🏢</div>
+                            @endif
+                            <label class="flex min-h-20 flex-1 cursor-pointer flex-col justify-center rounded-xl border-2 border-dashed border-indigo-200 bg-indigo-50/50 px-4 py-3 transition hover:border-indigo-400 dark:border-indigo-900/50 dark:bg-indigo-950/20">
+                                <span class="text-xs font-black text-indigo-700 dark:text-indigo-300">Escolher fotografia da empresa</span>
+                                <span class="mt-1 text-[10px] text-zinc-500">JPG, PNG ou WEBP · máximo 5 MB</span>
+                                <input type="file" wire:model="recCompanyLogoFile" accept="image/jpeg,image/png,image/webp" class="sr-only">
+                            </label>
+                        </div>
+                        @error('recCompanyLogoFile')<p role="alert" class="text-xs font-semibold text-rose-600">{{ $message }}</p>@enderror
+                        <div wire:loading wire:target="recCompanyLogoFile" class="text-xs font-semibold text-indigo-600">A carregar fotografia...</div>
+                    </section>
+
                     <section x-cloak x-show="salaryMode === 'scanner'">
                         <section class="space-y-4 rounded-3xl border border-indigo-200 bg-indigo-50/70 p-5 dark:border-indigo-900/50 dark:bg-indigo-950/20">
                             <div>
