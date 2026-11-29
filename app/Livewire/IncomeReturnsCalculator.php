@@ -319,6 +319,8 @@ class IncomeReturnsCalculator extends Component
         $this->inputs['irs_jovem'] = false;
         $this->inputs['is_disabled'] = false;
         $this->inputs['duodecimos_enabled'] = false;
+        $this->inputs['vacation_duodecimos_percent'] = 100;
+        $this->inputs['christmas_duodecimos_percent'] = 100;
         $this->linkedIncomeId = null;
         $this->feedback = 'Campos limpos.';
     }
