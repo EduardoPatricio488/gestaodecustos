@@ -123,9 +123,10 @@ class IncomeReturnsCalculator extends Component
             $this->ownedRecurringIncome($this->linkedIncomeId);
         }
 
-        $results = app(IncomeSimulationCalculator::class)->calculate($this->inputs);
-        if (! empty($results['error'])) {
-            throw ValidationException::withMessages(['inputs' => $results['error']]);
+        try {
+            $results = app(IncomeSimulationCalculator::class)->calculate($this->inputs);
+        } catch (\\Throwable $exception) {
+            throw ValidationException::withMessages(['inputs' => $exception->getMessage()]);
         }
 
         IncomeSimulation::create([
@@ -162,20 +163,34 @@ class IncomeReturnsCalculator extends Component
 
     public function clearFields(): void
     {
-        foreach ($this->inputs as $key => $value) {
-            if (is_numeric($value)) {
-                $this->inputs[$key] = 0;
-            }
+        foreach ([
+            'salary_gross_monthly', 'salary_gross_annual', 'salary_net_monthly',
+            'meal_daily', 'bonus_percent', 'other_monthly_income', 'increase_percent',
+            'social_security_value', 'irs_value', 'other_withholding_value', 'other_deductions_value',
+        ] as $field) {
+            $this->inputs[$field] = 0;
         }
-        $this->inputs['salary_input_type'] = 'gross';
+
+        $this->inputs['name'] = 'Simulação sem valores';
         $this->inputs['annual_payments'] = 14;
+        $this->inputs['working_days_month'] = 22;
+        $this->inputs['working_days_year'] = 220;
+        $this->inputs['hours_day'] = 8;
+        $this->inputs['hours_week'] = 40;
+        $this->inputs['meal_days_month'] = 0;
+        $this->inputs['meal_days_year'] = 0;
+        $this->inputs['tax_year'] = 2026;
+        $this->inputs['salary_input_type'] = 'gross';
         $this->inputs['meal_payment'] = 'card';
         $this->inputs['social_security_mode'] = 'percent';
         $this->inputs['irs_mode'] = 'percent';
+        $this->inputs['other_withholding_mode'] = 'amount';
+        $this->inputs['other_deductions_mode'] = 'amount';
         $this->inputs['meal_include'] = false;
         $this->inputs['social_security_enabled'] = false;
         $this->inputs['irs_enabled'] = false;
         $this->inputs['irs_automatic'] = false;
+        $this->inputs['irs_jovem'] = false;
         $this->inputs['duodecimos_enabled'] = false;
         $this->feedback = 'Campos limpos.';
     }
