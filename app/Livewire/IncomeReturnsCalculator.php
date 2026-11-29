@@ -141,7 +141,7 @@ class IncomeReturnsCalculator extends Component
         }
     }
 
-    public function saveSimulation(): void
+    public function saveSimulation(): int
     {
         $this->authorizeWorkspace();
         $user = auth()->user();
@@ -160,7 +160,7 @@ class IncomeReturnsCalculator extends Component
             throw ValidationException::withMessages(['inputs' => $exception->getMessage()]);
         }
 
-        IncomeSimulation::create([
+        $simulation = IncomeSimulation::create([
             'user_id' => $user->id,
             'workspace_id' => $user->current_workspace_id,
             'recurring_income_id' => $this->linkedIncomeId,
@@ -171,6 +171,8 @@ class IncomeReturnsCalculator extends Component
 
         $this->refreshSavedSimulations();
         $this->feedback = 'Simulação guardada com sucesso. Não foi criado qualquer movimento financeiro.';
+
+        return (int) $simulation->id;
     }
 
     public function loadSimulation(int $id): void
@@ -222,6 +224,7 @@ class IncomeReturnsCalculator extends Component
         $this->inputs['irs_enabled'] = false;
         $this->inputs['irs_automatic'] = false;
         $this->inputs['irs_jovem'] = false;
+        $this->inputs['is_disabled'] = false;
         $this->inputs['duodecimos_enabled'] = false;
         $this->feedback = 'Campos limpos.';
     }
@@ -241,14 +244,9 @@ class IncomeReturnsCalculator extends Component
 
     public function saveAndExportPdf()
     {
-        $this->saveSimulation();
-        $simulation = IncomeSimulation::query()
-            ->where('workspace_id', auth()->user()->current_workspace_id)
-            ->where('user_id', auth()->id())
-            ->latest('id')
-            ->firstOrFail();
+        $simulationId = $this->saveSimulation();
 
-        return redirect()->route('income-simulations.pdf', $simulation);
+        return redirect()->route('income-simulations.pdf', $simulationId);
     }
 
     private function refreshSavedSimulations(): void
