@@ -4,7 +4,7 @@
         <div class="flex gap-2">
             @if($canManage)
                 <button type="button" wire:click="$set('editing', true)" class="rounded-xl border border-zinc-200 px-4 py-2 text-xs font-black text-zinc-700 dark:border-zinc-700 dark:text-zinc-200"><flux:icon name="pencil-square" class="mr-1 inline size-4" /> Editar registo</button>
-                <button type="button" wire:click="deleteIncome" wire:confirm="Tens a certeza de que pretendes eliminar este rendimento fixo? Os pagamentos e documentos associados serão removidos; movimentos de recebimento existentes serão preservados." class="rounded-xl border border-rose-200 px-4 py-2 text-xs font-black text-rose-600">Eliminar</button>
+                @if($canDelete)<button type="button" wire:click="deleteIncome" wire:confirm="Tens a certeza de que pretendes eliminar este rendimento fixo? Os pagamentos e documentos associados serão removidos; movimentos de recebimento existentes serão preservados." class="rounded-xl border border-rose-200 px-4 py-2 text-xs font-black text-rose-600">Eliminar</button>@endif
             @endif
         </div>
     </div>
