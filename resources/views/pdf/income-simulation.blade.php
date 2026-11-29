@@ -49,6 +49,8 @@
             'annual_gross' => 'Bruto anual',
             'annual_net_total' => 'Líquido anual estimado com alimentação',
             'annual_meal' => 'Subsídio de alimentação anual',
+            'annual_bonus' => 'Prémios anuais',
+            'annual_other_income' => 'Outros rendimentos anuais',
             'annual_total' => 'Total anual com alimentação',
         ] as $key => $label)
             <tr><td>{{ $label }}</td><td class="value">{{ number_format((float) ($results[$key] ?? 0), 2, ',', ' ') }} €</td></tr>
