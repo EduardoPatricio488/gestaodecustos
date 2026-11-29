@@ -196,6 +196,19 @@
         </section>
 
         <div class="flex items-center gap-3 px-1"><span class="h-8 w-1 rounded-full bg-violet-500"></span><div><p class="text-[10px] font-black uppercase tracking-[0.2em] text-violet-600 dark:text-violet-300">Análise e arquivo</p><p class="mt-0.5 text-sm text-zinc-500">Tendência dos recebimentos, documentos e informação técnica.</p></div></div>
+        <a href="{{ route('income-simulations.index', $record->id) }}" class="group relative block overflow-hidden rounded-3xl border border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-cyan-50 p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-indigo-400 hover:shadow-xl hover:shadow-indigo-950/10 dark:border-indigo-900/60 dark:from-indigo-950/50 dark:via-zinc-900 dark:to-cyan-950/30 sm:p-6">
+            <div class="pointer-events-none absolute -right-10 -top-12 size-44 rounded-full bg-indigo-400/10 blur-3xl transition group-hover:bg-indigo-400/20"></div>
+            <div class="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div class="flex items-start gap-4">
+                    <span class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-indigo-600 text-2xl text-white shadow-lg shadow-indigo-600/20">✦</span>
+                    <div class="min-w-0">
+                        <h2 class="text-base font-black text-zinc-900 dark:text-white">Calculadora Inteligente</h2>
+                        <p class="mt-1 max-w-3xl text-xs leading-5 text-zinc-600 dark:text-zinc-300">Simula rendimentos, salários, subsídios e diferentes cenários financeiros, com resultados detalhados por dia, semana, mês e ano.</p>
+                    </div>
+                </div>
+                <span class="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-xs font-black text-white transition group-hover:bg-indigo-700">Abrir calculadora <span>→</span></span>
+            </div>
+        </a>
         <aside class="grid grid-cols-1 gap-6 xl:grid-cols-[1.35fr_1fr_0.9fr]">
             <article id="evolution" data-detail-section class="scroll-mt-28 rounded-3xl border border-zinc-200 bg-white p-7 shadow-md sm:p-8 transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex items-center gap-3"><span class="flex size-9 items-center justify-center rounded-xl bg-violet-50 text-lg dark:bg-violet-950/60">▥</span><div><h2 class="text-xl font-black tracking-tight sm:text-2xl">Evolução dos recebimentos</h2><p class="text-[11px] text-zinc-400">Últimos 12 meses · movimentos recebidos</p></div></div>
