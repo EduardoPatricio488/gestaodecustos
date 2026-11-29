@@ -373,9 +373,11 @@ class IncomeSimulationCalculator
         $christmasGrossForNet = (float) $input['christmas_subsidy_gross'] > 0 ? (float) $input['christmas_subsidy_gross'] : null;
         $increaseFactor = 1 + ((float) $input['increase_percent'] / 100);
         $mealPayment = $input['meal_payment'] === 'cash' ? 'numerario' : 'cartao';
+        $taxYearSupported = (int) $input['tax_year'] === 2026 && ($input['tax_region'] ?? 'continente') === 'continente';
+        $automaticTaxAvailable = $taxYearSupported && ! empty($input['irs_automatic']);
         $mealTaxable = 0.0;
 
-        if (! empty($input['meal_include']) && (int) $input['tax_year'] === 2026) {
+        if (! empty($input['meal_include']) && $taxYearSupported) {
             $dailyLimit = $mealPayment === 'numerario'
                 ? PortugueseNetPayCalculator::MEAL_EXEMPT_CASH
                 : PortugueseNetPayCalculator::MEAL_EXEMPT_CARD;
@@ -404,7 +406,9 @@ class IncomeSimulationCalculator
                     : (float) $input['social_security_value'])
                 : 0.0;
 
-            if (! empty($input['irs_enabled']) && ! empty($input['irs_automatic']) && (int) $input['tax_year'] === 2026 && ($input['tax_region'] ?? 'continente') === 'continente') {
+            if (! empty($input['irs_enabled']) && ! empty($input['irs_automatic']) && ! $taxYearSupported) {
+                $irs = 0.0;
+            } elseif (! empty($input['irs_enabled']) && $automaticTaxAvailable) {
                 $tax = $this->netPay->calculate(
                     gross: $regularGross,
                     civilStatus: $input['civil_status'],
@@ -417,12 +421,12 @@ class IncomeSimulationCalculator
                     irsJovemYear: (int) $input['irs_jovem_year'],
                 );
                 $irs = (float) $tax['irs'];
+            } elseif (! empty($input['irs_enabled'])) {
+                $irs = $input['irs_mode'] === 'percent'
+                    ? ($regularGross + $mealTaxable) * ((float) $input['irs_value'] / 100)
+                    : (float) $input['irs_value'];
             } else {
-                $irs = ! empty($input['irs_enabled'])
-                    ? ($input['irs_mode'] === 'percent'
-                        ? ($regularGross + $mealTaxable) * ((float) $input['irs_value'] / 100)
-                        : (float) $input['irs_value'])
-                    : 0.0;
+                $irs = 0.0;
             }
 
             $other = $this->configuredAmount($regularGross, $input['other_withholding_mode'], (float) $input['other_withholding_value'])
