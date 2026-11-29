@@ -343,6 +343,19 @@
                 </section>
 
                 <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                    <h2 class="text-base font-black">Impacto do subsídio de alimentação</h2>
+                    <p class="mt-1 text-[10px] text-zinc-500">Mostra quanto a alimentação acrescenta ao rendimento, sem a confundir com salário base.</p>
+                    <div class="mt-4 grid grid-cols-2 gap-3">
+                        <div class="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/20"><p class="text-[9px] font-bold uppercase text-amber-700 dark:text-amber-300">Acréscimo mensal</p><p class="mt-1 text-lg font-black">{{ number_format($results['meal_monthly'],2,',',' ') }} €</p></div>
+                        <div class="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/20"><p class="text-[9px] font-bold uppercase text-amber-700 dark:text-amber-300">Acréscimo anual</p><p class="mt-1 text-lg font-black">{{ number_format($results['annual_meal'],2,',',' ') }} €</p></div>
+                    </div>
+                    <div class="mt-4 space-y-3">
+                        <div><div class="mb-1 flex justify-between text-[10px]"><span class="text-zinc-500">Total mensal sem alimentação</span><strong>{{ number_format($results['monthly_gross'],2,',',' ') }} €</strong></div><div class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-indigo-500" style="width:{{ min(100, $results['monthly_gross'] / max(1,$results['monthly_total']) * 100) }}%"></div></div></div>
+                        <div><div class="mb-1 flex justify-between text-[10px]"><span class="text-zinc-500">Total mensal com alimentação</span><strong>{{ number_format($results['monthly_total'],2,',',' ') }} €</strong></div><div class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-amber-500" style="width:100%"></div></div></div>
+                    </div>
+                </section>
+
+                <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                     <h2 class="text-base font-black">Impacto dos duodécimos</h2>
                     <p class="mt-1 text-[10px] text-zinc-500">@if((int) ($inputs['annual_payments'] ?? 14) === 14) A distribuição mensal muda, mas o total anual dos subsídios mantém-se. @else Com 12 pagamentos anuais, não são considerados subsídios adicionais. @endif</p>
                     <div class="mt-4 grid grid-cols-2 gap-3">
