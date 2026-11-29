@@ -29,9 +29,10 @@
     @endif
 
     @if(!empty($results['error']))
-        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">{{ $results['error'] }}</div>
-    @else
-        <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(330px,.65fr)]">
+        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">Os valores introduzidos precisam de correção: {{ $results['error'] }} Os resultados apresentados abaixo são temporários e usam os valores iniciais.</div>
+    @endif
+    @error('inputs') <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">{{ $message }}</div> @enderror
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(330px,.65fr)]">
             <div class="space-y-6">
                 <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-7">
                     <div class="mb-5 flex items-center gap-3">
@@ -395,5 +396,4 @@
                 <p class="mt-4 text-xs text-zinc-400">O histórico aparecerá aqui depois de guardares a primeira simulação.</p>
             @endif
         </section>
-    @endif
 </div>
