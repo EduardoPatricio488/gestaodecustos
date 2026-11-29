@@ -1,6 +1,6 @@
 <div class="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <a href="{{ route('hub.incomes') }}" class="inline-flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-indigo-600"><flux:icon name="arrow-left" class="size-4" /> Voltar aos rendimentos</a>
+        <a href="{{ route('hub.incomes') }}" class="inline-flex items-center gap-2 text-sm font-bold text-zinc-500 hover:text-indigo-600"><span aria-hidden="true">←</span> Voltar aos rendimentos</a>
         <span class="rounded-full bg-zinc-100 px-3 py-2 text-[10px] font-bold text-zinc-500 dark:bg-zinc-800">Modo de consulta</span>
     </div>
 
@@ -13,7 +13,7 @@
                     </div>
                 @else
                     <div class="mb-5 flex size-16 items-center justify-center rounded-2xl border border-white/15 bg-white/5">
-                        <flux:icon name="building-office-2" class="size-8 text-white/70" />
+                        <span class="text-3xl" aria-hidden="true">🏢</span>
                     </div>
                 @endif
                 <p class="text-[10px] font-black uppercase tracking-[0.22em] text-indigo-200">Ficha individual · Rendimento fixo #{{ $record->id }}</p>
@@ -68,7 +68,7 @@
 
             <article id="history" x-data="{ search: '' }" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
                 <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-sm font-black">Histórico de recebimentos</h2><p class="mt-1 text-[10px] text-zinc-400">Movimentos efetivos e pagamentos salariais registados.</p></div><span class="rounded-full bg-zinc-100 px-3 py-1 text-[10px] font-black dark:bg-zinc-800">{{ $movements->count() + $payments->count() }} registos</span></div>
-                <label class="relative w-full sm:max-w-xs"><span class="sr-only">Pesquisar recebimentos</span><flux:icon name="search" class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" /><input x-model.debounce.200ms="search" type="search" placeholder="Pesquisar nos recebimentos..." class="w-full rounded-xl border-zinc-200 py-2 pl-9 pr-3 text-xs dark:border-zinc-700 dark:bg-zinc-950"></label></div>
+                <label class="relative w-full sm:max-w-xs"><span class="sr-only">Pesquisar recebimentos</span><span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-zinc-400" aria-hidden="true">⌕</span><input x-model.debounce.200ms="search" type="search" placeholder="Pesquisar nos recebimentos..." class="w-full rounded-xl border-zinc-200 py-2 pl-9 pr-3 text-xs dark:border-zinc-700 dark:bg-zinc-950"></label></div>
                 <div class="mt-4 space-y-2">
                     @forelse($movements as $movement)
                         <div x-show="!search || $el.innerText.toLowerCase().includes(search.toLowerCase())" x-transition.opacity class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 p-3 transition hover:border-emerald-200 hover:bg-emerald-50/30 dark:border-zinc-800 dark:hover:bg-emerald-950/10"><div><p class="text-xs font-bold">{{ $movement->description }}</p><p class="mt-1 text-[10px] text-zinc-400">{{ $movement->received_at?->format('d/m/Y') ?? 'Data não indicada' }} · {{ $movement->bankAccount?->name ?? 'Conta não associada' }}</p>@if($movement->notes)<p class="mt-1 text-[10px] text-zinc-500">{{ $movement->notes }}</p>@endif</div><p class="text-sm font-black text-emerald-600">+{{ number_format((float)($movement->amount_converted ?? $movement->amount),2,',',' ') }} {{ $currency }}</p></div>
