@@ -690,7 +690,7 @@
                         @if($companyLogoUrl)
                             <img src="{{ $companyLogoUrl }}" alt="Logótipo de {{ $fixedMeta['company_name'] ?? $fixed->description }}" class="h-full w-full object-contain p-1.5">
                         @else
-                            <span class="text-xl font-black text-indigo-600 dark:text-indigo-300">{{ \Illuminate\\Support\\Str::upper(\Illuminate\\Support\\Str::substr($fixedMeta['company_name'] ?? $fixed->description, 0, 1)) }}</span>
+                            <span class="text-xl font-black text-indigo-600 dark:text-indigo-300">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($fixedMeta['company_name'] ?? $fixed->description, 0, 1)) }}</span>
                         @endif
                     </span>
                     <span class="min-w-0">
