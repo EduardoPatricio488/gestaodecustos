@@ -213,8 +213,8 @@
                     <div class="mt-4 space-y-3">
                         @foreach([
                             ['Por hora', 'hourly_gross', 'hourly_net', 'hourly_additional'],
-                            ['Por dia de trabalho', 'daily_gross', 'daily_net', null],
-                            ['Por semana', 'weekly_gross', 'weekly_net', null],
+                            ['Por dia de trabalho', 'daily_gross', 'daily_net', 'meal_daily'],
+                            ['Por semana', 'weekly_gross', 'weekly_net', 'meal_weekly'],
                             ['Por mês', 'monthly_gross', 'monthly_net_salary', 'meal_monthly'],
                             ['Por ano', 'annual_gross', 'annual_net_salary', 'annual_meal'],
                         ] as $period)
@@ -224,10 +224,11 @@
                                     <div><p class="text-[9px] text-zinc-400">Bruto</p><p class="text-sm font-black tabular-nums">{{ number_format($results[$period[1]],2,',',' ') }} €</p></div>
                                     <div><p class="text-[9px] text-zinc-400">Líquido estimado</p><p class="text-sm font-black tabular-nums text-emerald-600">{{ number_format($results[$period[2]],2,',',' ') }} €</p></div>
                                 </div>
-                                @if($period[3])<p class="mt-2 text-[10px] text-zinc-500">{{ $period[3] === 'meal_monthly' ? 'Alimentação' : ($period[3] === 'annual_meal' ? 'Alimentação anual' : 'Valor adicional') }}: {{ number_format($results[$period[3]],2,',',' ') }} €</p>@endif
+                                @if($period[3])<p class="mt-2 text-[10px] text-zinc-500">{{ in_array($period[3], ['meal_daily','meal_weekly','meal_monthly','annual_meal'], true) ? 'Subsídio de alimentação' : 'Valor adicional' }}: {{ number_format($results[$period[3]],2,',',' ') }} €</p>@endif
                             </div>
                         @endforeach
                     </div>
+                    <div class="mt-3 rounded-xl bg-violet-50 p-3 dark:bg-violet-950/20"><p class="text-[10px] font-bold text-violet-800 dark:text-violet-200">Subsídios de férias e Natal · total bruto anual</p><p class="mt-1 text-lg font-black text-violet-900 dark:text-violet-100">{{ number_format($results['annual_subsidies'],2,',',' ') }} €</p></div>
                     <div class="mt-4 rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/20"><p class="text-[10px] font-bold text-emerald-800 dark:text-emerald-200">Total anual recebido</p><p class="mt-1 text-2xl font-black text-emerald-900 dark:text-emerald-100">{{ number_format($results['annual_total'],2,',',' ') }} €</p></div>
                 </section>
 
@@ -249,6 +250,21 @@
                         @foreach($parts as $part)
                             <div><div class="flex justify-between gap-2 text-[10px]"><span class="flex items-center gap-2 text-zinc-500"><span class="size-2 rounded-full {{ $part[2] }}"></span>{{ $part[0] }}</span><strong>{{ number_format($part[1],2,',',' ') }} €</strong></div><div class="mt-1 h-1.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="{{ $part[2] }} h-full rounded-full" style="width: {{ ($part[1] / $partTotal) * 100 }}%"></div></div></div>
                         @endforeach
+                    </div>
+                </section>
+
+                <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                    <h2 class="text-base font-black">Impacto dos duodécimos</h2>
+                    <p class="mt-1 text-[10px] text-zinc-500">A distribuição mensal muda, mas o total anual dos subsídios mantém-se.</p>
+                    <div class="mt-4 grid grid-cols-2 gap-3">
+                        <div class="rounded-xl bg-violet-50 p-3 dark:bg-violet-950/20"><p class="text-[9px] font-bold uppercase text-violet-700 dark:text-violet-300">Mensal em duodécimos</p><p class="mt-1 text-lg font-black">{{ number_format($results['monthly_duodecimos'],2,',',' ') }} €</p></div>
+                        <div class="rounded-xl bg-zinc-100 p-3 dark:bg-zinc-800"><p class="text-[9px] font-bold uppercase text-zinc-500">Pago separadamente</p><p class="mt-1 text-lg font-black">{{ number_format($results['separate_subsidies'],2,',',' ') }} €</p></div>
+                    </div>
+                    <div class="mt-4 space-y-2">
+                        <div class="flex justify-between text-[10px]"><span class="text-zinc-500">Bruto mensal</span><strong>{{ number_format($results['monthly_gross'],2,',',' ') }} €</strong></div>
+                        <div class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-indigo-500" style="width: {{ min(100, $results['monthly_gross'] / max(1, $results['annual_gross'] / 12) * 100) }}%"></div></div>
+                        <div class="flex justify-between text-[10px]"><span class="text-zinc-500">Líquido mensal estimado</span><strong>{{ number_format($results['monthly_net_total'],2,',',' ') }} €</strong></div>
+                        <div class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-emerald-500" style="width: {{ min(100, $results['monthly_net_total'] / max(1, $results['monthly_total']) * 100) }}%"></div></div>
                     </div>
                 </section>
 
@@ -286,6 +302,18 @@
                 <button type="button" wire:click="saveAndExportPdf" class="rounded-xl bg-slate-900 px-4 py-3 text-xs font-black text-white transition hover:bg-indigo-700 dark:bg-white dark:text-slate-900">Exportar simulação para PDF</button>
             </div>
             @if(count($comparison))
+                @php $scenarioChartMax = max(1, ...array_column($comparison, 'monthly_total')); @endphp
+                <div class="mt-5 rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-950">
+                    <p class="text-[10px] font-black uppercase tracking-wider text-zinc-500">Comparação visual · total mensal</p>
+                    <div class="mt-4 space-y-3">
+                        @foreach($comparison as $scenario)
+                            <div>
+                                <div class="mb-1 flex justify-between gap-3 text-[10px]"><span class="max-w-[65%] truncate font-bold">{{ $scenario['name'] }}</span><strong>{{ number_format($scenario['monthly_total'],2,',',' ') }} €</strong></div>
+                                <div class="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"><div class="h-full rounded-full bg-gradient-to-r from-indigo-600 to-cyan-400" style="width: {{ ($scenario['monthly_total'] / $scenarioChartMax) * 100 }}%"></div></div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
                 <div class="mt-5 overflow-x-auto">
                     <table class="w-full min-w-[700px] text-left text-xs">
                         <thead><tr class="border-b border-zinc-200 text-[10px] uppercase tracking-wider text-zinc-400 dark:border-zinc-700"><th class="px-3 py-3">Cenário</th><th class="px-3 py-3 text-right">Total mensal</th><th class="px-3 py-3 text-right">Líquido mensal</th><th class="px-3 py-3 text-right">Total anual</th><th class="px-3 py-3 text-right">Diferença mensal</th><th class="px-3 py-3 text-right">Ações</th></tr></thead>
