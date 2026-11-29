@@ -84,7 +84,6 @@ class IncomeSimulationCalculator
 
         $regularGross = $this->money($adjustedBase + $monthlyDuodecimos + $bonus + $otherIncome);
         $annualBaseGross = $this->money($adjustedBase * $payments);
-        $annualExtras = $payments === 14 ? $this->money($adjustedBase * 2) : 0.0;
         $vacationPercent = (float) $input['vacation_duodecimos_percent'];
         $christmasPercent = (float) $input['christmas_duodecimos_percent'];
         $separateVacationSubsidy = $payments === 14
@@ -199,6 +198,7 @@ class IncomeSimulationCalculator
                         gross: $subsidyGross,
                         civilStatus: $input['civil_status'],
                         dependents: (int) $input['dependents'],
+                        isDisabled: (bool) $input['is_disabled'],
                         mealPerDay: 0,
                         workingDays: 0,
                         mealPayment: $mealPayment,
