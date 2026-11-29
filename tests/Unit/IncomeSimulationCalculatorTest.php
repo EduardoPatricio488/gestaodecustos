@@ -55,6 +55,21 @@ it('keeps the annual gross unchanged when subsidies move into full duodecimos', 
         ->and($monthly['separate_subsidies'])->toBe(0.00);
 });
 
+it('converts an annual gross amount into a monthly base with custom subsidies', function () {
+    $result = $this->calculator->calculate(array_replace($this->calculator->defaults(), [
+        'salary_gross_monthly' => 0,
+        'salary_gross_annual' => 16900,
+        'vacation_subsidy_gross' => 1000,
+        'christmas_subsidy_gross' => 1500,
+        'irs_enabled' => false,
+        'irs_automatic' => false,
+        'irs_jovem' => false,
+    ]));
+
+    expect($result['base_gross'])->toBe(1200.00)
+        ->and($result['annual_gross'])->toBe(16900.00);
+});
+
 it('supports partial duodecimos and leaves the remaining subsidy separate', function () {
     $input = array_replace($this->calculator->defaults(), [
         'duodecimos_enabled' => true,
