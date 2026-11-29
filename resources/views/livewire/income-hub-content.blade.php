@@ -677,12 +677,26 @@
             $statusLabels = ['active' => 'Ativo', 'ended' => 'Terminado', 'suspended' => 'Suspenso'];
             $contractLabels = ['sem_termo' => 'Sem termo', 'termo_certo' => 'Termo certo', 'termo_incerto' => 'Termo incerto', 'estagio' => 'Estágio', 'prestacao_servicos' => 'Prestação de serviços', 'outro' => 'Outro'];
             $mealTotal = (float) ($fixedMeta['calculated_sa'] ?? ((float) ($fixedMeta['meal_allowance'] ?? 0) * (int) ($fixedMeta['working_days'] ?? 0)));
+            $companyLogoPath = ($fixedMeta['company_logo_hidden'] ?? false) ? null : ($fixedMeta['company_logo_path'] ?? null);
+            $companyLogoUrl = $companyLogoPath && \Illuminate\Support\Facades\Storage::disk('public')->exists($companyLogoPath)
+                ? \Illuminate\Support\Facades\Storage::disk('public')->url($companyLogoPath)
+                : null;
         @endphp
-        <a href="{{ route('hub.incomes.fixed.show', $fixed->id) }}" class="group block rounded-2xl border border-zinc-200 bg-white p-5 text-left shadow-sm transition hover:border-indigo-400 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/40 dark:border-zinc-800 dark:bg-zinc-900">
-            <span class="flex items-start justify-between gap-4">
-                <span class="min-w-0">
-                    <span class="block truncate text-base font-black uppercase tracking-tight text-zinc-900 dark:text-white">{{ $fixed->description }}</span>
-                    <span class="mt-1 block text-xs text-zinc-500">{{ $fixedMeta['position'] ?? 'Cargo não indicado' }}{{ ! empty($fixedMeta['department']) ? ' · '.$fixedMeta['department'] : '' }}</span>
+        <a href="{{ route('hub.incomes.fixed.show', $fixed->id) }}" class="group relative block overflow-hidden rounded-[1.75rem] border border-zinc-200 bg-gradient-to-br from-white via-white to-indigo-50/70 p-5 text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:border-indigo-400 hover:shadow-xl hover:shadow-indigo-950/10 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 dark:border-zinc-800 dark:from-zinc-900 dark:via-zinc-900 dark:to-indigo-950/30">
+            <span class="pointer-events-none absolute -right-10 -top-12 size-36 rounded-full bg-indigo-500/10 blur-3xl transition duration-500 group-hover:scale-150"></span>
+            <span class="relative flex items-start justify-between gap-4">
+                <span class="flex min-w-0 items-center gap-3">
+                    <span class="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-sm ring-4 ring-indigo-500/5 dark:border-zinc-700 dark:bg-zinc-950">
+                        @if($companyLogoUrl)
+                            <img src="{{ $companyLogoUrl }}" alt="Logótipo de {{ $fixedMeta['company_name'] ?? $fixed->description }}" class="h-full w-full object-contain p-1.5">
+                        @else
+                            <span class="text-xl font-black text-indigo-600 dark:text-indigo-300">{{ \Illuminate\\Support\\Str::upper(\Illuminate\\Support\\Str::substr($fixedMeta['company_name'] ?? $fixed->description, 0, 1)) }}</span>
+                        @endif
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block truncate text-base font-black uppercase tracking-tight text-zinc-900 dark:text-white">{{ $fixed->description }}</span>
+                        <span class="mt-1 block truncate text-xs text-zinc-500">{{ $fixedMeta['position'] ?? 'Cargo não indicado' }}{{ ! empty($fixedMeta['department']) ? ' · '.$fixedMeta['department'] : '' }}</span>
+                    </span>
                 </span>
                 <span class="shrink-0 rounded-full px-2.5 py-1 text-[9px] font-black uppercase {{ $fixedStatus === 'active' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : ($fixedStatus === 'ended' ? 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300') }}">{{ $statusLabels[$fixedStatus] ?? 'Ativo' }}</span>
             </span>
@@ -735,17 +749,30 @@
 
     <div class="space-y-4">
         @forelse($salaryContracts as $job)
-            <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[2.2rem] p-6 group transition-all hover:border-indigo-500/40 shadow-sm relative overflow-hidden w-full">
-
-                <div class="flex flex-col sm:flex-row justify-between items-start gap-4">
-                    <div class="flex items-start gap-5 flex-1">
-                        {{-- Icon/Dia --}}
-                        <div class="flex flex-col items-center justify-center size-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950 border border-indigo-100 dark:border-indigo-900 shadow-inner shrink-0">
+            @php
+                $jobMeta = $job->metadata ?? [];
+                $jobLogoPath = ($jobMeta['company_logo_hidden'] ?? false) ? null : ($jobMeta['company_logo_path'] ?? null);
+                $jobLogoUrl = $jobLogoPath && \Illuminate\Support\Facades\Storage::disk('public')->exists($jobLogoPath)
+                    ? \Illuminate\Support\Facades\Storage::disk('public')->url($jobLogoPath)
+                    : null;
+            @endphp
+            <div class="group relative w-full overflow-hidden rounded-[2rem] border border-zinc-200 bg-gradient-to-br from-white via-white to-indigo-50/60 p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-indigo-400 hover:shadow-xl hover:shadow-indigo-950/10 dark:border-zinc-800 dark:from-zinc-900 dark:via-zinc-900 dark:to-indigo-950/20 sm:p-6">
+                <div class="pointer-events-none absolute -right-12 -top-14 size-44 rounded-full bg-indigo-500/10 blur-3xl transition duration-500 group-hover:scale-150"></div>
+                <div class="relative flex flex-col sm:flex-row justify-between items-start gap-4">
+                    <div class="flex min-w-0 items-start gap-3 sm:gap-4 flex-1">
+                        <div class="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-indigo-100 bg-white shadow-md ring-4 ring-indigo-500/5 dark:border-zinc-700 dark:bg-zinc-950">
+                            @if($jobLogoUrl)
+                                <img src="{{ $jobLogoUrl }}" alt="Logótipo de {{ $jobMeta['company_name'] ?? $job->description }}" class="h-full w-full object-contain p-2">
+                            @else
+                                <span class="text-2xl font-black text-indigo-600 dark:text-indigo-300">{{ \Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($jobMeta['company_name'] ?? $job->description, 0, 1)) }}</span>
+                            @endif
+                        </div>
+                        <div class="flex shrink-0 flex-col items-center justify-center size-12 rounded-2xl border border-indigo-100 bg-indigo-50 shadow-inner dark:border-indigo-900 dark:bg-indigo-950">
                             <span class="text-[7px] font-black text-indigo-400 uppercase leading-none mb-1">RECEB.</span>
-                            <span class="text-xl font-black text-indigo-600">{{ sprintf('%02d', $job->day_of_month) }}</span>
+                            <span class="text-lg font-black text-indigo-600">{{ sprintf('%02d', $job->day_of_month) }}</span>
                         </div>
 
-                        <div>
+                        <div class="min-w-0">
                             @php
                                 $annualRaise = $job->metadata['annual_raise'] ?? [];
                                 $annualRaiseLabel = ($annualRaise['type'] ?? null) === 'percentage'
