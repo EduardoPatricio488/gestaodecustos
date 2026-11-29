@@ -358,10 +358,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/receitas', IncomeHub::class)->name('hub.incomes');
     Route::get('/rendimentos-fixos/{recurringIncome}', \App\Livewire\RecurringIncomeDetails::class)->whereNumber('recurringIncome')->name('hub.incomes.fixed.show');
-    Route::get('/calculadora-rendimentos/{recurringIncome?}', \\App\\Livewire\\IncomeReturnsCalculator::class)
+    Route::get('/calculadora-rendimentos/{recurringIncome?}', \App\Livewire\IncomeReturnsCalculator::class)
         ->whereNumber('recurringIncome')
         ->name('income-simulations.index');
-    Route::get('/calculadora-rendimentos/simulacao/{simulation}/pdf', \\App\\Http\\Controllers\\IncomeSimulationPdfController::class)
+    Route::get('/calculadora-rendimentos/simulacao/{simulation}/pdf', \App\Http\Controllers\IncomeSimulationPdfController::class)
         ->whereNumber('simulation')
         ->name('income-simulations.pdf');
     Route::get('/receitas/extrato/download/{token}', function (string $token) {
