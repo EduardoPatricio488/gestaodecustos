@@ -614,7 +614,7 @@ class IncomeHub extends Component
         if ($this->recCompanyLogoFile) {
             $companyLogoPath = $this->recCompanyLogoFile->store('income-entity-logos/'.auth()->user()->current_workspace_id, 'public');
             if (! $companyLogoPath) {
-                throw new \\RuntimeException('Não foi possível guardar a fotografia da empresa.');
+                throw new \RuntimeException('Não foi possível guardar a fotografia da empresa.');
             }
         } elseif ($sameCompanyAsBefore) {
             $companyLogoPath = $existingSalary->metadata['company_logo_path'] ?? null;
