@@ -84,6 +84,14 @@ class IncomeSimulationCalculator
         $regularGross = $this->money($adjustedBase + $monthlyDuodecimos + $bonus + $otherIncome);
         $annualBaseGross = $this->money($adjustedBase * $payments);
         $annualExtras = $payments === 14 ? $this->money($adjustedBase * 2) : 0.0;
+        $vacationPercent = (float) $input['vacation_duodecimos_percent'];
+        $christmasPercent = (float) $input['christmas_duodecimos_percent'];
+        $separateVacationSubsidy = $payments === 14
+            ? $this->money($adjustedBase * (1 - ($input['duodecimos_enabled'] ? $vacationPercent : 0) / 100))
+            : 0.0;
+        $separateChristmasSubsidy = $payments === 14
+            ? $this->money($adjustedBase * (1 - ($input['duodecimos_enabled'] ? $christmasPercent : 0) / 100))
+            : 0.0;
         // O valor anual base mantém-se igual com ou sem duodécimos: muda apenas a distribuição mensal.
         $annualGross = $this->money($annualBaseGross + ($bonus + $otherIncome) * 12);
         $annualDuodecimos = $this->money($monthlyDuodecimos * 12);
@@ -160,16 +168,62 @@ class IncomeSimulationCalculator
         $monthlyNetSalary = max(0, $this->money($regularGross - $ssMonthly - $irsMonthly - $otherWithholding - $otherDeductions));
         $monthlyNetTotal = $this->money($monthlyNetSalary + $mealMonthly);
 
-        $separateSubsidies = $payments === 14
-            ? $this->money(max(0, $annualExtras - $annualDuodecimos))
-            : 0.0;
+        $separateSubsidies = $this->money($separateVacationSubsidy + $separateChristmasSubsidy);
         $deductionRate = $regularGross > 0
             ? min(1, ($ssMonthly + $irsMonthly + $otherWithholding + $otherDeductions) / $regularGross)
             : 0;
-        $annualSs = $this->money(($ssMonthly * 12) + ($separateSubsidies * ($regularGross > 0 ? $ssMonthly / $regularGross : 0)));
-        $annualIrs = $this->money(($irsMonthly * 12) + ($separateSubsidies * ($regularGross > 0 ? $irsMonthly / $regularGross : 0)));
-        $annualOtherDeductions = $this->money((($otherWithholding + $otherDeductions) * 12) + ($separateSubsidies * ($regularGross > 0 ? ($otherWithholding + $otherDeductions) / $regularGross : 0)));
-        $separateSubsidiesNet = $this->money($separateSubsidies * (1 - $deductionRate));
+
+        $separateSubsidiesNet = 0.0;
+        $separateSubsidiesSs = 0.0;
+        $separateSubsidiesIrs = 0.0;
+        $separateSubsidiesOther = 0.0;
+
+        foreach ([$separateVacationSubsidy, $separateChristmasSubsidy] as $subsidyGross) {
+            if ($subsidyGross <= 0) {
+                continue;
+            }
+
+            $subsidySs = 0.0;
+            if ($input['social_security_enabled']) {
+                $subsidySs = $input['social_security_mode'] === 'percent'
+                    ? $this->money($subsidyGross * ((float) $input['social_security_value'] / 100))
+                    : $this->money((float) $input['social_security_value']);
+            }
+
+            $subsidyIrs = 0.0;
+            if ($input['irs_enabled']) {
+                if ($automaticTaxAvailable) {
+                    $subsidyTax = $this->netPay->calculate(
+                        gross: $subsidyGross,
+                        civilStatus: $input['civil_status'],
+                        dependents: (int) $input['dependents'],
+                        mealPerDay: 0,
+                        workingDays: 0,
+                        mealPayment: $mealPayment,
+                        irsJovem: (bool) $input['irs_jovem'],
+                        irsJovemYear: (int) $input['irs_jovem_year'],
+                    );
+                    $subsidyIrs = (float) $subsidyTax['irs'];
+                } else {
+                    $subsidyIrs = $input['irs_mode'] === 'percent'
+                        ? $this->money($subsidyGross * ((float) $input['irs_value'] / 100))
+                        : $this->money((float) $input['irs_value']);
+                }
+            }
+
+            $subsidyOther = $this->configuredAmount($subsidyGross, $input['other_withholding_mode'], (float) $input['other_withholding_value'])
+                + $this->configuredAmount($subsidyGross, $input['other_deductions_mode'], (float) $input['other_deductions_value']);
+
+            $separateSubsidiesSs += $subsidySs;
+            $separateSubsidiesIrs += $subsidyIrs;
+            $separateSubsidiesOther += $subsidyOther;
+            $separateSubsidiesNet += max(0, $this->money($subsidyGross - $subsidySs - $subsidyIrs - $subsidyOther));
+        }
+
+        $separateSubsidiesNet = $this->money($separateSubsidiesNet);
+        $annualSs = $this->money(($ssMonthly * 12) + $separateSubsidiesSs);
+        $annualIrs = $this->money(($irsMonthly * 12) + $separateSubsidiesIrs);
+        $annualOtherDeductions = $this->money((($otherWithholding + $otherDeductions) * 12) + $separateSubsidiesOther);
         $annualNetSalary = max(0, $this->money(($monthlyNetSalary * 12) + $separateSubsidiesNet));
         $annualNetTotal = $this->money($annualNetSalary + $mealAnnual);
 
