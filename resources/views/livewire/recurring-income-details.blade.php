@@ -25,7 +25,7 @@
 
                 <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-4 py-2 text-[10px] font-black uppercase tracking-[0.2em] text-indigo-100 shadow-sm backdrop-blur">
                     <span class="size-1.5 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(103,232,249,0.9)]"></span>
-                    Ficha de rendimento fixo <span class="text-white/40">/</span> #{{ $record->id }}
+                    Ficha de rendimento fixo
                 </div>
 
                 <h1 class="mt-5 text-4xl font-black tracking-tight text-white sm:text-5xl lg:text-6xl">{{ $companyName ?: $record->description }}</h1>
