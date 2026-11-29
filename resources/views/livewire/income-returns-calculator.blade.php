@@ -84,6 +84,16 @@
 
                 <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-7">
                     <div class="mb-5 flex items-center gap-3"><span class="flex size-10 items-center justify-center rounded-2xl bg-violet-100 text-xl dark:bg-violet-950">🧩</span><div><h2 class="text-lg font-black">2. Componentes salariais</h2><p class="text-xs text-zinc-500">Subsídios, duodécimos, prémios e outros complementos.</p></div></div>
+                    <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <label class="text-xs font-bold text-zinc-500">Valor bruto do subsídio de férias (€)
+                            <input type="number" min="0" step="0.01" wire:model.live="inputs.vacation_subsidy_gross" class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-bold dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
+                            <span class="mt-1 block text-[10px] font-normal text-zinc-400">0 € = igual ao salário base.</span>
+                        </label>
+                        <label class="text-xs font-bold text-zinc-500">Valor bruto do subsídio de Natal (€)
+                            <input type="number" min="0" step="0.01" wire:model.live="inputs.christmas_subsidy_gross" class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 px-3 text-sm font-bold dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
+                            <span class="mt-1 block text-[10px] font-normal text-zinc-400">0 € = igual ao salário base.</span>
+                        </label>
+                    </div>
                     <div class="rounded-2xl border border-zinc-100 p-4 dark:border-zinc-800">
                         <label class="flex items-center justify-between gap-4 text-sm font-black"><span>Ativar duodécimos</span><input type="checkbox" wire:model.live="inputs.duodecimos_enabled" {{ (int) ($inputs['annual_payments'] ?? 14) === 12 ? 'disabled' : '' }} class="size-5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-40"></label>
                         @if((int) ($inputs['annual_payments'] ?? 14) === 12)
