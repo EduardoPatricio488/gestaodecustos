@@ -120,6 +120,10 @@ class IncomeHub extends Component
 
     public $contractScanPhoto = null;
 
+    public $recCompanyLogoFile = null;
+
+    public ?string $recCompanyLogoPath = null;
+
     public string $salaryFormMode = 'manual';
 
     public bool $contractScanProcessing = false;
@@ -558,6 +562,7 @@ class IncomeHub extends Component
             'recExpenseAllowance' => 'required|numeric|min:0',
             'recAdditionalBenefits' => 'nullable|string|max:2000',
             'recNotes' => 'nullable|string|max:5000',
+            'recCompanyLogoFile' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
             'recMealAllowance' => 'required|numeric|min:0',
             'recWorkingDays' => 'required|integer|between:0,31',
             'recSalaryReceivedThisMonth' => 'boolean',
@@ -601,6 +606,35 @@ class IncomeHub extends Component
                 ->where('user_id', auth()->id())
                 ->findOrFail($this->editingFixedId)
             : null;
+        $companyName = trim((string) $this->recDescription);
+        $companyLogoPath = null;
+        $previousCompanyName = trim((string) ($existingSalary?->metadata['company_name'] ?? $existingSalary?->description ?? ''));
+        $sameCompanyAsBefore = $existingSalary && mb_strtolower($previousCompanyName) === mb_strtolower($companyName);
+
+        if ($this->recCompanyLogoFile) {
+            $companyLogoPath = $this->recCompanyLogoFile->store('income-entity-logos/'.auth()->user()->current_workspace_id, 'public');
+            if (! $companyLogoPath) {
+                throw new \\RuntimeException('Não foi possível guardar a fotografia da empresa.');
+            }
+        } elseif ($sameCompanyAsBefore) {
+            $companyLogoPath = $existingSalary->metadata['company_logo_path'] ?? null;
+        }
+
+        if (! $companyLogoPath) {
+            $matchingCompany = RecurringIncome::query()
+                ->where('workspace_id', auth()->user()->current_workspace_id)
+                ->where('source', 'emprego')
+                ->whereNull('metadata->income_type')
+                ->get()
+                ->first(function (RecurringIncome $income) use ($companyName): bool {
+                    $metadata = $income->metadata ?? [];
+                    $name = trim((string) ($metadata['company_name'] ?? $income->description));
+                    return mb_strtolower($name) === mb_strtolower($companyName)
+                        && filled($metadata['company_logo_path'] ?? null);
+                });
+            $companyLogoPath = $matchingCompany?->metadata['company_logo_path'] ?? null;
+        }
+
         $bonusData = $existingSalary?->metadata['bonus'] ?? null;
         $monthlyBonusGross = ($bonusData['type'] ?? null) === 'monthly' ? (float) ($bonusData['gross'] ?? 0) : 0;
         $configuredDuodecimos = $this->configuredMonthlyDuodecimos();
@@ -632,6 +666,7 @@ class IncomeHub extends Component
                 ? (int) substr($this->recSalaryDestination, 5)
                 : null,
             'metadata' => [
+                'company_name' => $companyName,
                 'salary_gross' => $this->recSalaryGross,   // Aqueles 1000€
                 'position' => $this->recPosition,
                 'department' => $this->recDepartment,
@@ -678,6 +713,10 @@ class IncomeHub extends Component
         ];
         if ($bonusData !== null) {
             $data['metadata']['bonus'] = $bonusData;
+        }
+        if ($companyLogoPath) {
+            $data['metadata']['company_logo_path'] = $companyLogoPath;
+            $data['metadata']['company_logo_hidden'] = false;
         }
 
         // 3. Gravar ou Atualizar
@@ -749,8 +788,33 @@ class IncomeHub extends Component
             return $salary->id;
         });
 
+        // Partilhar o mesmo logótipo com os restantes salários da mesma empresa no workspace.
+        if ($companyLogoPath) {
+            $relatedSalaries = RecurringIncome::query()
+                ->where('workspace_id', auth()->user()->current_workspace_id)
+                ->where('source', 'emprego')
+                ->whereNull('metadata->income_type')
+                ->get();
+
+            foreach ($relatedSalaries as $relatedSalary) {
+                $relatedMetadata = $relatedSalary->metadata ?? [];
+                $relatedCompanyName = trim((string) ($relatedMetadata['company_name'] ?? $relatedSalary->description));
+                if (mb_strtolower($relatedCompanyName) !== mb_strtolower($companyName)) {
+                    continue;
+                }
+
+                $relatedMetadata['company_name'] = $companyName;
+                $relatedMetadata['company_logo_path'] = $companyLogoPath;
+                $relatedMetadata['company_logo_hidden'] = false;
+                $relatedSalary->metadata = $relatedMetadata;
+                $relatedSalary->save();
+            }
+        }
+
         // 4. Fechar e avisar
         $this->contractScanPhoto = null;
+        $this->recCompanyLogoFile = null;
+        $this->recCompanyLogoPath = null;
         $this->salaryFormMode = 'manual';
         if ($closeModal) {
             $this->dispatch('modal-close-emprego');
@@ -1291,6 +1355,8 @@ class IncomeHub extends Component
 
         $this->editingFixedId = null;
         $this->contractScanPhoto = null;
+        $this->recCompanyLogoFile = null;
+        $this->recCompanyLogoPath = null;
         $this->salaryFormMode = 'manual';
         $this->recDescription = '';
         $this->recPosition = '';
@@ -1769,7 +1835,9 @@ class IncomeHub extends Component
             $this->dispatch('modal-show-renda');
         } elseif ($record->source === 'emprego') {
             // Puxar dados da "metadata" para o modal de emprego
-            $meta = $record->metadata;
+            $meta = $record->metadata ?? [];
+            $this->recCompanyLogoFile = null;
+            $this->recCompanyLogoPath = $meta['company_logo_path'] ?? null;
             $this->recSalaryDestination = $record->bank_account_id
                 ? 'bank:'.$record->bank_account_id
                 : 'cash';
