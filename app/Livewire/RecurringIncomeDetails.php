@@ -62,9 +62,17 @@ class RecurringIncomeDetails extends Component
             'source' => $record->source ?: 'outro', 'frequency' => $record->frequency ?: 'mensal',
             'is_active' => (bool) $record->is_active, 'notes' => $record->notes,
             'company_name' => $this->companyNameFor($record),
-            'detail_type' => $meta['detail_type'] ?? match ($record->source) {
-                'emprego' => 'salary', 'imobiliario' => 'rent', 'reforma' => 'pension', 'freelance' => 'recurring_service', default => 'other',
-            },
+            'detail_type' => $meta['detail_type'] ?? (
+                ($meta['income_type'] ?? null) === 'meal_card_allowance' ? 'allowance'
+                    : (($record->source === 'emprego' && (isset($meta['salary_gross']) || isset($meta['contract_type']) || isset($meta['position'])))
+                        ? 'salary'
+                        : match ($record->source) {
+                            'imobiliario' => 'rent',
+                            'reforma' => 'pension',
+                            'freelance' => 'recurring_service',
+                            default => 'other',
+                        })
+            ),
             'category' => $meta['category'] ?? '', 'subcategory' => $meta['subcategory'] ?? '',
             'start_date' => $meta['start_date'] ?? '', 'end_date' => $meta['end_date'] ?? '',
             'payment_method' => $meta['payment_method'] ?? '',
