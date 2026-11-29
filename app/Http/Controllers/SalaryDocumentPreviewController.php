@@ -17,7 +17,7 @@ class SalaryDocumentPreviewController extends Controller
         if ((int) $salaryDocument->user_id !== (int) $user->id) {
             $workspace = $user->currentWorkspace;
             abort_unless($workspace && in_array($workspace->type, ['business', 'company'], true), 404);
-            app(\\App\\Services\\BusinessAccessService::class)->assert('view_financials', $user, $workspace);
+            app(\App\Services\BusinessAccessService::class)->assert('view_financials', $user, $workspace);
         }
 
         RecurringIncome::where('id', $salaryDocument->recurring_income_id)
