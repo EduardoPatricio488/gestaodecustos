@@ -36,6 +36,12 @@
         @endif
     </section>
 
+    <nav class="sticky top-2 z-20 -mx-1 flex gap-2 overflow-x-auto rounded-2xl border border-zinc-200/80 bg-white/90 p-2 shadow-lg shadow-zinc-900/5 backdrop-blur-xl dark:border-zinc-700 dark:bg-zinc-900/90" aria-label="Navegação da ficha">
+        @foreach([['#overview','chart-no-axes-combined','Resumo'],['#identity','id-card','Identificação'],['#financial','wallet','Financeiro'],['#history','history','Recebimentos'],['#evolution','chart-column-increasing','Evolução'],['#documents','files','Documentos'],['#system','settings-2','Sistema']] as [$href,$icon,$label])
+            <a href="{{ $href }}" class="inline-flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-black text-zinc-500 transition hover:bg-indigo-50 hover:text-indigo-700 dark:text-zinc-300 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-200"><flux:icon name="{{ $icon }}" class="size-3.5" />{{ $label }}</a>
+        @endforeach
+    </nav>
+
     @if($editing)
         <section class="rounded-3xl border border-indigo-200 bg-white p-5 dark:border-indigo-900/50 dark:bg-zinc-900">
             <div class="mb-4 flex items-center justify-between"><div><h2 class="text-sm font-black">Editar informação do rendimento</h2><p class="mt-1 text-xs text-zinc-500">Os metadados existentes são preservados.</p></div><button type="button" wire:click="$set('editing', false)" class="text-xs font-bold text-zinc-500">Fechar</button></div>
@@ -59,15 +65,15 @@
         </section>
     @endif
 
-    <section class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <section id="overview" class="scroll-mt-24 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         @foreach([['Recebido acumulado',$receivedTotal,'Movimentos confirmados'],['Recebido este mês',$monthTotal,'Movimentos deste mês'],['Recebido este ano',$yearTotal,'Movimentos deste ano'],['Projeção anual',$annualProjection,'Estimativa baseada no valor e frequência']] as [$label,$value,$hint])
-            <article class="rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"><p class="text-[9px] font-black uppercase tracking-widest text-zinc-500">{{ $label }}</p><p class="mt-2 text-2xl font-black tabular-nums">{{ $value === null ? '—' : number_format((float)$value,2,',',' ').' '.$currency }}</p><p class="mt-1 text-[10px] text-zinc-400">{{ $hint }}</p></article>
+            <article class="group rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm transition duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-lg dark:border-zinc-800 dark:bg-zinc-900"><p class="text-[9px] font-black uppercase tracking-widest text-zinc-500">{{ $label }}</p><p class="mt-2 text-2xl font-black tabular-nums">{{ $value === null ? '—' : number_format((float)$value,2,',',' ').' '.$currency }}</p><p class="mt-1 text-[10px] text-zinc-400">{{ $hint }}</p></article>
         @endforeach
     </section>
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-[1.2fr_.8fr]">
         <section class="space-y-6">
-            <article class="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+            <article id="identity" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
                 <h2 class="text-sm font-black">Identificação do rendimento</h2>
                 <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
                     @foreach([['Entidade pagadora',$companyName ?: 'Não indicada'],['Tipo',ucfirst(str_replace('_',' ',$meta['detail_type'] ?? 'Não especificado'))],['Origem',ucfirst(str_replace('_',' ',$record->source ?: 'Não indicada'))],['Categoria',$meta['category'] ?? 'Não indicada'],['Subcategoria',$meta['subcategory'] ?? 'Não indicada'],['Frequência',ucfirst($record->frequency ?: 'Não indicada')],['Dia habitual',$record->day_of_month ? 'Dia '.$record->day_of_month : 'Não indicado'],['Início',!empty($meta['start_date']) ? \Carbon\Carbon::parse($meta['start_date'])->format('d/m/Y') : 'Não indicado'],['Fim',!empty($meta['end_date']) ? \Carbon\Carbon::parse($meta['end_date'])->format('d/m/Y') : 'Sem data definida'],['Método de pagamento',$meta['payment_method'] ?? 'Não indicado'],['Conta bancária',$record->bankAccount?->name ?? 'Não associada'],['Última atualização',$record->updated_at?->format('d/m/Y H:i') ?? '—']] as [$label,$value])
@@ -77,7 +83,7 @@
                 @if($record->notes)<div class="mt-5 rounded-2xl bg-zinc-50 p-4 dark:bg-zinc-950"><p class="text-[9px] font-black uppercase tracking-widest text-zinc-400">Notas</p><p class="mt-2 whitespace-pre-line text-sm">{{ $record->notes }}</p></div>@endif
             </article>
 
-            <article class="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+            <article id="financial" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
                 <h2 class="text-sm font-black">Composição financeira</h2><p class="mt-1 text-[10px] text-zinc-400">Só são apresentados valores existentes no registo. O traço indica informação não configurada.</p>
                 <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
                     @foreach([['Valor recorrente',$record->amount],['Valor bruto configurado',$gross],['Imposto / retenção',$tax],['Descontos / contribuições',$deductions],['Taxa estimada',$record->tax_estimate === null ? null : $record->tax_estimate.'%'],['Movimentos registados',$movements->count() + $payments->count()]] as [$label,$value])
@@ -86,8 +92,9 @@
                 </div>
             </article>
 
-            <article class="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-                <div class="flex flex-wrap items-center justify-between gap-2"><div><h2 class="text-sm font-black">Histórico de recebimentos</h2><p class="mt-1 text-[10px] text-zinc-400">Movimentos efetivos e pagamentos salariais registados.</p></div><span class="rounded-full bg-zinc-100 px-3 py-1 text-[10px] font-black dark:bg-zinc-800">{{ $movements->count() + $payments->count() }} registos</span></div>
+            <article id="history" x-data="{ search: '' }" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
+                <div class="flex flex-wrap items-center justify-between gap-3"><div><h2 class="text-sm font-black">Histórico de recebimentos</h2><p class="mt-1 text-[10px] text-zinc-400">Movimentos efetivos e pagamentos salariais registados.</p></div><span class="rounded-full bg-zinc-100 px-3 py-1 text-[10px] font-black dark:bg-zinc-800">{{ $movements->count() + $payments->count() }} registos</span></div>
+                <label class="relative w-full sm:max-w-xs"><span class="sr-only">Pesquisar recebimentos</span><flux:icon name="search" class="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" /><input x-model.debounce.200ms="search" type="search" placeholder="Pesquisar nos recebimentos..." class="w-full rounded-xl border-zinc-200 py-2 pl-9 pr-3 text-xs dark:border-zinc-700 dark:bg-zinc-950"></label></div>
                 @if($canManage && $detailType !== 'salary')
                     <form wire:submit.prevent="addMovement" class="mt-4 grid grid-cols-1 gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/20 sm:grid-cols-2">
                         <label class="text-[10px] font-bold">Descrição<input wire:model="movementForm.description" class="mt-1 w-full rounded-lg border-zinc-200 text-xs dark:border-zinc-700 dark:bg-zinc-950"></label>
@@ -101,30 +108,30 @@
                 @endif
                 <div class="mt-4 space-y-2">
                     @forelse($movements as $movement)
-                        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 p-3 dark:border-zinc-800"><div><p class="text-xs font-bold">{{ $movement->description }}</p><p class="mt-1 text-[10px] text-zinc-400">{{ $movement->received_at?->format('d/m/Y') ?? 'Data não indicada' }} · {{ $movement->bankAccount?->name ?? 'Conta não associada' }}</p>@if($movement->notes)<p class="mt-1 text-[10px] text-zinc-500">{{ $movement->notes }}</p>@endif</div><p class="text-sm font-black text-emerald-600">+{{ number_format((float)($movement->amount_converted ?? $movement->amount),2,',',' ') }} {{ $currency }}</p></div>
+                        <div x-show="!search || $el.innerText.toLowerCase().includes(search.toLowerCase())" x-transition.opacity class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 p-3 transition hover:border-emerald-200 hover:bg-emerald-50/30 dark:border-zinc-800 dark:hover:bg-emerald-950/10"><div><p class="text-xs font-bold">{{ $movement->description }}</p><p class="mt-1 text-[10px] text-zinc-400">{{ $movement->received_at?->format('d/m/Y') ?? 'Data não indicada' }} · {{ $movement->bankAccount?->name ?? 'Conta não associada' }}</p>@if($movement->notes)<p class="mt-1 text-[10px] text-zinc-500">{{ $movement->notes }}</p>@endif</div><p class="text-sm font-black text-emerald-600">+{{ number_format((float)($movement->amount_converted ?? $movement->amount),2,',',' ') }} {{ $currency }}</p></div>
                     @empty
                         @if($payments->isEmpty())<p class="rounded-xl border border-dashed border-zinc-200 p-5 text-center text-xs text-zinc-400">Ainda não existem recebimentos associados. Podes registar o primeiro movimento acima.</p>@endif
                     @endforelse
                     @foreach($payments as $payment)
-                        <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 p-3 dark:border-zinc-800"><div><p class="text-xs font-bold">Pagamento salarial · {{ \Carbon\Carbon::create((int)$payment->payment_year,(int)$payment->payment_month,1)->translatedFormat('F Y') }}</p><p class="mt-1 text-[10px] text-zinc-400">{{ $payment->paid_at?->format('d/m/Y') ?? 'Data não indicada' }} · {{ $payment->bankAccount?->name ?? 'Conta não associada' }} · {{ ['paid' => 'Pago', 'pending' => 'Pendente', 'late' => 'Atrasado'][$payment->status] ?? $payment->status }}</p><p class="mt-1 text-[9px] text-zinc-500">Bruto: {{ number_format((float)$payment->salary_base_gross,2,',',' ') }} · SS: {{ number_format((float)$payment->social_security,2,',',' ') }} · IRS: {{ number_format((float)$payment->irs,2,',',' ') }} · Alimentação: {{ number_format((float)$payment->meal_allowance,2,',',' ') }} {{ $currency }}</p></div><p class="text-sm font-black {{ $payment->status === 'paid' ? 'text-emerald-600' : 'text-amber-600' }}">{{ number_format((float)$payment->net_received,2,',',' ') }} {{ $currency }}</p></div>
+                        <div x-show="!search || $el.innerText.toLowerCase().includes(search.toLowerCase())" x-transition.opacity class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-100 p-3 transition hover:border-indigo-200 hover:bg-indigo-50/30 dark:border-zinc-800 dark:hover:bg-indigo-950/10"><div><p class="text-xs font-bold">Pagamento salarial · {{ \Carbon\Carbon::create((int)$payment->payment_year,(int)$payment->payment_month,1)->translatedFormat('F Y') }}</p><p class="mt-1 text-[10px] text-zinc-400">{{ $payment->paid_at?->format('d/m/Y') ?? 'Data não indicada' }} · {{ $payment->bankAccount?->name ?? 'Conta não associada' }} · {{ ['paid' => 'Pago', 'pending' => 'Pendente', 'late' => 'Atrasado'][$payment->status] ?? $payment->status }}</p><p class="mt-1 text-[9px] text-zinc-500">Bruto: {{ number_format((float)$payment->salary_base_gross,2,',',' ') }} · SS: {{ number_format((float)$payment->social_security,2,',',' ') }} · IRS: {{ number_format((float)$payment->irs,2,',',' ') }} · Alimentação: {{ number_format((float)$payment->meal_allowance,2,',',' ') }} {{ $currency }}</p></div><p class="text-sm font-black {{ $payment->status === 'paid' ? 'text-emerald-600' : 'text-amber-600' }}">{{ number_format((float)$payment->net_received,2,',',' ') }} {{ $currency }}</p></div>
                     @endforeach
                 </div>
             </article>
         </section>
 
         <aside class="space-y-6">
-            <article class="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+            <article id="evolution" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
                 <h2 class="text-sm font-black">Evolução dos recebimentos</h2><p class="mt-1 text-[10px] text-zinc-400">Últimos 12 meses · apenas movimentos registados como recebidos.</p>
                 <div class="mt-5 flex h-48 items-end gap-2 border-b border-zinc-200 pb-2 dark:border-zinc-700">
                     @foreach($chart as $point)
                         @php $height = $point['total'] > 0 ? max(5, ($point['total'] / $chartMax) * 100) : 2; @endphp
-                        <div class="flex min-w-0 flex-1 flex-col items-center justify-end gap-2" title="{{ number_format($point['total'],2,',',' ') }} {{ $currency }}"><div class="w-full rounded-t-md bg-indigo-500/80" style="height: {{ $height }}%"></div><span class="text-[8px] font-bold text-zinc-400">{{ $point['label'] }}</span></div>
+                        <div class="flex min-w-0 flex-1 flex-col items-center justify-end gap-2" title="{{ number_format($point['total'],2,',',' ') }} {{ $currency }}"><div class="w-full origin-bottom rounded-t-md bg-gradient-to-t from-indigo-700 via-indigo-500 to-sky-400 shadow-sm transition-all duration-700 ease-out hover:scale-x-110 hover:brightness-110" style="height: {{ $height }}%"></div><span class="text-[8px] font-bold text-zinc-400">{{ $point['label'] }}</span></div>
                     @endforeach
                 </div>
                 <div class="mt-4 grid grid-cols-2 gap-3"><div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950"><p class="text-[9px] font-bold uppercase text-zinc-400">Média mensal registada</p><p class="mt-1 text-sm font-black">{{ number_format((float)$chart->avg('total'),2,',',' ') }} {{ $currency }}</p></div><div class="rounded-xl bg-zinc-50 p-3 dark:bg-zinc-950"><p class="text-[9px] font-bold uppercase text-zinc-400">Próximo pagamento previsto</p><p class="mt-1 text-sm font-black">{{ $nextPayment?->format('d/m/Y') ?? 'Não calculável' }}</p></div></div>
             </article>
 
-            <article class="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+            <article id="documents" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900">
                 <h2 class="text-sm font-black">Documentos e comprovativos</h2>
                 @if($canManage)
                     <form wire:submit.prevent="uploadDocument" class="mt-4 space-y-3 rounded-2xl bg-zinc-50 p-3 dark:bg-zinc-950"><input type="file" wire:model="documentFile" accept=".pdf,.jpg,.jpeg,.png,.webp" class="block w-full text-[10px] text-zinc-500"><select wire:model="documentType" class="w-full rounded-lg border-zinc-200 text-xs dark:border-zinc-700 dark:bg-zinc-900"><option value="contract">Contrato</option><option value="payslip">Recibo de vencimento</option><option value="irs">IRS</option><option value="payment_proof">Comprovativo de pagamento</option><option value="other">Outro</option></select><button type="submit" class="w-full rounded-xl bg-zinc-900 px-4 py-2 text-[10px] font-black uppercase text-white dark:bg-white dark:text-zinc-900">Guardar documento</button>@error('documentFile')<p class="text-xs text-rose-600">{{ $message }}</p>@enderror</form>
@@ -136,7 +143,7 @@
                 </div>
             </article>
 
-            <article class="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900"><h2 class="text-sm font-black">Dados do sistema</h2><dl class="mt-3 space-y-3 text-xs"><div class="flex justify-between gap-3"><dt class="text-zinc-400">Identificador</dt><dd class="font-bold">#{{ $record->id }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Criado</dt><dd class="font-bold">{{ $record->created_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Atualizado</dt><dd class="font-bold">{{ $record->updated_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Estado</dt><dd class="font-bold">{{ ['active' => 'Ativo', 'ended' => 'Terminado', 'suspended' => 'Suspenso'][$meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended')] ?? 'Ativo' }}</dd></div></dl></article>
+            <article id="system" class="scroll-mt-24 rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm transition hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900"><h2 class="text-sm font-black">Dados do sistema</h2><dl class="mt-3 space-y-3 text-xs"><div class="flex justify-between gap-3"><dt class="text-zinc-400">Identificador</dt><dd class="font-bold">#{{ $record->id }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Criado</dt><dd class="font-bold">{{ $record->created_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Atualizado</dt><dd class="font-bold">{{ $record->updated_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Estado</dt><dd class="font-bold">{{ ['active' => 'Ativo', 'ended' => 'Terminado', 'suspended' => 'Suspenso'][$meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended')] ?? 'Ativo' }}</dd></div></dl></article>
         </aside>
     </div>
 </div>
