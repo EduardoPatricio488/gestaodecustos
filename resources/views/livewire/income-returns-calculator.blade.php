@@ -130,7 +130,11 @@
                         <div class="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/20"><p class="text-[9px] font-bold uppercase text-amber-700 dark:text-amber-300">Mensal</p><p class="mt-1 text-sm font-black">{{ number_format($results['meal_monthly'],2,',',' ') }} €</p></div>
                         <div class="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/20"><p class="text-[9px] font-bold uppercase text-amber-700 dark:text-amber-300">Anual</p><p class="mt-1 text-sm font-black">{{ number_format($results['meal_annual'],2,',',' ') }} €</p></div>
                     </div>
-                    <p class="mt-3 text-[10px] leading-5 text-zinc-500">A isenção considerada no cálculo automático de IRS está limitada ao valor legal definido para o método de pagamento e ano fiscal suportado. O excedente pode ser tributável. Confirma sempre os limites em vigor.</p>
+                    @if($results['meal_exemption_known'])
+                        <p class="mt-3 text-[10px] leading-5 text-zinc-500">Limites de isenção de 2026 considerados conforme o método de pagamento. O excedente diário é tratado como parcela tributável.</p>
+                    @else
+                        <p class="mt-3 rounded-xl bg-amber-50 p-3 text-[10px] leading-5 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Os limites legais de isenção do subsídio de alimentação para {{ $inputs['tax_year'] }} não estão configurados. A calculadora não classifica o valor como isento nem aplica tabelas fiscais automáticas para este ano.</p>
+                    @endif
                 </section>
 
                 <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-7">
@@ -164,11 +168,13 @@
                         </div>
                     @endif
                     <label class="mt-3 flex items-center justify-between gap-4 text-xs font-bold"><span>Usar tabelas automáticas de IRS (2026)</span><input type="checkbox" wire:model.live="inputs.irs_automatic" class="size-4 rounded text-indigo-600"></label>
+                    <label class="mt-3 block text-xs font-bold text-zinc-500">Ano fiscal
+                        <select wire:model.live="inputs.tax_year" class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-700 dark:bg-zinc-950"><option value="2026">2026</option><option value="2027">2027</option><option value="2025">2025</option></select>
+                    </label>
                     @if($inputs['irs_automatic'] ?? false)
-                        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <select wire:model.live="inputs.civil_status" class="h-10 rounded-xl border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-700 dark:bg-zinc-950"><option value="solteiro">Não casado</option><option value="casado_1">Casado · único titular</option><option value="casado_2">Casado · dois titulares</option></select>
                             <input type="number" min="0" max="20" wire:model.live="inputs.dependents" placeholder="Dependentes" class="h-10 rounded-xl border-zinc-200 bg-zinc-50 px-3 text-xs dark:border-zinc-700 dark:bg-zinc-950">
-                            <select wire:model.live="inputs.tax_year" class="h-10 rounded-xl border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-700 dark:bg-zinc-950"><option value="2026">Ano fiscal 2026</option><option value="2027">Ano fiscal 2027</option><option value="2025">Ano fiscal 2025</option></select>
                         </div>
                         <label class="mt-3 flex items-center gap-2 text-xs font-semibold"><input type="checkbox" wire:model.live="inputs.irs_jovem" class="size-4 rounded text-indigo-600"> Aplicar IRS Jovem (se elegível)</label>
                         @if($inputs['irs_jovem'] ?? false)
