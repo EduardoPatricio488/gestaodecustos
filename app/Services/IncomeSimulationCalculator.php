@@ -330,6 +330,13 @@ class IncomeSimulationCalculator
             throw new InvalidArgumentException('Uma das opções selecionadas é inválida.');
         }
 
+        if (! in_array((int) $input['tax_year'], [2025, 2026, 2027], true)
+            || ! in_array($input['civil_status'], ['solteiro', 'casado_1', 'casado_2'], true)
+            || (int) $input['dependents'] < 0 || (int) $input['dependents'] > 20
+            || (int) $input['irs_jovem_year'] < 1 || (int) $input['irs_jovem_year'] > 10) {
+            throw new InvalidArgumentException('Os parâmetros fiscais selecionados são inválidos.');
+        }
+
         if ((int) $input['working_days_month'] < 1 || (int) $input['working_days_month'] > 31
             || (int) $input['working_days_year'] < 1 || (int) $input['working_days_year'] > 366
             || (float) $input['hours_day'] <= 0 || (float) $input['hours_day'] > 24
