@@ -4,31 +4,68 @@
         <span class="rounded-full bg-zinc-100 px-3 py-2 text-[10px] font-bold text-zinc-500 dark:bg-zinc-800">Modo de consulta</span>
     </div>
 
-    <section class="overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-        <div class="bg-gradient-to-br from-indigo-950 via-slate-900 to-zinc-950 px-6 py-9 text-center text-white sm:px-8 sm:py-10">
-            <div class="mx-auto flex max-w-3xl flex-col items-center">
+    <section class="relative isolate overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-950 text-white shadow-2xl shadow-slate-950/10 dark:border-slate-700">
+        <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+            <div class="absolute -left-24 -top-32 size-96 rounded-full bg-indigo-500/20 blur-3xl"></div>
+            <div class="absolute -right-20 top-10 size-80 rounded-full bg-cyan-400/10 blur-3xl"></div>
+            <div class="absolute inset-0 bg-gradient-to-br from-slate-900 via-slate-950 to-indigo-950/90"></div>
+            <div class="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-white/30 to-transparent"></div>
+        </div>
+
+        <div class="relative px-6 py-9 sm:px-10 sm:py-12 lg:px-14 lg:py-14">
+            <div class="mx-auto flex max-w-5xl flex-col items-center text-center">
                 @if($logoUrl)
-                    <div class="mb-5 flex min-h-24 w-full items-center justify-center">
-                        <img src="{{ $logoUrl }}" alt="Logótipo de {{ $companyName }}" class="max-h-28 max-w-[min(80%,320px)] object-contain drop-shadow-[0_8px_24px_rgba(0,0,0,0.18)] sm:max-h-32">
+                    <div class="mb-7 flex min-h-28 w-full items-center justify-center sm:min-h-36">
+                        <img src="{{ $logoUrl }}" alt="Logótipo de {{ $companyName }}" class="max-h-32 max-w-[min(82%,380px)] object-contain drop-shadow-[0_12px_30px_rgba(0,0,0,0.35)] sm:max-h-40">
                     </div>
                 @else
-                    <div class="mb-5 flex size-16 items-center justify-center rounded-2xl border border-white/15 bg-white/5">
-                        <span class="text-3xl" aria-hidden="true">🏢</span>
-                    </div>
+                    <div class="mb-7 flex size-20 items-center justify-center rounded-3xl border border-white/15 bg-white/[0.06] text-4xl shadow-inner shadow-white/5" aria-hidden="true">🏢</div>
                 @endif
-                <p class="text-[10px] font-black uppercase tracking-[0.22em] text-indigo-200">Ficha individual · Rendimento fixo #{{ $record->id }}</p>
-                <h1 class="mt-2 text-3xl font-black tracking-tight sm:text-4xl lg:text-5xl">{{ $record->description }}</h1>
-                <p class="mt-1 text-sm text-slate-300">{{ $companyName ?: 'Entidade pagadora não identificada' }} · {{ ucfirst(str_replace('_',' ', $record->source ?: 'outro')) }}</p>
-                <div class="mt-3 flex flex-wrap justify-center gap-2 text-[10px] font-bold">
-                    <span class="rounded-full px-3 py-1 {{ $statusKey === 'active' ? 'bg-emerald-400/15 text-emerald-200' : ($statusKey === 'ended' ? 'bg-zinc-400/15 text-zinc-200' : 'bg-amber-400/15 text-amber-200') }}">{{ ['active' => 'Ativo', 'ended' => 'Terminado', 'suspended' => 'Suspenso'][$meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended')] ?? 'Ativo' }}</span>
-                    <span class="rounded-full bg-white/10 px-3 py-1">{{ ucfirst(str_replace('_',' ', $meta['detail_type'] ?? 'tipo não especificado')) }}</span>
-                    <span class="rounded-full bg-white/10 px-3 py-1">Criado em {{ $record->created_at?->format('d/m/Y') ?? '—' }}</span>
+
+                <div class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-4 py-2 text-[10px] font-black uppercase tracking-[0.2em] text-indigo-100 shadow-sm backdrop-blur">
+                    <span class="size-1.5 rounded-full bg-cyan-300 shadow-[0_0_10px_rgba(103,232,249,0.9)]"></span>
+                    Ficha de rendimento fixo <span class="text-white/40">/</span> #{{ $record->id }}
                 </div>
-                <div class="mt-8 rounded-3xl border border-white/15 bg-white/10 px-10 py-6 shadow-2xl shadow-black/10 shadow-inner">
-                    <p class="text-[9px] font-black uppercase tracking-widest text-slate-300">Valor recorrente</p>
-                    <p class="mt-1 text-3xl font-black tabular-nums">{{ number_format((float)$record->amount,2,',',' ') }} {{ $currency }}</p>
-                    <p class="mt-1 text-xs text-slate-300">{{ ucfirst($record->frequency ?: 'mensal') }}</p>
+
+                <h1 class="mt-5 text-4xl font-black tracking-tight text-white sm:text-5xl lg:text-6xl">{{ $companyName ?: $record->description }}</h1>
+                <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+                    {{ $record->description }} <span class="mx-1.5 text-white/30">·</span> {{ ucfirst(str_replace('_',' ', $record->source ?: 'outro')) }}
+                </p>
+
+                <div class="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                    <span class="inline-flex items-center gap-2 rounded-full border border-emerald-300/20 bg-emerald-400/10 px-4 py-2 text-xs font-bold text-emerald-200">
+                        <span class="size-1.5 rounded-full bg-emerald-300"></span>
+                        {{ ['active' => 'Ativo', 'ended' => 'Terminado', 'suspended' => 'Suspenso'][$meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended')] ?? 'Ativo' }}
+                    </span>
+                    <span class="rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-slate-200">
+                        {{ ucfirst(str_replace('_',' ', $meta['detail_type'] ?? 'tipo não especificado')) }}
+                    </span>
+                    <span class="rounded-full border border-white/10 bg-white/[0.06] px-4 py-2 text-xs font-semibold text-slate-300">
+                        Registado em {{ $record->created_at?->format('d/m/Y') ?? '—' }}
+                    </span>
                 </div>
+
+                <div class="mt-9 grid w-full max-w-3xl grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-stretch">
+                    <div class="rounded-3xl border border-white/10 bg-white/[0.06] px-6 py-5 text-left backdrop-blur-sm sm:px-7">
+                        <p class="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">Valor recorrente configurado</p>
+                        <div class="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                            <p class="text-4xl font-black tracking-tight tabular-nums text-white sm:text-5xl">{{ number_format((float)$record->amount,2,',',' ') }}</p>
+                            <span class="text-sm font-bold text-slate-300">{{ $currency }}</span>
+                        </div>
+                        <p class="mt-2 text-xs text-slate-400">Montante previsto por cada período de pagamento.</p>
+                    </div>
+                    <div class="flex min-w-36 flex-col justify-center rounded-3xl border border-indigo-300/20 bg-indigo-400/10 px-6 py-5 text-left sm:min-w-44">
+                        <p class="text-[10px] font-black uppercase tracking-[0.2em] text-indigo-200/70">Periodicidade</p>
+                        <p class="mt-2 text-xl font-extrabold text-white">{{ ucfirst($record->frequency ?: 'Mensal') }}</p>
+                        @if($record->day_of_month)
+                            <p class="mt-1 text-xs text-indigo-100/70">Dia habitual {{ $record->day_of_month }}</p>
+                        @else
+                            <p class="mt-1 text-xs text-indigo-100/70">Dia não definido</p>
+                        @endif
+                    </div>
+                </div>
+
+                <p class="mt-5 text-[10px] leading-relaxed text-slate-500">Informação de consulta deste registo · Os valores apresentados dependem dos dados configurados e dos recebimentos associados.</p>
             </div>
         </div>
     </section>
