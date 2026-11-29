@@ -41,14 +41,14 @@ class IncomeSimulationCalculator
             'social_security_enabled' => true,
             'social_security_mode' => 'percent',
             'social_security_value' => 11,
-            'irs_enabled' => true,
+            'irs_enabled' => false,
             'irs_mode' => 'percent',
             'irs_value' => 0,
-            'irs_automatic' => true,
+            'irs_automatic' => false,
             'civil_status' => 'solteiro',
             'dependents' => 0,
             'is_disabled' => false,
-            'irs_jovem' => true,
+            'irs_jovem' => false,
             'irs_jovem_year' => 1,
             'other_withholding_mode' => 'amount',
             'other_withholding_value' => 0,
@@ -139,9 +139,11 @@ class IncomeSimulationCalculator
             ? $this->money((float) $input['meal_daily'] * ((int) $input['meal_days_year'] / $workWeeksYear))
             : 0.0;
 
-        $mealExemptionKnown = (int) $input['tax_year'] === 2026;
-        $taxYearSupported = $mealExemptionKnown && $input['tax_region'] === 'continente';
-        $automaticTaxAvailable = $taxYearSupported && (bool) $input['irs_automatic'];
+        $taxYearSupported = (int) $input['tax_year'] === 2026 && $input['tax_region'] === 'continente';
+        // Só classificamos a alimentação como isenta/tributável quando o limite legal da região e ano está configurado.
+        $mealExemptionKnown = $taxYearSupported;
+        $automaticTaxRequested = (bool) $input['irs_automatic'];
+        $automaticTaxAvailable = $taxYearSupported && $automaticTaxRequested;
         $mealPayment = $input['meal_payment'] === 'cash' ? 'numerario' : 'cartao';
 
         $taxableMeal = 0.0;
@@ -191,10 +193,16 @@ class IncomeSimulationCalculator
             }
 
             if ($input['irs_enabled']) {
-                $irsMonthly = $input['irs_mode'] === 'percent'
-                    ? $this->money(($regularGross + $taxableMeal) * ((float) $input['irs_value'] / 100))
-                    : $this->money((float) $input['irs_value']);
-                $irsLabel = 'Estimativa manual';
+                if ($automaticTaxRequested && ! $taxYearSupported) {
+                    // Não substituímos silenciosamente uma tabela fiscal em falta por uma taxa manual (ou 0%).
+                    $irsMonthly = 0.0;
+                    $irsLabel = 'Não calculado · tabela não disponível';
+                } else {
+                    $irsMonthly = $input['irs_mode'] === 'percent'
+                        ? $this->money(($regularGross + $taxableMeal) * ((float) $input['irs_value'] / 100))
+                        : $this->money((float) $input['irs_value']);
+                    $irsLabel = 'Estimativa manual';
+                }
             }
         }
 
