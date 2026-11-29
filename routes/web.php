@@ -357,6 +357,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/ranking', FamilyRanking::class)->name('hub.ranking');
 
     Route::get('/receitas', IncomeHub::class)->name('hub.incomes');
+    Route::get('/rendimentos-fixos/{recurringIncome}', \App\Livewire\RecurringIncomeDetails::class)->whereNumber('recurringIncome')->name('hub.incomes.fixed.show');
     Route::get('/receitas/extrato/download/{token}', function (string $token) {
         $download = session()->pull('income_statement_downloads.'.$token);
         abort_unless(is_array($download) && isset($download['path'], $download['name']), 404);
