@@ -882,6 +882,32 @@
             </div>
         @endif
 
+        <div class="-mt-1 mb-3 flex flex-wrap items-center justify-center gap-2 sm:justify-end">
+            <span class="mr-1 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">Filtrar cartões</span>
+            <div class="inline-flex rounded-xl border border-sky-200 bg-sky-50 p-1 shadow-sm dark:border-sky-400/20 dark:bg-slate-900">
+                <button type="button" wire:click="$set('dashboardPeriodType', 'month')"
+                    class="rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $dashboardPeriodType === 'month' ? 'bg-white text-sky-700 shadow-sm dark:bg-sky-400/15 dark:text-sky-200' : 'text-slate-500 hover:text-sky-700 dark:text-slate-400 dark:hover:text-sky-200' }}">
+                    Mês
+                </button>
+                <button type="button" wire:click="$set('dashboardPeriodType', 'year')"
+                    class="rounded-lg px-3 py-1.5 text-xs font-bold transition {{ $dashboardPeriodType === 'year' ? 'bg-white text-sky-700 shadow-sm dark:bg-sky-400/15 dark:text-sky-200' : 'text-slate-500 hover:text-sky-700 dark:text-slate-400 dark:hover:text-sky-200' }}">
+                    Ano
+                </button>
+            </div>
+            @if ($dashboardPeriodType === 'month')
+                <input type="month" wire:model.live="dashboardSelectedMonth"
+                    aria-label="Selecionar mês e ano dos cartões"
+                    class="rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-200 dark:border-sky-400/20 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-sky-900">
+            @else
+                <select wire:model.live="dashboardSelectedYear" aria-label="Selecionar ano dos cartões"
+                    class="rounded-xl border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm outline-none transition focus:border-sky-400 focus:ring-2 focus:ring-sky-200 dark:border-sky-400/20 dark:bg-slate-900 dark:text-slate-200 dark:focus:ring-sky-900">
+                    @for ($year = now()->year + 1; $year >= now()->year - 10; $year--)
+                        <option value="{{ $year }}">{{ $year }}</option>
+                    @endfor
+                </select>
+            @endif
+        </div>
+
         <div class="grid grid-cols-1 items-start gap-8 md:grid-cols-2">
             <div class="min-w-0 space-y-3">
             {{-- CARTÃO BANCÁRIO: FRENTE E VERSO --}}
