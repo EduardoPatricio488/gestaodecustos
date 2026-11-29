@@ -20,7 +20,7 @@
                     <h1 class="mt-2 text-2xl font-black sm:text-3xl">{{ $record->description }}</h1>
                     <p class="mt-1 text-sm text-slate-300">{{ $companyName ?: 'Entidade pagadora não identificada' }} · {{ ucfirst(str_replace('_',' ', $record->source ?: 'outro')) }}</p>
                     <div class="mt-3 flex flex-wrap gap-2 text-[10px] font-bold">
-                        <span class="rounded-full px-3 py-1 {{ $record->is_active ? 'bg-emerald-400/15 text-emerald-200' : 'bg-zinc-400/15 text-zinc-200' }}">{{ $record->is_active ? 'Ativo' : 'Inativo' }}</span>
+                        <span class="rounded-full px-3 py-1 {{ $record->is_active ? 'bg-emerald-400/15 text-emerald-200' : 'bg-zinc-400/15 text-zinc-200' }}">{{ ['active' => 'Ativo', 'ended' => 'Terminado', 'suspended' => 'Suspenso'][$meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended')] ?? 'Ativo' }}</span>
                         <span class="rounded-full bg-white/10 px-3 py-1">{{ ucfirst(str_replace('_',' ', $meta['detail_type'] ?? 'tipo não especificado')) }}</span>
                         <span class="rounded-full bg-white/10 px-3 py-1">Criado em {{ $record->created_at?->format('d/m/Y') ?? '—' }}</span>
                     </div>
@@ -136,7 +136,7 @@
                 </div>
             </article>
 
-            <article class="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900"><h2 class="text-sm font-black">Dados do sistema</h2><dl class="mt-3 space-y-3 text-xs"><div class="flex justify-between gap-3"><dt class="text-zinc-400">Identificador</dt><dd class="font-bold">#{{ $record->id }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Criado</dt><dd class="font-bold">{{ $record->created_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Atualizado</dt><dd class="font-bold">{{ $record->updated_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Estado</dt><dd class="font-bold">{{ $record->is_active ? 'Ativo' : 'Inativo' }}</dd></div></dl></article>
+            <article class="rounded-3xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900"><h2 class="text-sm font-black">Dados do sistema</h2><dl class="mt-3 space-y-3 text-xs"><div class="flex justify-between gap-3"><dt class="text-zinc-400">Identificador</dt><dd class="font-bold">#{{ $record->id }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Criado</dt><dd class="font-bold">{{ $record->created_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Atualizado</dt><dd class="font-bold">{{ $record->updated_at?->format('d/m/Y H:i') }}</dd></div><div class="flex justify-between gap-3"><dt class="text-zinc-400">Estado</dt><dd class="font-bold">{{ ['active' => 'Ativo', 'ended' => 'Terminado', 'suspended' => 'Suspenso'][$meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended')] ?? 'Ativo' }}</dd></div></dl></article>
         </aside>
     </div>
 </div>
