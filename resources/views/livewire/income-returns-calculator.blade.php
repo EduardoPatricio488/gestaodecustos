@@ -261,7 +261,7 @@
 
                 <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                     <h2 class="text-base font-black">Resultados por período</h2>
-                    <p class="mt-1 text-[10px] text-zinc-500">Valores proporcionais a horas e dias de trabalho configurados.</p>
+                    <p class="mt-1 text-[10px] text-zinc-500">Os valores regulares usam o pagamento mensal e os dias úteis configurados. A média anualizada distribui também os subsídios pelo total de dias e horas trabalhados no ano.</p>
                     <div class="mt-4 space-y-3">
                         @foreach([
                             ['Por hora', 'hourly_gross', 'hourly_net', 'hourly_additional'],
