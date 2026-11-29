@@ -29,6 +29,8 @@
         <tr><th>Pagamentos anuais</th><td class="value">{{ $inputs['annual_payments'] ?? '—' }}</td></tr>
         <tr><th>Duodécimos</th><td class="value">{{ !empty($inputs['duodecimos_enabled']) ? 'Ativados' : 'Desativados' }}</td></tr>
         <tr><th>Subsídio de alimentação diário</th><td class="value">{{ number_format((float) ($inputs['meal_daily'] ?? 0), 2, ',', ' ') }} €</td></tr>
+        <tr><th>Ano fiscal selecionado</th><td class="value">{{ $inputs['tax_year'] ?? '—' }}</td></tr>
+        <tr><th>Subsídios de férias e Natal · total bruto anual</th><td class="value">{{ number_format((float) ($results['annual_subsidies'] ?? 0), 2, ',', ' ') }} €</td></tr>
     </table>
 
     <h2>Resultados calculados</h2>
@@ -54,7 +56,7 @@
     </table>
 
     <div class="note">
-        <strong>Nota:</strong> Os valores líquidos são estimativas. A retenção de IRS depende dos dados fiscais e das tabelas aplicáveis ao ano selecionado. Esta simulação não cria movimentos financeiros nem substitui um recibo de vencimento.
+        <strong>Nota:</strong> Os valores líquidos são estimativas. A retenção de IRS depende dos dados fiscais e das tabelas aplicáveis ao ano selecionado. @if(empty($results['meal_exemption_known'])) Os limites legais de isenção do subsídio de alimentação para este ano não estão configurados. @endif Esta simulação não cria movimentos financeiros nem substitui um recibo de vencimento.
     </div>
 </body>
 </html>
