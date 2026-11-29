@@ -212,7 +212,13 @@ class RecurringIncomeDetails extends Component
     public function deleteIncome(): mixed
     {
         $this->assertCanManage();
-        $this->record()->delete();
+        $record = $this->record();
+        foreach ($this->documentsQuery()->get() as $document) {
+            if (Storage::disk('local')->exists($document->file_path) && ! Storage::disk('local')->delete($document->file_path)) {
+                throw new \\RuntimeException('Não foi possível eliminar um documento associado.');
+            }
+        }
+        $record->delete();
         $this->dispatch('toast', text: 'Rendimento fixo eliminado.');
         return $this->redirectRoute('hub.incomes');
     }
@@ -224,11 +230,11 @@ class RecurringIncomeDetails extends Component
         $logoUrl = $logoPath && Storage::disk('public')->exists($logoPath) ? Storage::disk('public')->url($logoPath)
             : (($companyName !== '' && Str::lower($companyName) === 'mind' && file_exists(public_path('images/companies/mind.png'))) ? asset('images/companies/mind.png') : null);
 
-        $movements = Income::query()->with('bankAccount')->where('workspace_id', $record->workspace_id)->where('user_id', $record->user_id)
+        $movements = Income::query()->with('bankAccount')->where('workspace_id', $record->workspace_id)
             ->where(fn ($q) => $q->where('recurring_income_id', $record->id)->orWhere('salary_recurring_income_id', $record->id))
             ->orderByDesc('received_at')->orderByDesc('id')->get();
         $payments = SalaryPayment::query()->with('bankAccount')->where('workspace_id', $record->workspace_id)
-            ->where('user_id', $record->user_id)->where('recurring_income_id', $record->id)
+            ->where('recurring_income_id', $record->id)
             ->orderByDesc('payment_year')->orderByDesc('payment_month')->get();
         $documents = $this->documentsQuery()->latest()->get();
         $paidPayments = $payments->where('status', 'paid');
