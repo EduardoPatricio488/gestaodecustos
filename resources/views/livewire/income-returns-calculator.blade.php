@@ -352,6 +352,12 @@
                     <div class="mt-4 space-y-3">
                         <div><div class="mb-1 flex justify-between text-[10px]"><span class="text-zinc-500">Total mensal sem alimentação</span><strong>{{ number_format($results['monthly_gross'],2,',',' ') }} €</strong></div><div class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-indigo-500" style="width:{{ min(100, $results['monthly_gross'] / max(1,$results['monthly_total']) * 100) }}%"></div></div></div>
                         <div><div class="mb-1 flex justify-between text-[10px]"><span class="text-zinc-500">Total mensal com alimentação</span><strong>{{ number_format($results['monthly_total'],2,',',' ') }} €</strong></div><div class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-amber-500" style="width:100%"></div></div></div>
+                        <div class="border-t border-zinc-100 pt-3 dark:border-zinc-800">
+                            <div class="mb-1 flex justify-between text-[10px]"><span class="text-zinc-500">Total anual sem alimentação</span><strong>{{ number_format($results['annual_gross'],2,',',' ') }} €</strong></div>
+                            <div class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-indigo-500" style="width:{{ min(100, $results['annual_gross'] / max(1,$results['annual_total']) * 100) }}%"></div></div>
+                            <div class="mt-2 mb-1 flex justify-between text-[10px]"><span class="text-zinc-500">Total anual com alimentação</span><strong>{{ number_format($results['annual_total'],2,',',' ') }} €</strong></div>
+                            <div class="h-2 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800"><div class="h-full rounded-full bg-amber-500" style="width:100%"></div></div>
+                        </div>
                     </div>
                 </section>
 
