@@ -185,7 +185,8 @@
 
                 <section class="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-7">
                     <div class="mb-5 flex items-center gap-3"><span class="flex size-10 items-center justify-center rounded-2xl bg-rose-100 text-xl dark:bg-rose-950">🧾</span><div><h2 class="text-lg font-black">5. Retenções e descontos</h2><p class="text-xs text-zinc-500">Define o que é calculado automaticamente e o que é uma estimativa manual.</p></div></div>
-                    <label class="flex items-center justify-between gap-4 border-b border-zinc-100 py-3 text-xs font-bold dark:border-zinc-800"><span>Segurança Social</span><input type="checkbox" wire:model.live="inputs.social_security_enabled" class="size-4 rounded text-indigo-600"></label>
+                    <label class="flex items-center justify-between gap-4 border-b border-zinc-100 py-3 text-xs font-bold dark:border-zinc-800"><span>Segurança Social · estimativa</span><input type="checkbox" wire:model.live="inputs.social_security_enabled" class="size-4 rounded text-indigo-600"></label>
+                    <p class="mt-2 text-[10px] text-zinc-400">A taxa inicial de 11% corresponde ao trabalhador por conta de outrem. Ajusta ou desativa se a situação contributiva for diferente.</p>
                     @if($inputs['social_security_enabled'] ?? false)
                         <div class="grid grid-cols-2 gap-3 py-3">
                             <select wire:model.live="inputs.social_security_mode" class="h-10 rounded-xl border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-700 dark:bg-zinc-950"><option value="percent">Percentagem</option><option value="amount">Valor em euros</option></select>
@@ -215,6 +216,7 @@
                         </div>
                         <label class="mt-3 flex items-center gap-2 text-xs font-semibold text-zinc-600 dark:text-zinc-300"><input type="checkbox" wire:model.live="inputs.is_disabled" class="size-4 rounded text-indigo-600"> Pessoa com incapacidade fiscalmente relevante</label>
                         <label class="mt-3 flex items-center gap-2 text-xs font-semibold"><input type="checkbox" wire:model.live="inputs.irs_jovem" class="size-4 rounded text-indigo-600"> Aplicar IRS Jovem (se elegível)</label>
+                        <p class="mt-1 text-[10px] text-zinc-400">Confirma a elegibilidade e o ano de benefício. A taxa de isenção depende do ano e dos limites legais.</p>
                         @if($inputs['irs_jovem'] ?? false)
                             <label class="mt-2 block text-xs font-bold text-zinc-500">Ano de benefício IRS Jovem
                                 <select wire:model.live="inputs.irs_jovem_year" class="mt-1 h-10 w-full rounded-xl border-zinc-200 bg-zinc-50 text-xs dark:border-zinc-700 dark:bg-zinc-950">@for($y=1;$y<=10;$y++)<option value="{{ $y }}">{{ $y }}.º ano</option>@endfor</select>
