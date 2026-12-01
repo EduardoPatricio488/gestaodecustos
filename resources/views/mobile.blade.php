@@ -83,7 +83,7 @@
             'calendar' => ['route' => 'hub.calendar', 'icon' => 'calendar-days', 'detail' => 'Ver agenda', 'color' => 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'],
             'connect' => ['route' => 'social.hub', 'icon' => 'users', 'detail' => 'Comunidade e partilha', 'color' => 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200'],
         ];
-        $disabledShortcuts = ['bank', 'fitness', 'calendar', 'connect'];
+        $disabledShortcuts = ['bank', 'fitness', 'calendar', 'connect', 'subscription'];
         $visibleShortcuts = collect($shortcuts)
             ->filter(fn ($shortcut, $key) => $shortcut['enabled'] && (! $user->isViewer() || isset($shortcutDetails[$key]['route'])))
             ->sortBy('order');

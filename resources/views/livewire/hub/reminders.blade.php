@@ -1,4 +1,4 @@
-<div class="{{ $dashboardMode ? '' : 'max-w-7xl mx-auto space-y-10 pb-20' }}" x-data="{ modal: @entangle('openModal') }" x-on:open-mobile-reminder-create.window="$wire.openReminderModal()">
+<div class="{{ $dashboardMode ? '' : 'max-w-7xl mx-auto space-y-10 pb-20' }}" x-data="{ modal: @entangle('openModal'), freshMobileForm: true }" x-on:open-mobile-reminder-create.window="if (freshMobileForm) { freshMobileForm = false; modal = true } else { $wire.openReminderModal() }">
 
     {{-- ── ESTILOS DE ALTA FIDELIDADE ── --}}
     @once

@@ -27,8 +27,12 @@ class MobileQuickActions extends Component
         $user = auth()->user();
         $shortcuts = MobileShortcutSettings::preferences($user->mobile_shortcuts);
 
-        if (! $user->isViewer() && $shortcuts['expense']['enabled']) {
-            $this->loaded['expense'] = true;
+        if (! $user->isViewer()) {
+            foreach (['expense' => 'expense', 'income' => 'income', 'movements' => 'statement', 'goal' => 'goal', 'reminder' => 'reminder'] as $shortcut => $key) {
+                if ($shortcuts[$shortcut]['enabled']) {
+                    $this->loaded[$key] = true;
+                }
+            }
         }
 
         $scanId = request()->query('scan_id');

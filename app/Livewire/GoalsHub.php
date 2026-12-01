@@ -278,6 +278,10 @@ class GoalsHub extends Component
 
     public function render()
     {
+        if ($this->mobileMode) {
+            return view('livewire.goals-hub');
+        }
+
         $workspaceId = auth()->user()->current_workspace_id;
         $goalsRaw = Goal::with(['contributions.user'])
             ->where('workspace_id', $workspaceId)

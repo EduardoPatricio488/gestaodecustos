@@ -463,6 +463,7 @@
 <div
     x-data="{
         open: false,
+        freshMobileForm: true,
         show() {
             this.open = true;
         },
@@ -471,7 +472,7 @@
         }
     }"
     x-on:modal-show-goal.window="show()"
-    x-on:open-mobile-goal-create.window="$wire.openGoalModal()"
+    x-on:open-mobile-goal-create.window="if (freshMobileForm) { freshMobileForm = false; show() } else { $wire.openGoalModal() }"
 
     x-on:modal-close-goal.window="close()"
 

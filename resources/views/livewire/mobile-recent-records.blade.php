@@ -63,5 +63,10 @@
             </div>
             <p class="mt-3 text-center text-[10px] text-zinc-400">A barra indica o tempo que falta até o registo sair desta lista.</p>
         </section>
+    @else
+        <section class="rounded-3xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-5" aria-labelledby="mobile-recent-records-title">
+            <h2 id="mobile-recent-records-title" class="text-base font-black text-zinc-900 dark:text-white">Registos recentes</h2>
+            <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">Sem registos recentes nas últimas 48 horas.</p>
+        </section>
     @endif
 </div>

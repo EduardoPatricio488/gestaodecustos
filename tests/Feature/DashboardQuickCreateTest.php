@@ -234,6 +234,7 @@ class DashboardQuickCreateTest extends TestCase
         [$user, $workspace] = $this->signInWithWorkspace();
         $category = $this->createCategory($user, $workspace, 'Transportes');
         $records = Livewire::test(MobileRecentRecords::class)
+            ->assertSee('Sem registos recentes')
             ->assertDontSee('Bilhete de teste')
             ->assertDontSee('Plano mobile');
 
@@ -261,6 +262,7 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee(route('expenses.edit', $expense->id))
             ->assertSee('Plano mobile')
             ->assertSee(route('hub.subscriptions', ['highlight' => $subscription->id]))
+            ->assertDontSee('Sem registos recentes')
             ->assertDontSee('Em breve');
     }
 
@@ -333,6 +335,7 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSeeHtml('data-shortcut="fitness" disabled')
             ->assertSeeHtml('data-shortcut="calendar" disabled')
             ->assertSeeHtml('data-shortcut="connect" disabled')
+            ->assertSeeHtml('data-shortcut="subscription" disabled')
             ->assertSee('Indisponível no acesso móvel')
             ->assertDontSee('href="'.route('hub.banco').'"', false)
             ->assertDontSee('href="'.route('hub.fitness').'"', false)
@@ -428,7 +431,7 @@ class DashboardQuickCreateTest extends TestCase
             ->assertRedirect(route('mobile.home'));
     }
 
-    public function test_mobile_initial_page_preloads_expense_but_not_other_quick_actions(): void
+    public function test_mobile_initial_page_preloads_enabled_quick_actions(): void
     {
         [, $workspace] = $this->signInWithWorkspace();
         $categoryCount = Category::where('workspace_id', $workspace->id)->count();
@@ -438,36 +441,51 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee('wire:name="mobile-quick-actions"', false)
             ->assertSee('wire:name="expenses"', false)
             ->assertSee('wire:name="expense-form"', false)
-            ->assertDontSee('wire:name="income-hub"', false)
+            ->assertSee('wire:name="income-hub"', false)
             ->assertDontSee('wire:name="investments-hub"', false)
-            ->assertDontSee('wire:name="goals-hub"', false)
-            ->assertDontSee('wire:name="hub.reminders-hub"', false)
+            ->assertSee('wire:name="goals-hub"', false)
+            ->assertSee('wire:name="hub.reminders-hub"', false)
             ->assertDontSee('wire:name="subscription-hub"', false)
-            ->assertDontSee('wire:name="statement-import-hub"', false);
+            ->assertSee('wire:name="statement-import-hub"', false);
 
         $this->assertSame($categoryCount, Category::where('workspace_id', $workspace->id)->count());
     }
 
-    public function test_mobile_does_not_preload_expense_when_shortcut_is_disabled_or_user_is_viewer(): void
+    public function test_mobile_does_not_preload_disabled_shortcuts_or_for_viewers(): void
     {
         [$user, $workspace] = $this->signInWithWorkspace();
-        $user->forceFill(['mobile_shortcuts' => ['expense' => ['enabled' => false]]])->save();
+        $user->forceFill(['mobile_shortcuts' => [
+            'expense' => ['enabled' => false],
+            'income' => ['enabled' => false],
+            'movements' => ['enabled' => false],
+            'goal' => ['enabled' => false],
+            'reminder' => ['enabled' => false],
+        ]])->save();
 
         $this->get(route('mobile.home'))
             ->assertOk()
-            ->assertDontSee('wire:name="expenses"', false);
+            ->assertDontSee('wire:name="expenses"', false)
+            ->assertDontSee('wire:name="income-hub"', false)
+            ->assertDontSee('wire:name="statement-import-hub"', false)
+            ->assertDontSee('wire:name="goals-hub"', false)
+            ->assertDontSee('wire:name="hub.reminders-hub"', false);
 
         $viewer = User::factory()->create(['current_workspace_id' => $workspace->id]);
         $workspace->users()->attach($viewer->id, ['role' => 'viewer']);
         $this->actingAs($viewer)
             ->get(route('mobile.home'))
             ->assertOk()
-            ->assertDontSee('wire:name="expenses"', false);
+            ->assertDontSee('wire:name="expenses"', false)
+            ->assertDontSee('wire:name="income-hub"', false)
+            ->assertDontSee('wire:name="statement-import-hub"', false)
+            ->assertDontSee('wire:name="goals-hub"', false)
+            ->assertDontSee('wire:name="hub.reminders-hub"', false);
     }
 
     public function test_mobile_quick_actions_load_only_requested_forms_and_dispatch_their_open_events(): void
     {
-        $this->signInWithWorkspace();
+        [$user] = $this->signInWithWorkspace();
+        $user->forceFill(['mobile_shortcuts' => ['income' => ['enabled' => false]]])->save();
 
         $actions = Livewire::test(MobileQuickActions::class)
             ->assertSet('loaded.expense', true)

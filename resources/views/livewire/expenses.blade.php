@@ -146,7 +146,7 @@
                     </div>
                 </template>
 
-                <div x-show="activeTab === 'scanner'" x-cloak class="space-y-5">
+                <div x-show="activeTab === 'scanner'" x-cloak class="space-y-4">
                     @if($scannerError)
                         <div class="flex items-start gap-2 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-xs font-medium text-red-500">
                             <flux:icon name="exclamation-triangle" class="size-4 shrink-0" />
@@ -169,45 +169,38 @@
                         </div>
                     @endif
 
-                    <div class="rounded-2xl border border-brand-500/20 bg-brand-500/5 px-4 py-3">
-                        <div class="flex items-center justify-between gap-3">
+                    <div class="rounded-2xl border border-brand-500/20 bg-brand-500/5 p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex min-w-0 items-center gap-2">
                                 <flux:icon name="sparkles" class="size-4 shrink-0 text-brand-500" />
-                                <span class="text-[10px] font-black uppercase tracking-wider text-zinc-700 dark:text-zinc-200">Quota da IA · OpenRouter</span>
+                                <span class="text-xs font-bold text-zinc-700 dark:text-zinc-200">Quota da IA · OpenRouter</span>
                             </div>
-                            <div class="flex items-center gap-2">
-                                <span wire:loading.inline-flex wire:target="refreshOpenRouterQuota" class="items-center gap-1.5 text-[10px] font-bold text-zinc-500">
-                                    <flux:icon name="arrow-path" class="size-3 animate-spin" /> A consultar...
-                                </span>
-                                <div wire:loading.remove wire:target="refreshOpenRouterQuota">
-                                @if($openRouterQuota['available'] ?? false)
-                                    <span wire:loading.remove wire:target="refreshOpenRouterQuota" class="text-xs font-black tabular-nums {{ $openRouterQuota['remaining'] > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500' }}">
+                            <button type="button" wire:click="refreshOpenRouterQuota" wire:loading.attr="disabled" wire:target="refreshOpenRouterQuota" class="min-h-9 rounded-lg border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-600 transition hover:border-brand-500 hover:text-brand-600 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                                <span wire:loading.remove wire:target="refreshOpenRouterQuota">Atualizar</span>
+                                <span wire:loading wire:target="refreshOpenRouterQuota">A consultar...</span>
+                            </button>
+                        </div>
+                        <div wire:loading.remove wire:target="refreshOpenRouterQuota">
+                            @if($openRouterQuota['available'] ?? false)
+                                <div class="mt-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                                    <span class="text-sm font-bold tabular-nums {{ $openRouterQuota['remaining'] > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400' }}">
                                         {{ $openRouterQuota['remaining'] }} pedidos gratuitos restantes
                                     </span>
-                                @endif
-                                <button type="button" wire:click="refreshOpenRouterQuota" wire:loading.attr="disabled" wire:target="refreshOpenRouterQuota" class="rounded-lg border border-zinc-200 dark:border-zinc-700 px-2 py-1 text-[9px] font-bold text-zinc-500 transition hover:border-brand-500 hover:text-brand-500 disabled:opacity-50">
-                                    <span wire:loading.remove wire:target="refreshOpenRouterQuota">Atualizar</span>
-                                    <span wire:loading wire:target="refreshOpenRouterQuota">A consultar...</span>
-                                </button>
-                            </div>
-                        </div>
-                        @if($openRouterQuota['available'] ?? false)
-                            <div class="mt-2 flex items-center justify-between gap-3">
-                                <div class="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                                    <span class="text-xs font-medium tabular-nums text-zinc-600 dark:text-zinc-400">{{ $openRouterQuota['used'] }} / {{ $openRouterQuota['limit'] }} utilizados</span>
+                                </div>
+                                <div class="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
                                     <div class="h-full rounded-full bg-brand-500 transition-all" style="width: {{ $openRouterQuota['percent'] }}%"></div>
                                 </div>
-                                <span class="shrink-0 text-[9px] font-bold text-zinc-500">{{ $openRouterQuota['used'] }} / {{ $openRouterQuota['limit'] }} utilizados</span>
-                            </div>
-                            @if($openRouterQuota['remaining'] <= 0)
-                                <p class="mt-2 text-[10px] font-semibold text-red-500">A quota diária de pedidos gratuitos está esgotada. A reposição ocorre às 00:00 UTC.</p>
+                                @if($openRouterQuota['remaining'] <= 0)
+                                    <p class="mt-2 text-xs leading-relaxed font-semibold text-red-600 dark:text-red-400">A quota diária de pedidos gratuitos está esgotada. A reposição ocorre às 00:00 UTC.</p>
+                                @else
+                                    <p class="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">Pedidos gratuitos partilhados com outras funções. Uma análise pode consumir mais de um pedido.</p>
+                                @endif
+                            @elseif(!empty($openRouterQuota['error']))
+                                <p role="alert" class="mt-3 text-xs leading-relaxed text-amber-700 dark:text-amber-400">{{ $openRouterQuota['error'] }}</p>
                             @else
-                                <p class="mt-2 text-[10px] text-zinc-500">Pedidos gratuitos partilhados com outras funções. Uma análise pode consumir mais de um pedido.</p>
+                                <p class="mt-3 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">A quota será consultada ao abrir o scanner. Podes usar «Atualizar» para voltar a consultar.</p>
                             @endif
-                        @elseif(!empty($openRouterQuota['error']))
-                            <p role="alert" class="mt-2 text-[10px] text-amber-600 dark:text-amber-400">{{ $openRouterQuota['error'] }}</p>
-                        @else
-                            <p class="mt-2 text-[10px] text-zinc-500">A quota será consultada ao abrir o scanner. Podes usar «Atualizar» para voltar a consultar.</p>
-                        @endif
                         </div>
                     </div>
 
@@ -327,7 +320,12 @@
                         }"
                         class="rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/70 dark:bg-zinc-950/40 p-4 sm:p-5 text-center"
                     >
-                        <input type="file" x-on:change="prepareAndUpload($event)" x-bind:disabled="receiptBusy" accept=".pdf,image/jpeg,image/png,image/webp" class="block w-full text-xs text-zinc-500 file:mr-3 file:rounded-full file:border-0 file:bg-brand-600 file:px-4 file:py-2 file:text-[10px] file:font-black file:text-white hover:file:bg-brand-700 disabled:opacity-50" />
+                        <p x-show="!fileName" class="text-sm font-semibold text-zinc-700 dark:text-zinc-200">Seleciona uma fotografia, imagem ou PDF da fatura</p>
+                        <p x-show="!fileName" class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">PDF, JPG, PNG ou WEBP · Máximo 20 MB</p>
+                        <label class="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-600" x-bind:class="receiptBusy ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-brand-700'">
+                            <span x-text="fileName ? 'Alterar ficheiro' : 'Escolher ficheiro'"></span>
+                            <input type="file" x-on:change="prepareAndUpload($event)" x-bind:disabled="receiptBusy" accept=".pdf,image/jpeg,image/png,image/webp" aria-label="Selecionar ficheiro da fatura" class="sr-only" />
+                        </label>
                         <div x-show="previewUrl" x-cloak class="mt-4 flex flex-col items-center gap-2">
                             <img x-bind:src="previewUrl" alt="Pré-visualização da fatura" class="max-h-56 max-w-full rounded-xl border border-zinc-200 dark:border-zinc-700 object-contain shadow-lg" />
                             <span class="max-w-full truncate text-[10px] font-bold text-zinc-600 dark:text-zinc-300" x-text="fileName"></span>
@@ -336,8 +334,6 @@
                             <div class="rounded-xl bg-red-50 px-6 py-4 text-xs font-black text-red-600 dark:bg-red-950/30">PDF selecionado</div>
                             <span class="max-w-full truncate text-[10px] font-bold text-zinc-600 dark:text-zinc-300" x-text="fileName"></span>
                         </div>
-                        <p x-show="!fileName" class="mt-3 text-xs font-bold text-zinc-500">Seleciona uma fotografia, imagem ou PDF da fatura</p>
-                        <p x-show="!fileName" class="mt-1 text-[10px] text-zinc-400">PDF, JPG, PNG ou WEBP · Máximo 20 MB</p>
                         <div x-show="receiptPreparing" x-cloak role="status" class="mt-3 text-xs font-bold text-brand-500">A preparar fotografia...</div>
                         <div x-show="receiptUploading" x-cloak role="status" class="mt-3 text-xs font-bold text-brand-500">A enviar ficheiro... <span x-text="uploadProgress + '%'"></span></div>
                         <div x-show="uploadSlow && receiptUploading" x-cloak role="alert" class="mt-3 text-xs font-bold text-amber-600">
