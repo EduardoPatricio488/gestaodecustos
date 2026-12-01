@@ -81,6 +81,8 @@ class ExpenseForm extends Component
             return;
         }
 
+        abort_if(auth()->user()->isViewer(), 403);
+
         $this->resetValidation();
         $this->amount = '';
         $this->description = '';

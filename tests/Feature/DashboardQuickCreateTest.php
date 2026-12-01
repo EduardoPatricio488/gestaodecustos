@@ -592,6 +592,45 @@ class DashboardQuickCreateTest extends TestCase
             ->assertDispatched('dashboard-expense-category-form-opened');
     }
 
+    public function test_direct_category_open_preserves_fields_date_and_authorization(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $category = $this->createCategory($user, $workspace, 'Transportes');
+        $category->fields()->create([
+            'label' => 'Matrícula',
+            'key' => 'matricula',
+            'type' => 'text',
+            'required' => true,
+            'order' => 1,
+        ]);
+        $hidden = $this->createCategory($user, $workspace, 'Categoria escondida');
+        $hidden->update(['hidden_from_sidebar' => true]);
+
+        Livewire::test(ExpenseForm::class, ['dashboardMode' => true])
+            ->call('openDashboardCategoryCreate', $category->id, '2026-11-13')
+            ->assertSet('category_id', $category->id)
+            ->assertSet('spent_at', '2026-11-13')
+            ->assertSee('Matrícula')
+            ->assertDispatched('dashboard-expense-category-form-opened')
+            ->set('amount', '25')
+            ->set('fieldValues.matricula', 'AA-00-AA')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('AA-00-AA', Expense::where('category_id', $category->id)->firstOrFail()->metadata['matricula']);
+
+        Livewire::test(ExpenseForm::class, ['dashboardMode' => true])
+            ->call('openDashboardCategoryCreate', $hidden->id)
+            ->assertNotFound();
+
+        $viewer = User::factory()->create(['current_workspace_id' => $workspace->id]);
+        $workspace->users()->attach($viewer->id, ['role' => 'viewer']);
+        $this->actingAs($viewer);
+        Livewire::test(ExpenseForm::class, ['dashboardMode' => true])
+            ->call('openDashboardCategoryCreate', $category->id)
+            ->assertForbidden();
+    }
+
     public function test_expense_scanner_shows_remaining_time_while_analysis_is_queued(): void
     {
         $this->signInWithWorkspace();

@@ -46,25 +46,28 @@
         <div x-show="formModal" x-cloak x-trap.inert.noscroll="formModal" x-on:keydown.escape.window="if (formModal) { formModal = false; $wire.cancel() }" aria-label="Dados da despesa" class="fixed inset-0 z-[71]" role="dialog" aria-modal="true" data-no-global-close>
             <div x-show="formModal" x-transition.opacity class="absolute inset-0 bg-black/70 backdrop-blur-md" x-on:click="formModal = false; $wire.cancel()"></div>
             <div x-show="formModal" x-transition class="absolute inset-0 flex items-center justify-center p-4 lg:left-64">
-            <div class="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl">
-                <div class="relative shrink-0 overflow-hidden bg-zinc-950 px-6 py-5">
+            <div class="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+                <div class="relative shrink-0 overflow-hidden bg-zinc-950 px-4 py-4 sm:px-6 sm:py-5">
                     <div class="absolute -right-16 -top-20 size-52 rounded-full blur-3xl opacity-20" style="background: {{ $category->color ?? '#6366f1' }}"></div>
-                    <div class="relative flex items-center justify-between gap-4">
-                        <div class="flex items-center gap-4 min-w-0">
-                            <div class="flex size-12 sm:size-14 shrink-0 items-center justify-center rounded-2xl shadow-xl" style="background: {{ $category->color ?? '#6366f1' }}; color: white"><flux:icon name="{{ $category->icon ?? 'tag' }}" class="size-6 sm:size-7" /></div>
-                            <div class="min-w-0"><p class="text-[9px] font-black uppercase tracking-[0.25em] text-brand-400">Nova despesa · {{ $category->name }}</p><h2 class="mt-1 text-lg sm:text-xl font-black uppercase italic tracking-tight text-white truncate">Dados da despesa</h2></div>
+                    <div class="relative flex items-start justify-between gap-2">
+                        <div class="flex min-w-0 items-center gap-3">
+                            <div class="flex size-10 shrink-0 items-center justify-center rounded-xl sm:size-12" style="background: {{ $category->color ?? '#6366f1' }}; color: white"><flux:icon name="{{ $category->icon ?? 'tag' }}" class="size-5 sm:size-6" /></div>
+                            <div class="min-w-0">
+                                <p class="break-words text-xs font-semibold text-brand-400">Nova despesa · {{ $category->name }}</p>
+                                <h2 class="mt-1 text-lg font-bold leading-tight text-white sm:text-xl">Dados da despesa</h2>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            @if(!$isEditing)<button type="button" x-on:click="formModal = false; categoryModal = true" class="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition" title="Alterar categoria" aria-label="Alterar categoria"><flux:icon name="arrow-path" class="size-5" /></button>@endif
-                            <button type="button" x-on:click="formModal = false; $wire.cancel()" aria-label="Fechar modal" title="Fechar" class="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition"><flux:icon name="x-mark" class="size-5" /></button>
+                        <div class="flex shrink-0 items-center">
+                            @if(!$isEditing)<button type="button" x-on:click="formModal = false; categoryModal = true" class="flex size-11 items-center justify-center rounded-xl text-zinc-300 transition hover:bg-white/10 hover:text-white" title="Alterar categoria" aria-label="Alterar categoria"><flux:icon name="arrow-path" class="size-5" /></button>@endif
+                            <button type="button" x-on:click="formModal = false; $wire.cancel()" aria-label="Fechar modal" title="Fechar" class="flex size-11 items-center justify-center rounded-xl text-zinc-300 transition hover:bg-white/10 hover:text-white"><flux:icon name="x-mark" class="size-5" /></button>
                         </div>
                     </div>
                 </div>
 
-                <form wire:submit="save" class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6 space-y-7">
+                <form wire:submit="save" class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-6">
                     {{-- CAMPOS BASE --}}
                     <section>
-                        <div class="flex items-center gap-3 mb-4"><div class="p-2 rounded-lg bg-brand-500/10 text-brand-600"><flux:icon name="banknotes" class="size-4" /></div><h3 class="text-[10px] font-black uppercase tracking-[0.2em] italic text-zinc-700 dark:text-zinc-300">Informação principal</h3></div>
+                        <div class="mb-4 flex items-center gap-3"><div class="rounded-lg bg-brand-500/10 p-2 text-brand-600"><flux:icon name="banknotes" class="size-4" /></div><h3 class="text-sm font-bold text-zinc-700 dark:text-zinc-300">Informação principal</h3></div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div class="space-y-2"><flux:label class="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Valor (€) *</flux:label><flux:input wire:model="amount" type="text" inputmode="decimal" aria-label="Valor em euros" required placeholder="0,00" icon="currency-euro" class="h-13 rounded-2xl font-black text-lg !bg-zinc-50 dark:!bg-zinc-950 border-none shadow-inner" />@error('amount')<p class="text-[9px] font-bold uppercase text-red-500 px-2">{{ $message }}</p>@enderror</div>
                             <div class="space-y-2"><flux:label class="text-[9px] font-black uppercase tracking-widest text-zinc-400 ml-1">Data *</flux:label><flux:input wire:model="spent_at" type="date" aria-label="Data" required class="h-13 rounded-2xl font-bold !bg-zinc-50 dark:!bg-zinc-950 border-none shadow-inner" />@error('spent_at')<p class="text-[9px] font-bold uppercase text-red-500 px-2">{{ $message }}</p>@enderror</div>
@@ -94,9 +97,12 @@
                         </section>
                     @endif
 
-                    <div class="flex flex-col-reverse sm:flex-row gap-3 pt-5 border-t border-zinc-100 dark:border-zinc-800">
-                        <flux:button type="button" variant="ghost" x-on:click="formModal = false; $wire.cancel()" class="flex-1 h-13 rounded-2xl font-black uppercase tracking-widest text-[9px]">Cancelar</flux:button>
-                        <flux:button type="submit" variant="primary" wire:target="save" class="flex-1 h-13 rounded-2xl font-black uppercase tracking-widest text-[9px] shadow-xl shadow-brand-500/20"><span wire:loading.remove wire:target="save">{{ $isEditing ? 'Guardar alterações' : 'Registar despesa' }}</span><span wire:loading wire:target="save" class="flex items-center justify-center gap-2"><flux:icon name="arrow-path" class="size-4 animate-spin" /> A processar...</span></flux:button>
+                    <div class="flex flex-col-reverse gap-3 border-t border-zinc-100 pt-4 dark:border-zinc-800 sm:flex-row">
+                        <button type="button" x-on:click="formModal = false; $wire.cancel()" class="min-h-12 flex-1 rounded-xl border border-zinc-200 px-4 py-3 text-sm font-bold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">Cancelar</button>
+                        <button type="submit" wire:loading.attr="disabled" wire:target="save" class="inline-flex min-h-12 flex-1 items-center justify-center rounded-xl bg-brand-600 px-4 py-3 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50">
+                            <span wire:loading.remove wire:target="save">{{ $isEditing ? 'Guardar alterações' : 'Registar despesa' }}</span>
+                            <span wire:loading wire:target="save">A processar...</span>
+                        </button>
                     </div>
                 </form>
             </div>

@@ -288,3 +288,49 @@ test('the preloaded mobile expense opens without a form-loading request', async 
     assert.deepEqual(calls, ['open-mobile-expense-picker']);
     assert.equal(component.loading, null);
 });
+
+test('category selection sends one request to the expense form and retains the calendar date', async () => {
+    const method = view.match(/async openCategoryForm\(categoryId, name\) \{[\s\S]*?\n            \},/)[0].slice(0, -1);
+    const calls = [];
+    let finish;
+    const form = {
+        openDashboardCategoryCreate(id, date) {
+            calls.push([id, date]);
+            return new Promise(resolve => { finish = resolve; });
+        },
+    };
+    const $wire = {
+        calendarCreateDate: '2026-11-13',
+        $set: (...args) => calls.push(args),
+    };
+    const component = vm.runInNewContext(`({ ${method} })`, {
+        Livewire: { getByName: () => [form] },
+        $wire,
+        $dispatch: () => { throw new Error('unexpected error'); },
+        console,
+    });
+    component.categoryLoading = null;
+    const opening = component.openCategoryForm(7, 'Transportes');
+    assert.equal(component.categoryLoading, 'Transportes');
+    await component.openCategoryForm(8, 'Outra');
+    assert.deepEqual(calls, [[7, '2026-11-13']]);
+    finish();
+    await opening;
+    assert.equal(component.categoryLoading, null);
+    assert.deepEqual(calls, [[7, '2026-11-13'], ['calendarCreateDate', null, false]]);
+});
+
+test('a failed category selection keeps the date and reports the error', async () => {
+    const method = view.match(/async openCategoryForm\(categoryId, name\) \{[\s\S]*?\n            \},/)[0].slice(0, -1);
+    const notices = [];
+    const component = vm.runInNewContext(`({ ${method} })`, {
+        Livewire: { getByName: () => [] },
+        $wire: { calendarCreateDate: '2026-11-13', $set: () => { throw new Error('unexpected reset'); } },
+        $dispatch: (event, detail) => notices.push([event, detail.variant]),
+        console: { error() {} },
+    });
+    component.categoryLoading = null;
+    await component.openCategoryForm(7, 'Transportes');
+    assert.equal(component.categoryLoading, null);
+    assert.deepEqual(notices, [['toast', 'error']]);
+});
