@@ -55,15 +55,25 @@ class HubStore extends Component
         $this->activeTab = $tab;
     }
 
-    public function updatedSearch(): void {}
+    public function updatedSearch(): void
+    {
+    }
 
-    public function updatedPriceMin(): void {}
+    public function updatedPriceMin(): void
+    {
+    }
 
-    public function updatedPriceMax(): void {}
+    public function updatedPriceMax(): void
+    {
+    }
 
-    public function updatedSortBy(): void {}
+    public function updatedSortBy(): void
+    {
+    }
 
-    public function updatedOnlyFeatured(): void {}
+    public function updatedOnlyFeatured(): void
+    {
+    }
 
     public function clearFilters(): void
     {

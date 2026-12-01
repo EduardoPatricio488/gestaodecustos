@@ -184,7 +184,6 @@ Route::get('/sitemap.xml', function () {
 
 Route::view('/llms.txt', 'seo.llms')->name('seo.llms');
 
-
 Route::get('/', function (Request $request) {
     $isMobileDevice = preg_match('/Android|iPhone|iPad|iPod|Mobile|Windows Phone|webOS/i', $request->userAgent() ?? '') === 1;
 

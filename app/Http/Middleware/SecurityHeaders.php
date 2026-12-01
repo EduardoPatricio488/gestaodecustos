@@ -33,11 +33,11 @@ class SecurityHeaders
             "frame-ancestors 'self'",
             "form-action 'self' https:",
             "img-src 'self' data: blob: https:",
-            "font-src 'self' data: https:" . $viteDevSources,
-            "style-src 'self' 'unsafe-inline' https:" . $viteDevSources,
+            "font-src 'self' data: https:".$viteDevSources,
+            "style-src 'self' 'unsafe-inline' https:".$viteDevSources,
             // 'unsafe-eval' é necessário para o Alpine (Livewire 3 / Flux) avaliar x-data, x-show, @click
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:" . $viteDevSources,
-            "connect-src 'self' https: wss:" . $viteDevConnections,
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https:".$viteDevSources,
+            "connect-src 'self' https: wss:".$viteDevConnections,
             "frame-src 'self' https:",
         ]));
 

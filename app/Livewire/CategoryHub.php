@@ -120,7 +120,9 @@ class CategoryHub extends Component
         $this->resetValidation('document');
         $this->scanError = '';
         $this->scanSuccess = false;
-        if (! $this->document) return;
+        if (! $this->document) {
+            return;
+        }
         try {
             $this->validate(['document' => 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:20480']);
             $this->scanReceiptWithAI();
@@ -208,7 +210,9 @@ class CategoryHub extends Component
         if (request()->boolean('open_scan_review') && is_array($pendingScan)) {
             $result = $pendingScan['data'] ?? $pendingScan;
             $toNumber = static function ($value): ?float {
-                if ($value === null || $value === '') return null;
+                if ($value === null || $value === '') {
+                    return null;
+                }
                 if (is_string($value)) {
                     $value = str_replace([' ', "\u{00A0}", '€'], '', $value);
                     if (preg_match('/^\d{1,3}(\.\d{3})+(,\d+)?$/', $value)) {
@@ -464,7 +468,9 @@ class CategoryHub extends Component
     // ─────────────────────────────────────────────────────────────────
     public function scanReceiptWithAI(): void
     {
-        if ($this->isScanning) return;
+        if ($this->isScanning) {
+            return;
+        }
 
         $this->scanSuccess = false;
         $this->scanError = '';
@@ -494,7 +500,9 @@ class CategoryHub extends Component
             );
 
             $toNumber = static function ($value): ?float {
-                if ($value === null || $value === '') return null;
+                if ($value === null || $value === '') {
+                    return null;
+                }
                 if (is_string($value)) {
                     $value = str_replace([' ', "\u{00A0}", '€'], '', trim($value));
                     if (preg_match('/^\\d{1,3}(\\.\\d{3})+(,\\d+)?$/', $value)) {
@@ -507,8 +515,12 @@ class CategoryHub extends Component
             };
 
             $amount = $toNumber($result['amount'] ?? null);
-            if ($amount !== null) $this->amount = $amount;
-            if (! empty($result['date'])) $this->spent_at = $result['date'];
+            if ($amount !== null) {
+                $this->amount = $amount;
+            }
+            if (! empty($result['date'])) {
+                $this->spent_at = $result['date'];
+            }
 
             $store = trim((string) ($result['store'] ?? ''));
             $description = trim((string) ($result['description'] ?? ''));
@@ -529,7 +541,9 @@ class CategoryHub extends Component
                         : trim((string) $value);
                 }
             }
-            if ($store !== '') $this->meta['local'] = $store;
+            if ($store !== '') {
+                $this->meta['local'] = $store;
+            }
             if (blank($this->meta['item_name'] ?? null) && $description !== '') {
                 $this->meta['item_name'] = $description;
             }

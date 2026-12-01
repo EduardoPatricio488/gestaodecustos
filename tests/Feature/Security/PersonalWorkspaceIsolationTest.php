@@ -352,7 +352,6 @@ test('personal workspace isolation still works when an attacker belongs to the s
         ->and(financeBotTool('list_reminders')['items'][0]['title'])->toBe('SEGREDO LEMBRETE B');
 });
 
-
 test('personal finance pages do not render another users records from the same workspace', function () {
     $data = personalIsolationFixture();
 

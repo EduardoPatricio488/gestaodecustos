@@ -14,8 +14,8 @@ use Livewire\WithPagination;
 #[Layout('components.layouts.app')]
 class Expenses extends Component
 {
-    use WithPagination;
     use WithFileUploads;
+    use WithPagination;
 
     public string $search = '';
 
@@ -71,7 +71,9 @@ class Expenses extends Component
 
     public function scanInvoiceAndDetectCategory(): void
     {
-        if ($this->isScanningInvoice) return;
+        if ($this->isScanningInvoice) {
+            return;
+        }
 
         if (auth()->user()->isViewer()) {
             $this->scannerError = 'Apenas utilizadores com permissões de edição podem criar despesas.';

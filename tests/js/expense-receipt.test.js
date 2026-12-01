@@ -244,25 +244,47 @@ test('pull-to-refresh does not reload the mobile page while the expense modal is
     assert.equal(reloads, 1);
 });
 
-test('opening the expense scanner starts the quota request without waiting for it', () => {
-    const handler = view.match(/x-on:open-expense-category-picker\.window="([^"]+)"/)[1];
-    const window = {};
+test('opening the expense scanner does not wait for the quota request', () => {
+    for (const event of ['open-expense-category-picker', 'open-mobile-expense-picker']) {
+        const handler = view.match(new RegExp(`x-on:${event}\\.window="([^"]+)"`))[1];
+        const window = {};
+        const calls = [];
+        const $wire = {
+            openRouterQuota: null,
+            refreshOpenRouterQuota(force) {
+                assert.equal(context.open, true);
+                calls.push(force);
+                return new Promise(() => {});
+            },
+        };
+        const context = { window, $wire, open: false, activeTab: 'category' };
+        vm.runInNewContext(handler, context);
+        assert.equal(context.open, true);
+        assert.equal(context.activeTab, 'scanner');
+        assert.deepEqual(calls, [false]);
+
+        $wire.openRouterQuota = { available: true };
+        vm.runInNewContext(handler, context);
+        assert.deepEqual(calls, [false, false]);
+    }
+});
+
+test('the preloaded mobile expense opens without a form-loading request', async () => {
+    const mobileView = readFileSync(new URL('../../resources/views/livewire/mobile-quick-actions.blade.php', import.meta.url), 'utf8');
+    const method = mobileView.match(/async openAction\(\{ action, label \}\) \{[\s\S]*?\n        \}/)[0];
     const calls = [];
     const $wire = {
-        openRouterQuota: null,
-        refreshOpenRouterQuota(force) {
-            assert.equal(context.open, true);
-            calls.push(force);
-            return new Promise(() => {});
-        },
+        loaded: { expense: true },
+        loadAction: () => { throw new Error('unexpected form-loading request'); },
     };
-    const context = { window, $wire, open: false, activeTab: 'category' };
-    vm.runInNewContext(handler, context);
-    assert.equal(context.open, true);
-    assert.equal(context.activeTab, 'scanner');
-    assert.deepEqual(calls, [false]);
+    const component = vm.runInNewContext(`({ ${method} })`, {
+        $wire,
+        $dispatch: (event) => calls.push(event),
+    });
+    component.actions = { expense: ['expense', 'open-mobile-expense-picker'] };
+    component.loading = null;
 
-    $wire.openRouterQuota = { available: true };
-    vm.runInNewContext(handler, context);
-    assert.deepEqual(calls, [false, false]);
+    await component.openAction({ action: 'expense', label: 'Nova despesa' });
+    assert.deepEqual(calls, ['open-mobile-expense-picker']);
+    assert.equal(component.loading, null);
 });

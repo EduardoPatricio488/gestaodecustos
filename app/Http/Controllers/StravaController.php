@@ -9,7 +9,9 @@ use Illuminate\Support\Facades\Auth;
 
 class StravaController extends Controller
 {
-    public function __construct(private StravaService $strava) {}
+    public function __construct(private StravaService $strava)
+    {
+    }
 
     /**
      * Redireciona para a página de autorização do Strava.

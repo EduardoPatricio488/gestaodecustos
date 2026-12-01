@@ -424,7 +424,6 @@ class InvestmentsHub extends Component
         $this->dispatch('companyAnalyzed', $analysis);
     }
 
-
     /**
      * Gera uma leitura global da carteira e da capacidade financeira do utilizador.
      * A análise usa apenas movimentos e posições existentes no workspace.
@@ -639,7 +638,7 @@ class InvestmentsHub extends Component
                         }
                     }
 
-                    return trim(implode("\\n", $parts));
+                    return trim(implode('\\n', $parts));
                 }
 
                 return '';
@@ -1383,10 +1382,10 @@ class InvestmentsHub extends Component
             ->get(['id', 'created_at', 'model']);
 
         return view('livewire.investments-hub', ['bankAccounts' => $bankAccounts, 'myAssets' => $myAssets, 'totalInvested' => $totalInvested, 'currentValue' => $displayValue, 'totalProfit' => $displayProfit, 'totalPnlPct' => $totalPnlPct, 'composition' => $composition, 'bestPerformer' => $myAssets->sortByDesc('pnl_percent')->first(), 'worstPerformer' => $myAssets->sortBy('pnl_percent')->first(), 'highestExposure' => $myAssets->sortByDesc('current_value')->first(), 'marketData' => $this->buildMarketTicker(), 'estimatedTax' => $totalEstimatedTax, 'recentIncomes' => InvestmentIncome::where('workspace_id', Auth::user()->current_workspace_id)
-                ->when($isPersonalWorkspace, fn ($q) => $q->where('user_id', $user->id))
-                ->with('investment')->latest('reference_date')->take(10)->get(), 'totalIncomeNet' => InvestmentIncome::where('workspace_id', Auth::user()->current_workspace_id)
-                ->when($isPersonalWorkspace, fn ($q) => $q->where('user_id', $user->id))
-                ->sum('net_amount'), 'companyAnalysis' => $this->companyAnalysis, 'advisorData' => $advisorData, 'portfolioAdvisorAnalysis' => $this->portfolioAdvisorAnalysis, 'portfolioAnalysisHistory' => $portfolioAnalysisHistory, 'portfolioAnalysisDate' => $this->portfolioAnalysisDate, 'selectedPortfolioAnalysisId' => $this->selectedPortfolioAnalysisId, 'tab' => $this->tab]);
+            ->when($isPersonalWorkspace, fn ($q) => $q->where('user_id', $user->id))
+            ->with('investment')->latest('reference_date')->take(10)->get(), 'totalIncomeNet' => InvestmentIncome::where('workspace_id', Auth::user()->current_workspace_id)
+            ->when($isPersonalWorkspace, fn ($q) => $q->where('user_id', $user->id))
+            ->sum('net_amount'), 'companyAnalysis' => $this->companyAnalysis, 'advisorData' => $advisorData, 'portfolioAdvisorAnalysis' => $this->portfolioAdvisorAnalysis, 'portfolioAnalysisHistory' => $portfolioAnalysisHistory, 'portfolioAnalysisDate' => $this->portfolioAnalysisDate, 'selectedPortfolioAnalysisId' => $this->selectedPortfolioAnalysisId, 'tab' => $this->tab]);
     }
 
     private function buildMarketTicker(): array

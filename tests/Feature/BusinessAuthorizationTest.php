@@ -136,7 +136,6 @@ class BusinessAuthorizationTest extends TestCase
         $this->get(route('export.business'))->assertForbidden();
     }
 
-
     public function test_business_viewer_cannot_manage_documents_or_approve_expenses(): void
     {
         $owner = User::factory()->create();

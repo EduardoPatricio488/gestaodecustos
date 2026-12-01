@@ -60,13 +60,40 @@ class Expense extends Model
         });
     }
 
-    public function user(): BelongsTo { return $this->belongsTo(User::class); }
-    public function project(): BelongsTo { return $this->belongsTo(Project::class); }
-    public function task(): BelongsTo { return $this->belongsTo(Task::class); }
-    public function category(): BelongsTo { return $this->belongsTo(Category::class); }
-    public function bankAccount(): BelongsTo { return $this->belongsTo(BankAccount::class); }
-    public function supplier(): BelongsTo { return $this->belongsTo(Supplier::class); }
-    public function costCenter(): BelongsTo { return $this->belongsTo(CostCenter::class); }
-    public function payments(): HasMany { return $this->hasMany(PaymentAllocation::class); }
-    public function getOutstandingAmountAttribute(): float { return max(0, round((float) $this->amount - (float) $this->amount_paid, 2)); }
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+    public function task(): BelongsTo
+    {
+        return $this->belongsTo(Task::class);
+    }
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(Category::class);
+    }
+    public function bankAccount(): BelongsTo
+    {
+        return $this->belongsTo(BankAccount::class);
+    }
+    public function supplier(): BelongsTo
+    {
+        return $this->belongsTo(Supplier::class);
+    }
+    public function costCenter(): BelongsTo
+    {
+        return $this->belongsTo(CostCenter::class);
+    }
+    public function payments(): HasMany
+    {
+        return $this->hasMany(PaymentAllocation::class);
+    }
+    public function getOutstandingAmountAttribute(): float
+    {
+        return max(0, round((float) $this->amount - (float) $this->amount_paid, 2));
+    }
 }

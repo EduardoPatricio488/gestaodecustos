@@ -124,7 +124,9 @@ class PersonalCalendar extends Component
     }
 
     #[On('dashboard-record-created')]
-    public function refreshCalendarAfterCreate(): void {}
+    public function refreshCalendarAfterCreate(): void
+    {
+    }
 
     public function beginEditEvent(string $eventKey): void
     {
@@ -1573,15 +1575,14 @@ class PersonalCalendar extends Component
             ->all();
 
         return $this->dayEvents
-            ->map(fn ($events) => $events->filter(fn (array $event): bool =>
-                (empty($this->activeFilters) || in_array(
-                    ($event['calendar_icon'] ?? '').'|'.($event['color'] === 'text-emerald-600' ? 'text-emerald-500' : $event['color']),
-                    $allowedIndicators,
-                    true,
-                ))
+            ->map(fn ($events) => $events->filter(fn (array $event): bool => (empty($this->activeFilters) || in_array(
+                ($event['calendar_icon'] ?? '').'|'.($event['color'] === 'text-emerald-600' ? 'text-emerald-500' : $event['color']),
+                $allowedIndicators,
+                true,
+            ))
                 && ($search === ''
-                    || mb_stripos($event['label'], $search) !== false
-                    || mb_stripos($event['meta'] ?? '', $search) !== false)))
+                || mb_stripos($event['label'], $search) !== false
+                || mb_stripos($event['meta'] ?? '', $search) !== false)))
             ->filter(fn ($events) => $events->isNotEmpty());
     }
 
@@ -1684,8 +1685,7 @@ class PersonalCalendar extends Component
         $confirmedIncome += $events->where('subtype', 'meal_allowance')
             ->where('confirmed', true)
             ->sum('amount');
-        $pendingIncome = $events->filter(fn (array $event): bool =>
-            (($event['type'] === 'income') && $event['date'] > $today)
+        $pendingIncome = $events->filter(fn (array $event): bool => (($event['type'] === 'income') && $event['date'] > $today)
                 || ($event['subtype'] ?? null) === 'recurring_income')
             ->sum('amount');
         $pendingIncome += $events->where('subtype', 'payday')
@@ -1887,8 +1887,7 @@ class PersonalCalendar extends Component
     {
         $paidSalaryEvents = $events
             ->where('subtype', 'salary_payment');
-        $incomeEvents = $events->filter(fn (array $event): bool =>
-            $event['type'] === 'income'
+        $incomeEvents = $events->filter(fn (array $event): bool => $event['type'] === 'income'
                 || in_array($event['subtype'] ?? null, ['salary_projection', 'meal_allowance', 'recurring_income'], true)
                 || ($event['type'] === 'debt' && ($event['debt_direction'] ?? null) === 'owed'));
         $paidSalaryTotal = $paidSalaryEvents
@@ -1901,8 +1900,7 @@ class PersonalCalendar extends Component
 
                 return (float) ($firstEvent['salary_payment_total'] ?? $paymentEvents->sum('amount')) + $overrideDelta;
             });
-        $outflows = $events->filter(fn (array $event): bool =>
-            $event['type'] === 'expense'
+        $outflows = $events->filter(fn (array $event): bool => $event['type'] === 'expense'
                 || ($event['type'] === 'subscription' && ($event['schedule_known'] ?? true))
                 || ($event['type'] === 'debt' && ($event['debt_direction'] ?? null) === 'owe'));
         $received = round(
@@ -1916,8 +1914,7 @@ class PersonalCalendar extends Component
             'received' => $received,
             'spent' => $spent,
             'balance' => round($received - $spent, 2),
-            'has_unknown_subscriptions' => $events->contains(fn (array $event): bool =>
-                $event['type'] === 'subscription' && ! ($event['schedule_known'] ?? true)),
+            'has_unknown_subscriptions' => $events->contains(fn (array $event): bool => $event['type'] === 'subscription' && ! ($event['schedule_known'] ?? true)),
             'largest_expense' => $largestExpense ? [
                 'label' => $largestExpense['label'],
                 'amount' => (float) $largestExpense['amount'],

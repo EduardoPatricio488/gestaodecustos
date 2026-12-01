@@ -463,7 +463,6 @@ class XtbInvestmentImportHub extends Component
         }
     }
 
-
     public function analyzeAforroNetFile(): void
     {
         $this->authorizeImport();
@@ -848,10 +847,10 @@ class XtbInvestmentImportHub extends Component
             $upper = mb_strtoupper(Str::ascii($candidate));
             $compact = trim(preg_replace('/\\s+/', ' ', preg_replace('/[^A-Z0-9]+/', ' ', $upper)));
             $diagnosticParts[] = ($candidateSources[$index] ?? 'Leitor')
-                . ':AFORRO='.(str_contains($compact, 'AFORRO') ? 'sim' : 'nao')
-                . ',CAF='.(preg_match('/\\bCAF\\b/', $compact) ? 'sim' : 'nao')
-                . ',SERIE_E='.(preg_match('/\\bSERIE\\s*E\\b/', $compact) ? 'sim' : 'nao')
-                . ',SERIE_DETETADA='.($this->detectAforroNetSeries($candidate) ?? 'nao');
+                .':AFORRO='.(str_contains($compact, 'AFORRO') ? 'sim' : 'nao')
+                .',CAF='.(preg_match('/\\bCAF\\b/', $compact) ? 'sim' : 'nao')
+                .',SERIE_E='.(preg_match('/\\bSERIE\\s*E\\b/', $compact) ? 'sim' : 'nao')
+                .',SERIE_DETETADA='.($this->detectAforroNetSeries($candidate) ?? 'nao');
         }
         $this->aforroNetDiagnostic = 'Leitores: '.implode(' | ', $diagnosticParts)
             .'. Selecionado: '.($candidateSources[array_search($bestText, $candidates, true)] ?? 'desconhecido')
@@ -909,7 +908,7 @@ class XtbInvestmentImportHub extends Component
             getenv('ProgramFiles') ?: 'C:\\Program Files',
             getenv('ProgramFiles(x86)') ?: 'C:\\Program Files (x86)',
             $localAppData ? $localAppData.'\\Microsoft\\WinGet\\Packages' : null,
-            getenv('ProgramData') ? getenv('ProgramData'). '\\chocolatey\\bin' : null,
+            getenv('ProgramData') ? getenv('ProgramData').'\\chocolatey\\bin' : null,
         ]);
 
         foreach ($roots as $root) {

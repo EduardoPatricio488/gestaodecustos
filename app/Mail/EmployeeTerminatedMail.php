@@ -12,7 +12,9 @@ class EmployeeTerminatedMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public $name, public $companyName) {}
+    public function __construct(public $name, public $companyName)
+    {
+    }
 
     public function envelope(): Envelope
     {

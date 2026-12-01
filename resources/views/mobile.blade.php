@@ -83,6 +83,7 @@
             'calendar' => ['route' => 'hub.calendar', 'icon' => 'calendar-days', 'detail' => 'Ver agenda', 'color' => 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'],
             'connect' => ['route' => 'social.hub', 'icon' => 'users', 'detail' => 'Comunidade e partilha', 'color' => 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200'],
         ];
+        $disabledShortcuts = ['bank', 'fitness', 'calendar', 'connect'];
         $visibleShortcuts = collect($shortcuts)
             ->filter(fn ($shortcut, $key) => $shortcut['enabled'] && (! $user->isViewer() || isset($shortcutDetails[$key]['route'])))
             ->sortBy('order');
@@ -138,7 +139,9 @@
                         @continue
                     @endif
                     @php($detail = $shortcutDetails[$key])
-                    @if(isset($detail['route']))
+                    @if(in_array($key, $disabledShortcuts, true))
+                        <button type="button" data-shortcut="{{ $key }}" disabled class="{{ $cardClass }} cursor-not-allowed opacity-60">
+                    @elseif(isset($detail['route']))
                         <a href="{{ route($detail['route']) }}" class="{{ $cardClass }}">
                     @else
                         <button
@@ -157,9 +160,9 @@
                         </span>
                         <span class="min-w-0 break-words">
                             <span class="block text-sm font-bold leading-snug">{{ $shortcut['label'] }}</span>
-                            <span class="mt-0.5 block text-xs leading-snug text-zinc-600 dark:text-zinc-300">{{ $detail['detail'] }}</span>
+                            <span class="mt-0.5 block text-xs leading-snug text-zinc-600 dark:text-zinc-300">{{ in_array($key, $disabledShortcuts, true) ? 'Indisponível no acesso móvel' : $detail['detail'] }}</span>
                         </span>
-                    @if(isset($detail['route']))
+                    @if(isset($detail['route']) && ! in_array($key, $disabledShortcuts, true))
                         </a>
                     @else
                         </button>

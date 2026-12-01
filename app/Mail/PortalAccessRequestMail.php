@@ -18,7 +18,8 @@ class PortalAccessRequestMail extends Mailable implements ShouldQueue
     public function __construct(
         public Workspace $workspace,
         public PortalAccessRequest $request,
-    ) {}
+    ) {
+    }
 
     public function envelope(): Envelope
     {

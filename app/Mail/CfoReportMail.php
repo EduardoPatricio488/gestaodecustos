@@ -13,7 +13,9 @@ class CfoReportMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public User $user, public string $analysis, public array $stats) {}
+    public function __construct(public User $user, public string $analysis, public array $stats)
+    {
+    }
 
     public function envelope(): Envelope
     {

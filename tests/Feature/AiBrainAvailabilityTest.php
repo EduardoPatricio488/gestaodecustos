@@ -669,10 +669,10 @@ class AiBrainAvailabilityTest extends TestCase
                 "**O que aconselho**\n- Confirma",
             ],
             [
-                "**Resultados:** - Os registos disponíveis permitem uma análise inicial prudente.",
-                "### Cenários: - A evolução",
+                '**Resultados:** - Os registos disponíveis permitem uma análise inicial prudente.',
+                '### Cenários: - A evolução',
                 '5. Pontos fracos',
-                "* **O que ele aconselha:** - Confirma",
+                '* **O que ele aconselha:** - Confirma',
             ],
             $report,
         );
@@ -866,7 +866,7 @@ class AiBrainAvailabilityTest extends TestCase
             $references = json_decode(substr($prompt, strrpos($prompt, "\n\n[") + 2), true, 512, JSON_THROW_ON_ERROR);
             $amount = collect($references)->firstWhere('campo', 'recorded_expenses_through_today');
             $percent = collect($references)->firstWhere('campo', 'investment_profit_loss_percent');
-            $report = $this->exampleReport()."\n- Despesas: ".$amount['marcador'].". Valorização: ".$percent['marcador'].'.';
+            $report = $this->exampleReport()."\n- Despesas: ".$amount['marcador'].'. Valorização: '.$percent['marcador'].'.';
 
             return Http::response(['choices' => [['finish_reason' => 'stop', 'message' => ['content' => $report]]]]);
         }]);

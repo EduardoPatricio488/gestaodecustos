@@ -19,7 +19,8 @@ class SupplierPortalAccessMail extends Mailable
         public Workspace $workspace,
         public string $token,
         public string $portalUrl,
-    ) {}
+    ) {
+    }
 
     public function envelope(): Envelope
     {

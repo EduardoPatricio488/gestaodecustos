@@ -247,60 +247,60 @@ class Dashboard extends Component
     private function fetchMarketPrices(): array
     {
         $result = [];
-            try {
-                $responses = Http::pool(function (Pool $pool) {
-                    return [
-                        'crypto' => $pool->as('crypto')->connectTimeout(3)->timeout(6)->get('https://api.coingecko.com/api/v3/simple/price', [
-                            'ids' => 'bitcoin,ethereum,solana,binancecoin,ripple,cardano,avalanche-2,polkadot,chainlink,dogecoin,matic-network,uniswap',
-                            'vs_currencies' => 'eur',
-                            'include_24hr_change' => 'true',
-                        ]),
-                        'stocks' => $pool->as('stocks')->connectTimeout(1)->timeout(2)->withHeaders(['User-Agent' => 'Mozilla/5.0'])->get('https://query1.finance.yahoo.com/v7/finance/quote', [
-                            'symbols' => 'NVDA,AAPL,MSFT,AMZN,GOOGL,META,TSLA,NFLX,AMD,TSM,SPY,QQQ,VTI,VOO,IUSA.L,CSPX.L,VWCE.DE,GC=F,CL=F',
-                            'lang' => 'en-US',
-                        ]),
-                    ];
-                });
+        try {
+            $responses = Http::pool(function (Pool $pool) {
+                return [
+                    'crypto' => $pool->as('crypto')->connectTimeout(3)->timeout(6)->get('https://api.coingecko.com/api/v3/simple/price', [
+                        'ids' => 'bitcoin,ethereum,solana,binancecoin,ripple,cardano,avalanche-2,polkadot,chainlink,dogecoin,matic-network,uniswap',
+                        'vs_currencies' => 'eur',
+                        'include_24hr_change' => 'true',
+                    ]),
+                    'stocks' => $pool->as('stocks')->connectTimeout(1)->timeout(2)->withHeaders(['User-Agent' => 'Mozilla/5.0'])->get('https://query1.finance.yahoo.com/v7/finance/quote', [
+                        'symbols' => 'NVDA,AAPL,MSFT,AMZN,GOOGL,META,TSLA,NFLX,AMD,TSM,SPY,QQQ,VTI,VOO,IUSA.L,CSPX.L,VWCE.DE,GC=F,CL=F',
+                        'lang' => 'en-US',
+                    ]),
+                ];
+            });
 
-                $crypto = $responses['crypto'];
-                if ($crypto->successful()) {
-                    $data = $crypto->json();
-                    $map = [
-                        'BTC' => 'bitcoin', 'ETH' => 'ethereum', 'SOL' => 'solana', 'BNB' => 'binancecoin',
-                        'XRP' => 'ripple', 'ADA' => 'cardano', 'AVAX' => 'avalanche-2', 'DOT' => 'polkadot',
-                        'LINK' => 'chainlink', 'DOGE' => 'dogecoin', 'MATIC' => 'polygon-ecosystem-token', 'UNI' => 'uniswap',
-                    ];
-                    foreach ($map as $symbol => $id) {
-                        if (isset($data[$id])) {
-                            $result[$symbol] = [
-                                'price' => $data[$id]['eur'],
-                                'change' => round($data[$id]['eur_24h_change'] ?? 0, 2),
-                            ];
-                        }
-                    }
-                }
-
-                $stocks = $responses['stocks'];
-                if ($stocks->successful()) {
-                    $quotes = $stocks->json()['quoteResponse']['result'] ?? [];
-                    $nameMap = [
-                        'NVDA' => 'NVDA', 'AAPL' => 'AAPL', 'MSFT' => 'MSFT', 'AMZN' => 'AMZN', 'GOOGL' => 'GOOGL',
-                        'META' => 'META', 'TSLA' => 'TSLA', 'NFLX' => 'NFLX', 'AMD' => 'AMD', 'TSM' => 'TSM',
-                        'SPY' => 'SPY', 'QQQ' => 'QQQ', 'VTI' => 'VTI', 'VOO' => 'VOO', 'IUSA.L' => 'IUSA',
-                        'CSPX.L' => 'CSPX', 'VWCE.DE' => 'VWCE', 'GC=F' => 'GOLD', 'CL=F' => 'OIL',
-                    ];
-                    foreach ($quotes as $quote) {
-                        $sym = $quote['symbol'] ?? '';
-                        $key = $nameMap[$sym] ?? $sym;
-                        $result[$key] = [
-                            'price' => round($quote['regularMarketPrice'] ?? 0, 2),
-                            'change' => round($quote['regularMarketChangePercent'] ?? 0, 2),
+            $crypto = $responses['crypto'];
+            if ($crypto->successful()) {
+                $data = $crypto->json();
+                $map = [
+                    'BTC' => 'bitcoin', 'ETH' => 'ethereum', 'SOL' => 'solana', 'BNB' => 'binancecoin',
+                    'XRP' => 'ripple', 'ADA' => 'cardano', 'AVAX' => 'avalanche-2', 'DOT' => 'polkadot',
+                    'LINK' => 'chainlink', 'DOGE' => 'dogecoin', 'MATIC' => 'polygon-ecosystem-token', 'UNI' => 'uniswap',
+                ];
+                foreach ($map as $symbol => $id) {
+                    if (isset($data[$id])) {
+                        $result[$symbol] = [
+                            'price' => $data[$id]['eur'],
+                            'change' => round($data[$id]['eur_24h_change'] ?? 0, 2),
                         ];
                     }
                 }
-            } catch (\Throwable $e) {
-                Log::debug('Falha ao atualizar preços de mercado no dashboard: '.$e->getMessage());
             }
+
+            $stocks = $responses['stocks'];
+            if ($stocks->successful()) {
+                $quotes = $stocks->json()['quoteResponse']['result'] ?? [];
+                $nameMap = [
+                    'NVDA' => 'NVDA', 'AAPL' => 'AAPL', 'MSFT' => 'MSFT', 'AMZN' => 'AMZN', 'GOOGL' => 'GOOGL',
+                    'META' => 'META', 'TSLA' => 'TSLA', 'NFLX' => 'NFLX', 'AMD' => 'AMD', 'TSM' => 'TSM',
+                    'SPY' => 'SPY', 'QQQ' => 'QQQ', 'VTI' => 'VTI', 'VOO' => 'VOO', 'IUSA.L' => 'IUSA',
+                    'CSPX.L' => 'CSPX', 'VWCE.DE' => 'VWCE', 'GC=F' => 'GOLD', 'CL=F' => 'OIL',
+                ];
+                foreach ($quotes as $quote) {
+                    $sym = $quote['symbol'] ?? '';
+                    $key = $nameMap[$sym] ?? $sym;
+                    $result[$key] = [
+                        'price' => round($quote['regularMarketPrice'] ?? 0, 2),
+                        'change' => round($quote['regularMarketChangePercent'] ?? 0, 2),
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::debug('Falha ao atualizar preços de mercado no dashboard: '.$e->getMessage());
+        }
         return $result;
     }
 
@@ -539,63 +539,73 @@ class Dashboard extends Component
             [300, 1800],
             function () use ($currentWs, $user) {
                 $insights = [];
-            try {
-                $responses = Http::pool(function (Pool $pool) {
-                    return [
-                        'market' => $pool->as('market')->connectTimeout(1)->timeout(4)->get(
-                            'https://query1.finance.yahoo.com/v7/finance/quote',
-                            ['symbols' => '^GSPC,^IXIC,^GDAXI,^FCHI,^FTSE,GC=F,SI=F,PL=F,PA=F,CL=F,NG=F,CO1.F,^VIX,^BDI']
-                        ),
-                        'inflation' => $pool->as('inflation')->connectTimeout(1)->timeout(2)->get(
-                            'https://api.worldbank.org/v2/country/EU/indicator/FP.CPI.TOTL.ZG?format=json'
-                        ),
-                        'unemployment' => $pool->as('unemployment')->connectTimeout(1)->timeout(2)->get(
-                            'https://api.worldbank.org/v2/country/PRT/indicator/SL.UEM.TOTL.ZS?format=json'
-                        ),
-                        'fx' => $pool->as('fx')->connectTimeout(1)->timeout(1)->get(
-                            'https://api.exchangerate.host/latest?base=EUR'
-                        ),
-                        'weather' => $pool->as('weather')->connectTimeout(1)->timeout(2)->get(
-                            'https://api.open-meteo.com/v1/forecast?latitude=38.7&longitude=-9.1&current_weather=true'
-                        ),
-                    ];
-                });
+                try {
+                    $responses = Http::pool(function (Pool $pool) {
+                        return [
+                            'market' => $pool->as('market')->connectTimeout(1)->timeout(4)->get(
+                                'https://query1.finance.yahoo.com/v7/finance/quote',
+                                ['symbols' => '^GSPC,^IXIC,^GDAXI,^FCHI,^FTSE,GC=F,SI=F,PL=F,PA=F,CL=F,NG=F,CO1.F,^VIX,^BDI']
+                            ),
+                            'inflation' => $pool->as('inflation')->connectTimeout(1)->timeout(2)->get(
+                                'https://api.worldbank.org/v2/country/EU/indicator/FP.CPI.TOTL.ZG?format=json'
+                            ),
+                            'unemployment' => $pool->as('unemployment')->connectTimeout(1)->timeout(2)->get(
+                                'https://api.worldbank.org/v2/country/PRT/indicator/SL.UEM.TOTL.ZS?format=json'
+                            ),
+                            'fx' => $pool->as('fx')->connectTimeout(1)->timeout(1)->get(
+                                'https://api.exchangerate.host/latest?base=EUR'
+                            ),
+                            'weather' => $pool->as('weather')->connectTimeout(1)->timeout(2)->get(
+                                'https://api.open-meteo.com/v1/forecast?latitude=38.7&longitude=-9.1&current_weather=true'
+                            ),
+                        ];
+                    });
 
-                $marketQuotes = $responses['market']->json()['quoteResponse']['result'] ?? [];
-                $indexSymbols = ['^GSPC', '^IXIC', '^GDAXI', '^FCHI', '^FTSE'];
-                $metalSymbols = ['GC=F', 'SI=F', 'PL=F', 'PA=F'];
-                $energySymbols = ['CL=F', 'NG=F', 'CO1.F'];
+                    $marketQuotes = $responses['market']->json()['quoteResponse']['result'] ?? [];
+                    $indexSymbols = ['^GSPC', '^IXIC', '^GDAXI', '^FCHI', '^FTSE'];
+                    $metalSymbols = ['GC=F', 'SI=F', 'PL=F', 'PA=F'];
+                    $energySymbols = ['CL=F', 'NG=F', 'CO1.F'];
 
-                foreach ($marketQuotes as $quote) {
-                    $symbol = $quote['symbol'] ?? '';
-                    if (in_array($symbol, $indexSymbols, true)) {
-                        $insights[] = "ÍNDICE: ".($quote['shortName'] ?? $symbol).' '.number_format($quote['regularMarketPrice'] ?? 0, 2).' ('.number_format($quote['regularMarketChangePercent'] ?? 0, 2).'%)';
-                    } elseif (in_array($symbol, $metalSymbols, true)) {
-                        $insights[] = "METAIS: {$symbol} ".number_format($quote['regularMarketPrice'] ?? 0, 2).' ('.number_format($quote['regularMarketChangePercent'] ?? 0, 2).'%)';
-                    } elseif (in_array($symbol, $energySymbols, true)) {
-                        $insights[] = "ENERGIA: {$symbol} ".number_format($quote['regularMarketPrice'] ?? 0, 2).' ('.number_format($quote['regularMarketChangePercent'] ?? 0, 2).'%)';
+                    foreach ($marketQuotes as $quote) {
+                        $symbol = $quote['symbol'] ?? '';
+                        if (in_array($symbol, $indexSymbols, true)) {
+                            $insights[] = 'ÍNDICE: '.($quote['shortName'] ?? $symbol).' '.number_format($quote['regularMarketPrice'] ?? 0, 2).' ('.number_format($quote['regularMarketChangePercent'] ?? 0, 2).'%)';
+                        } elseif (in_array($symbol, $metalSymbols, true)) {
+                            $insights[] = "METAIS: {$symbol} ".number_format($quote['regularMarketPrice'] ?? 0, 2).' ('.number_format($quote['regularMarketChangePercent'] ?? 0, 2).'%)';
+                        } elseif (in_array($symbol, $energySymbols, true)) {
+                            $insights[] = "ENERGIA: {$symbol} ".number_format($quote['regularMarketPrice'] ?? 0, 2).' ('.number_format($quote['regularMarketChangePercent'] ?? 0, 2).'%)';
+                        }
                     }
+                    $inflation = $responses['inflation']->json();
+                    if (isset($inflation[1][0]['value'])) {
+                        $insights[] = 'MACRO: Inflação UE '.number_format($inflation[1][0]['value'], 1).'%';
+                    }
+                    $unemployment = $responses['unemployment']->json();
+                    if (isset($unemployment[1][0]['value'])) {
+                        $insights[] = 'MACRO: Desemprego PT '.number_format($unemployment[1][0]['value'], 1).'%';
+                    }
+                    $fx = $responses['fx']->json();
+                    if (isset($fx['rates'])) {
+                        $insights[] = 'FX: EUR/JPY '.number_format($fx['rates']['JPY'] ?? 0, 2);
+                        $insights[] = 'FX: EUR/CHF '.number_format($fx['rates']['CHF'] ?? 0, 3);
+                        $insights[] = 'FX: EUR/AUD '.number_format($fx['rates']['AUD'] ?? 0, 3);
+                        $insights[] = 'FX: EUR/CAD '.number_format($fx['rates']['CAD'] ?? 0, 3);
+                    }
+                    $weather = $responses['weather']->json();
+                    if (isset($weather['current_weather'])) {
+                        $insights[] = "CLIMA: Lisboa {$weather['current_weather']['temperature']}ºC • Vento {$weather['current_weather']['windspeed']}km/h";
+                    }
+                    $vix = collect($marketQuotes)->firstWhere('symbol', '^VIX');
+                    if ($vix) {
+                        $insights[] = 'RISCO: VIX '.number_format($vix['regularMarketPrice'], 2).' ('.number_format($vix['regularMarketChangePercent'], 2).'%)';
+                    }
+                    $bdi = collect($marketQuotes)->firstWhere('symbol', '^BDI');
+                    if ($bdi) {
+                        $insights[] = 'LOGÍSTICA: Baltic Dry Index '.number_format($bdi['regularMarketPrice'], 0);
+                    }
+                } catch (\Throwable $e) {
+                    Log::debug('Falha ao obter dados externos dos insights do dashboard: '.$e->getMessage());
                 }
-                $inflation = $responses['inflation']->json();
-                if (isset($inflation[1][0]['value'])) $insights[] = 'MACRO: Inflação UE '.number_format($inflation[1][0]['value'], 1).'%';
-                $unemployment = $responses['unemployment']->json();
-                if (isset($unemployment[1][0]['value'])) $insights[] = 'MACRO: Desemprego PT '.number_format($unemployment[1][0]['value'], 1).'%';
-                $fx = $responses['fx']->json();
-                if (isset($fx['rates'])) {
-                    $insights[] = 'FX: EUR/JPY '.number_format($fx['rates']['JPY'] ?? 0, 2);
-                    $insights[] = 'FX: EUR/CHF '.number_format($fx['rates']['CHF'] ?? 0, 3);
-                    $insights[] = 'FX: EUR/AUD '.number_format($fx['rates']['AUD'] ?? 0, 3);
-                    $insights[] = 'FX: EUR/CAD '.number_format($fx['rates']['CAD'] ?? 0, 3);
-                }
-                $weather = $responses['weather']->json();
-                if (isset($weather['current_weather'])) $insights[] = "CLIMA: Lisboa {$weather['current_weather']['temperature']}ºC • Vento {$weather['current_weather']['windspeed']}km/h";
-                $vix = collect($marketQuotes)->firstWhere('symbol', '^VIX');
-                if ($vix) $insights[] = 'RISCO: VIX '.number_format($vix['regularMarketPrice'], 2).' ('.number_format($vix['regularMarketChangePercent'], 2).'%)';
-                $bdi = collect($marketQuotes)->firstWhere('symbol', '^BDI');
-                if ($bdi) $insights[] = 'LOGÍSTICA: Baltic Dry Index '.number_format($bdi['regularMarketPrice'], 0);
-            } catch (\Throwable $e) {
-                Log::debug('Falha ao obter dados externos dos insights do dashboard: '.$e->getMessage());
-            }
 
                 $monthStart = now()->startOfMonth();
                 $monthEnd = now()->endOfMonth();
@@ -1229,27 +1239,27 @@ class Dashboard extends Component
         // Projeção anual limitada aos meses em que o contrato esteve em vigor (máximo de 11 meses).
         $dashboardMealAllowanceAnnualProjection = round($dashboardMealCardSalaryContracts
             ->sum(function (RecurringIncome $income) use ($periodStart, $periodEnd): float {
-            $metadata = $income->metadata ?? [];
-            $contractStart = Carbon::parse($metadata['start_date'] ?? $income->created_at?->toDateString() ?? $periodStart->toDateString())->startOfMonth();
-            $contractEnd = ! empty($metadata['end_date'])
-                ? Carbon::parse($metadata['end_date'])->endOfMonth()
-                : $periodEnd->copy()->endOfYear();
-            $rangeStart = $contractStart->greaterThan($periodStart->copy()->startOfYear())
-                ? $contractStart
-                : $periodStart->copy()->startOfYear();
-            $rangeEnd = $contractEnd->lessThan($periodEnd->copy()->endOfYear())
-                ? $contractEnd
-                : $periodEnd->copy()->endOfYear();
+                $metadata = $income->metadata ?? [];
+                $contractStart = Carbon::parse($metadata['start_date'] ?? $income->created_at?->toDateString() ?? $periodStart->toDateString())->startOfMonth();
+                $contractEnd = ! empty($metadata['end_date'])
+                    ? Carbon::parse($metadata['end_date'])->endOfMonth()
+                    : $periodEnd->copy()->endOfYear();
+                $rangeStart = $contractStart->greaterThan($periodStart->copy()->startOfYear())
+                    ? $contractStart
+                    : $periodStart->copy()->startOfYear();
+                $rangeEnd = $contractEnd->lessThan($periodEnd->copy()->endOfYear())
+                    ? $contractEnd
+                    : $periodEnd->copy()->endOfYear();
 
-            if ($rangeEnd->lessThan($rangeStart)) {
-                return 0.0;
-            }
+                if ($rangeEnd->lessThan($rangeStart)) {
+                    return 0.0;
+                }
 
-            $activeMonths = (int) $rangeStart->copy()->startOfMonth()->diffInMonths($rangeEnd->copy()->startOfMonth()) + 1;
-            $projectedMonths = min(11, $activeMonths);
+                $activeMonths = (int) $rangeStart->copy()->startOfMonth()->diffInMonths($rangeEnd->copy()->startOfMonth()) + 1;
+                $projectedMonths = min(11, $activeMonths);
 
-            return (float) ($metadata['calculated_sa'] ?? 0) * $projectedMonths;
-        }), 2);
+                return (float) ($metadata['calculated_sa'] ?? 0) * $projectedMonths;
+            }), 2);
 
         // Cartão bancário do dashboard: saldo real da conta + salário líquido projetado.
         // O saldo real exclui rendimentos recorrentes ainda não recebidos, para não duplicar o salário.
@@ -1486,7 +1496,9 @@ class Dashboard extends Component
                 'type' => 'subscription',
                 'type_label' => 'Assinatura',
                 'title' => $item->name ?: 'Assinatura',
-                'detail' => ($item->paid_by_company ? 'Pago pela empresa · ' : '').'Periodicidade: '.match (strtolower((string) $item->cycle)) { 'monthly' => 'Mensal', 'yearly', 'annual' => 'Anual', 'weekly' => 'Semanal', 'quarterly' => 'Trimestral', 'semiannual' => 'Semestral', default => ($item->cycle ?: 'Recorrente') },
+                'detail' => ($item->paid_by_company ? 'Pago pela empresa · ' : '').'Periodicidade: '.match (strtolower((string) $item->cycle)) {
+                    'monthly' => 'Mensal', 'yearly', 'annual' => 'Anual', 'weekly' => 'Semanal', 'quarterly' => 'Trimestral', 'semiannual' => 'Semestral', default => ($item->cycle ?: 'Recorrente')
+                },
                 'date' => $item->renewal_date ?: $item->started_at,
                 'amount' => (float) $item->amount,
                 'direction' => $item->paid_by_company ? 'company' : 'out',

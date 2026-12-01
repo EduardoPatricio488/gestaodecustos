@@ -51,7 +51,6 @@ class ClientHub extends Component
         'status' => 'required|in:ativo,lead,inativo',
     ];
 
-
     /**
      * Garante que as ações Livewire usam o workspace empresarial validado,
      * mesmo quando o workspace ativo da conta está temporariamente noutro contexto.

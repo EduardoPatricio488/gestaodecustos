@@ -15,7 +15,9 @@ class MonthlyReportMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public User $user, public $data) {}
+    public function __construct(public User $user, public $data)
+    {
+    }
 
     public function envelope(): Envelope
     {

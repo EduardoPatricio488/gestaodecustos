@@ -19,7 +19,9 @@ class RunAiObserver implements ShouldQueue
 
     public int $timeout = 90;
 
-    public function __construct(public int $workspaceId) {}
+    public function __construct(public int $workspaceId)
+    {
+    }
 
     public function middleware(): array
     {

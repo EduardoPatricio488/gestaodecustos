@@ -24,6 +24,13 @@ class MobileQuickActions extends Component
 
     public function mount(): void
     {
+        $user = auth()->user();
+        $shortcuts = MobileShortcutSettings::preferences($user->mobile_shortcuts);
+
+        if (! $user->isViewer() && $shortcuts['expense']['enabled']) {
+            $this->loaded['expense'] = true;
+        }
+
         $scanId = request()->query('scan_id');
         $slug = request()->query('slug');
 

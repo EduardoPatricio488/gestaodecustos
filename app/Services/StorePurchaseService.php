@@ -19,7 +19,9 @@ use Illuminate\Support\Facades\Mail;
 
 class StorePurchaseService
 {
-    public function __construct(private StoreLicenseService $licenses, private StoreCatalogService $catalog) {}
+    public function __construct(private StoreLicenseService $licenses, private StoreCatalogService $catalog)
+    {
+    }
 
     public function completePurchase(StoreProduct $product, float $amountPaid, string $paymentMethod = 'simulated', ?StoreCoupon $coupon = null, float $discount = 0, ?int $userId = null, ?string $stripeSessionId = null): StorePurchase
     {

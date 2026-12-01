@@ -455,7 +455,6 @@ class SocialHub extends Component
         $this->dispatch('toast', text: 'Progresso da meta partilhado no Finance Connect!');
     }
 
-
     private function accessiblePost($postId): SocialPost
     {
         $userId = auth()->id();

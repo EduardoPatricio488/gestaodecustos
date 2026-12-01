@@ -145,7 +145,9 @@ class MovementsHub extends Component
         $this->editingTransferMethod = (string) ($record->transfer_method ?? '');
         $this->editingTransferCategory = $this->normalizeTransferCategory($record->category ?? '');
         $this->editingStatus = (string) ($record->status ?? 'completed');
-        $this->editingCycle = match ((string) ($record->cycle ?? 'monthly')) { 'yearly' => 'annual', 'weekly' => 'monthly', default => (string) ($record->cycle ?? 'monthly') };
+        $this->editingCycle = match ((string) ($record->cycle ?? 'monthly')) {
+            'yearly' => 'annual', 'weekly' => 'monthly', default => (string) ($record->cycle ?? 'monthly')
+        };
         $this->editingPaymentSource = (string) ($record->payment_source ?? 'company');
         $this->editingCompanyPaid = (bool) ($record->paid_by_company ?? $record->is_company ?? false);
         $this->editingActive = (bool) ($record->is_active ?? true);
@@ -357,7 +359,6 @@ class MovementsHub extends Component
         }
         $this->validate($rules);
 
-
         $user = auth()->user();
         $workspaceId = (int) $user->current_workspace_id;
         $category = null;
@@ -442,8 +443,6 @@ class MovementsHub extends Component
         $this->cancelEditMovement();
         $this->dispatch('toast', text: 'Registo atualizado com sucesso.');
     }
-
-
 
     public function convertMovement(): void
     {
@@ -824,7 +823,9 @@ class MovementsHub extends Component
                 'details' => [
                     'Nome' => $item->name,
                     'Valor por ciclo' => number_format((float) $item->amount, 2, ',', '.').' €',
-                    'Periodicidade' => match (strtolower((string) $item->cycle)) { 'monthly' => 'Mensal', 'yearly' => 'Anual', 'weekly' => 'Semanal', 'quarterly' => 'Trimestral', default => ucfirst((string) $item->cycle) },
+                    'Periodicidade' => match (strtolower((string) $item->cycle)) {
+                        'monthly' => 'Mensal', 'yearly' => 'Anual', 'weekly' => 'Semanal', 'quarterly' => 'Trimestral', default => ucfirst((string) $item->cycle)
+                    },
                     'Método de pagamento' => $item->paid_by_company ? 'Pago pela empresa' : $item->payment_method,
                     'Data de início' => $item->started_at?->format('d/m/Y'),
                     'Próxima renovação' => $item->renewal_date?->format('d/m/Y'),
@@ -859,8 +860,12 @@ class MovementsHub extends Component
         $items = $items->filter(function ($item) {
             $date = $item['date'] ? Carbon::parse($item['date']) : null;
 
-            if ($this->period === 'month' && (! $date || ! $date->isCurrentMonth())) return false;
-            if ($this->period === 'year' && (! $date || ! $date->isCurrentYear())) return false;
+            if ($this->period === 'month' && (! $date || ! $date->isCurrentMonth())) {
+                return false;
+            }
+            if ($this->period === 'year' && (! $date || ! $date->isCurrentYear())) {
+                return false;
+            }
 
             $needle = mb_strtolower(trim($this->search));
 

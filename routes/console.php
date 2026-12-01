@@ -102,7 +102,6 @@ Schedule::command('subscriptions:process-company-payments')
     ->withoutOverlapping(60)
     ->onOneServer();
 
-
 // Atualiza diariamente as capitalizações trimestrais dos Certificados de Aforro Série E.
 Schedule::call(function () {
     try {

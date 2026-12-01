@@ -39,7 +39,8 @@ class FinanceScoreService
             $savingsRate = (($earned - $spent) / $earned) * 100;
             $savingsScore = min(100, max(0, $savingsRate * 2));
             $breakdown['savings'] = ['score' => round($savingsScore), 'label' => 'Taxa de Poupança', 'weight' => '30%', 'available' => true, 'value' => round($savingsRate, 2), 'unit' => '%'];
-            $weightedScore += $savingsScore * 0.30; $availableWeight += 0.30;
+            $weightedScore += $savingsScore * 0.30;
+            $availableWeight += 0.30;
         } else {
             $breakdown['savings'] = ['score' => null, 'label' => 'Taxa de Poupança', 'weight' => '30%', 'available' => false, 'reason' => 'Sem receitas registadas no período.'];
         }
@@ -52,7 +53,8 @@ class FinanceScoreService
             $debtRatio = $earned > 0 ? ($totalDebt / ($earned * 12)) * 100 : 100;
             $debtScore = max(0, 100 - min(100, $debtRatio));
             $breakdown['debt'] = ['score' => round($debtScore), 'label' => 'Gestão de Dívidas', 'weight' => '20%', 'available' => true, 'value' => round($debtRatio, 2), 'unit' => '% da receita anualizada'];
-            $weightedScore += $debtScore * 0.20; $availableWeight += 0.20;
+            $weightedScore += $debtScore * 0.20;
+            $availableWeight += 0.20;
         } else {
             $breakdown['debt'] = ['score' => null, 'label' => 'Gestão de Dívidas', 'weight' => '20%', 'available' => false, 'reason' => 'Sem dados suficientes de receitas ou dívidas.'];
         }
@@ -64,7 +66,8 @@ class FinanceScoreService
             $usageRate = ($spent / $budget) * 100;
             $budgetScore = $usageRate <= 80 ? 100 : max(0, min(100, 100 - (($usageRate - 80) * 5)));
             $breakdown['budget'] = ['score' => round($budgetScore), 'label' => 'Disciplina Orçamental', 'weight' => '20%', 'available' => true, 'value' => round($usageRate, 2), 'unit' => '% do orçamento utilizado'];
-            $weightedScore += $budgetScore * 0.20; $availableWeight += 0.20;
+            $weightedScore += $budgetScore * 0.20;
+            $availableWeight += 0.20;
         } else {
             $breakdown['budget'] = ['score' => null, 'label' => 'Disciplina Orçamental', 'weight' => '20%', 'available' => false, 'reason' => 'Não existem limites orçamentais configurados.'];
         }
@@ -77,7 +80,8 @@ class FinanceScoreService
         if ($validGoals->isNotEmpty()) {
             $goalsScore = (float) $validGoals->avg(fn ($goal) => min(100, max(0, ((float) $goal->current_amount / (float) $goal->target_amount) * 100)));
             $breakdown['goals'] = ['score' => round($goalsScore), 'label' => 'Metas', 'weight' => '15%', 'available' => true, 'value' => round($goalsScore, 2), 'unit' => '% de progresso médio'];
-            $weightedScore += $goalsScore * 0.15; $availableWeight += 0.15;
+            $weightedScore += $goalsScore * 0.15;
+            $availableWeight += 0.15;
         } else {
             $breakdown['goals'] = ['score' => null, 'label' => 'Metas', 'weight' => '15%', 'available' => false, 'reason' => 'Não existem metas com valor-alvo válido.'];
         }
@@ -90,7 +94,8 @@ class FinanceScoreService
             $types = $investments->pluck('product_type')->filter()->unique()->count();
             $diversificationScore = min(100, 30 + ($types * 20) + min(30, $investments->count() * 5));
             $breakdown['diversification'] = ['score' => round($diversificationScore), 'label' => 'Diversificação (proxy)', 'weight' => '15%', 'available' => true, 'value' => $types, 'unit' => 'tipos de ativo registados'];
-            $weightedScore += $diversificationScore * 0.15; $availableWeight += 0.15;
+            $weightedScore += $diversificationScore * 0.15;
+            $availableWeight += 0.15;
         } else {
             $breakdown['diversification'] = ['score' => null, 'label' => 'Diversificação (proxy)', 'weight' => '15%', 'available' => false, 'reason' => 'Não existem investimentos registados.'];
         }
@@ -131,18 +136,32 @@ class FinanceScoreService
 
     public function getGrade(int $score): string
     {
-        return match (true) { $score >= 90 => 'Excelente', $score >= 75 => 'Muito Bom', $score >= 60 => 'Bom', $score >= 40 => 'Regular', default => 'Precisa Melhorar' };
+        return match (true) {
+            $score >= 90 => 'Excelente', $score >= 75 => 'Muito Bom', $score >= 60 => 'Bom', $score >= 40 => 'Regular', default => 'Precisa Melhorar'
+        };
     }
 
     private function generateTips(array $breakdown, int $score): array
     {
         $tips = [];
-        if (($breakdown['savings']['score'] ?? null) !== null && $breakdown['savings']['score'] < 50) $tips[] = 'A tua taxa de poupança está baixa — revê as despesas variáveis e define um objetivo mensal realista.';
-        if (($breakdown['debt']['score'] ?? null) !== null && $breakdown['debt']['score'] < 60) $tips[] = 'As tuas dívidas estão a pesar no score — avalia a amortização das dívidas com maior custo.';
-        if (($breakdown['budget']['score'] ?? null) !== null && $breakdown['budget']['score'] < 60) $tips[] = 'Estás acima do teu orçamento em algumas categorias — ajusta limites ou despesas.';
-        if (($breakdown['goals']['score'] ?? null) !== null && $breakdown['goals']['score'] < 50) $tips[] = 'O progresso das tuas metas está baixo — define valores e prazos que consigas acompanhar.';
-        if (($breakdown['diversification']['score'] ?? null) !== null && $breakdown['diversification']['score'] < 50) $tips[] = 'A diversificação registada é limitada. Analisa o risco e a distribuição real da tua carteira antes de investir mais.';
-        if ($score >= 80) $tips[] = 'Bom progresso financeiro. Mantém o acompanhamento regular dos teus indicadores.';
+        if (($breakdown['savings']['score'] ?? null) !== null && $breakdown['savings']['score'] < 50) {
+            $tips[] = 'A tua taxa de poupança está baixa — revê as despesas variáveis e define um objetivo mensal realista.';
+        }
+        if (($breakdown['debt']['score'] ?? null) !== null && $breakdown['debt']['score'] < 60) {
+            $tips[] = 'As tuas dívidas estão a pesar no score — avalia a amortização das dívidas com maior custo.';
+        }
+        if (($breakdown['budget']['score'] ?? null) !== null && $breakdown['budget']['score'] < 60) {
+            $tips[] = 'Estás acima do teu orçamento em algumas categorias — ajusta limites ou despesas.';
+        }
+        if (($breakdown['goals']['score'] ?? null) !== null && $breakdown['goals']['score'] < 50) {
+            $tips[] = 'O progresso das tuas metas está baixo — define valores e prazos que consigas acompanhar.';
+        }
+        if (($breakdown['diversification']['score'] ?? null) !== null && $breakdown['diversification']['score'] < 50) {
+            $tips[] = 'A diversificação registada é limitada. Analisa o risco e a distribuição real da tua carteira antes de investir mais.';
+        }
+        if ($score >= 80) {
+            $tips[] = 'Bom progresso financeiro. Mantém o acompanhamento regular dos teus indicadores.';
+        }
         return array_slice($tips, 0, 3);
     }
 }

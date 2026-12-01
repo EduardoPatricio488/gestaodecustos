@@ -287,29 +287,29 @@ class SecurityHardeningTest extends TestCase
         $this->assertMatchesRegularExpression('/^APP_DEBUG=false$/m', $env);
     }
 
-   public function test_additional_security_headers_are_present(): void
-{
-    $response = $this->get('/');
+    public function test_additional_security_headers_are_present(): void
+    {
+        $response = $this->get('/');
 
-    $response->assertHeader('Referrer-Policy');
-    $response->assertHeader('Permissions-Policy');
+        $response->assertHeader('Referrer-Policy');
+        $response->assertHeader('Permissions-Policy');
 
-    $csp = $response->headers->get('Content-Security-Policy');
-    $this->assertStringContainsString("object-src 'none'", $csp);
-    $this->assertStringContainsString("frame-ancestors 'self'", $csp);
-    $this->assertStringContainsString("base-uri 'self'", $csp);
-}
+        $csp = $response->headers->get('Content-Security-Policy');
+        $this->assertStringContainsString("object-src 'none'", $csp);
+        $this->assertStringContainsString("frame-ancestors 'self'", $csp);
+        $this->assertStringContainsString("base-uri 'self'", $csp);
+    }
 
-public function test_local_content_security_policy_allows_vite_fallback_port(): void
-{
-    $this->app->instance('env', 'local');
+    public function test_local_content_security_policy_allows_vite_fallback_port(): void
+    {
+        $this->app->instance('env', 'local');
 
-    $response = $this->get('/');
-    $csp = $response->headers->get('Content-Security-Policy');
+        $response = $this->get('/');
+        $csp = $response->headers->get('Content-Security-Policy');
 
-    $this->assertStringContainsString('http://localhost:5174', $csp);
-    $this->assertStringContainsString('ws://localhost:5174', $csp);
-}
+        $this->assertStringContainsString('http://localhost:5174', $csp);
+        $this->assertStringContainsString('ws://localhost:5174', $csp);
+    }
 
     public function test_notification_links_cannot_redirect_to_external_hosts(): void
     {

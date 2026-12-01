@@ -67,8 +67,7 @@ class BankImportService
                 $expenseCandidates[$index]['transfer_category'] = null;
             }
         }
-        $expenseCandidates = array_values(array_filter($expenseCandidates, fn ($row) =>
-            (float) $row['amount'] < 0 || $row['type'] === 'transfer'
+        $expenseCandidates = array_values(array_filter($expenseCandidates, fn ($row) => (float) $row['amount'] < 0 || $row['type'] === 'transfer'
         ));
 
         $otherCategoryId = $this->ensureOtherCategory($workspaceId, $userId);
@@ -127,7 +126,7 @@ class BankImportService
             throw new \RuntimeException('Este PDF não parece ser um extrato de movimentos do Santander ou não contém texto legível.');
         }
 
-        $monthMap = ['jan'=>'01','fev'=>'02','mar'=>'03','abr'=>'04','mai'=>'05','jun'=>'06','jul'=>'07','ago'=>'08','set'=>'09','out'=>'10','nov'=>'11','dez'=>'12'];
+        $monthMap = ['jan' => '01', 'fev' => '02', 'mar' => '03', 'abr' => '04', 'mai' => '05', 'jun' => '06', 'jul' => '07', 'ago' => '08', 'set' => '09', 'out' => '10', 'nov' => '11', 'dez' => '12'];
         $monthPattern = '(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)';
         $segments = preg_split('/(?=\d{2}\s+'.$monthPattern.'\s+\d{4}\s+D\.\s*valor:)/iu', $text, -1, PREG_SPLIT_NO_EMPTY);
         $otherCategoryId = $this->ensureOtherCategory($workspaceId, $userId);
@@ -740,7 +739,7 @@ class BankImportService
                     'messages' => [
                         [
                             'role' => 'system',
-                            'content' => 'És um especialista em classificação de movimentos de extratos bancários portugueses. Analisa individualmente a descrição e o valor de CADA registo. Escolhe uma classe: transfer, debt_payment, expense ou income.\n\nREGRAS IMPORTANTES:\n- "Transferência De NOME", "Transferência Para NOME", "Transferência recebida de NOME", "Transferência enviada para NOME", "TRF", "TRF IMED" e transferências MB WAY entre pessoas são transfer. Exemplo: "Transferência De Rita Maria Campenhe Casquilho Louro" = transfer.\n- Uma transferência é movimentação de dinheiro entre pessoas/contas; não é uma compra nem uma despesa de consumo.\n- "Pagamento", "Compra", "Débito", "Compra cartão", serviços, subscrições, restaurantes, supermercados, combustível e levantamentos são normalmente expense, mesmo quando pagos por transferência bancária ou cartão.\n- debt_payment apenas quando a descrição indicar claramente liquidação de empréstimo, prestação ou dívida.\n- income para salário, reembolso, juros ou outro rendimento recebido que não seja transferência entre pessoas/contas.\n- Não classifiques como transfer apenas porque aparece o nome de uma pessoa; procura o contexto explícito de transferência.\n- O sinal do valor indica o sentido do movimento, não a sua classe: valores negativos podem ser transferências enviadas e valores positivos transferências recebidas.\n\nIdentifica também o método quando o movimento for uma transferência: mbway, multibanco, paypal, revolut, immediate_transfer, bank_transfer ou null se não for possível. Devolve exclusivamente JSON válido no formato {"items":[{"index":0,"type":"transfer","confidence":0.99,"transfer_method":"mbway"}]}. Usa confidence entre 0 e 1. Não omitas índices.'
+                            'content' => 'És um especialista em classificação de movimentos de extratos bancários portugueses. Analisa individualmente a descrição e o valor de CADA registo. Escolhe uma classe: transfer, debt_payment, expense ou income.\n\nREGRAS IMPORTANTES:\n- "Transferência De NOME", "Transferência Para NOME", "Transferência recebida de NOME", "Transferência enviada para NOME", "TRF", "TRF IMED" e transferências MB WAY entre pessoas são transfer. Exemplo: "Transferência De Rita Maria Campenhe Casquilho Louro" = transfer.\n- Uma transferência é movimentação de dinheiro entre pessoas/contas; não é uma compra nem uma despesa de consumo.\n- "Pagamento", "Compra", "Débito", "Compra cartão", serviços, subscrições, restaurantes, supermercados, combustível e levantamentos são normalmente expense, mesmo quando pagos por transferência bancária ou cartão.\n- debt_payment apenas quando a descrição indicar claramente liquidação de empréstimo, prestação ou dívida.\n- income para salário, reembolso, juros ou outro rendimento recebido que não seja transferência entre pessoas/contas.\n- Não classifiques como transfer apenas porque aparece o nome de uma pessoa; procura o contexto explícito de transferência.\n- O sinal do valor indica o sentido do movimento, não a sua classe: valores negativos podem ser transferências enviadas e valores positivos transferências recebidas.\n\nIdentifica também o método quando o movimento for uma transferência: mbway, multibanco, paypal, revolut, immediate_transfer, bank_transfer ou null se não for possível. Devolve exclusivamente JSON válido no formato {"items":[{"index":0,"type":"transfer","confidence":0.99,"transfer_method":"mbway"}]}. Usa confidence entre 0 e 1. Não omitas índices.',
                         ],
                         [
                             'role' => 'user',

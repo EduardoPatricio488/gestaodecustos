@@ -17,7 +17,9 @@ class AnalyzeWorkspaceForAiInsights implements ShouldQueue
 
     public int $tries = 2;
 
-    public function __construct(public int $workspaceId) {}
+    public function __construct(public int $workspaceId)
+    {
+    }
 
     public function middleware(): array
     {

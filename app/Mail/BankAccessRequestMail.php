@@ -15,7 +15,8 @@ class BankAccessRequestMail extends Mailable
     public function __construct(
         public Workspace $workspace,
         public BankAccessRequest $request,
-    ) {}
+    ) {
+    }
 
     public function build()
     {

@@ -22,7 +22,9 @@ class StravaWidget extends Component
 
     public string $activeTab = 'atividades'; // atividades | estatisticas | perfil
 
-    public function mount(): void {}
+    public function mount(): void
+    {
+    }
 
     // ─── AÇÕES ────────────────────────────────────────────────────────────────
 

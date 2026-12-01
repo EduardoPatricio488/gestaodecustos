@@ -404,7 +404,7 @@ class IncomeHub extends Component
                 'messages' => [
                     [
                         'role' => 'system',
-                        'content' => 'Lê a fotografia de um contrato de trabalho português e extrai apenas dados claramente visíveis, sem inventar. Responde APENAS com um objeto JSON válido, sem Markdown, usando exatamente estas chaves: company, position, department, contract_type (sem_termo, termo_certo, termo_incerto, estagio, prestacao_servicos ou outro), start_date (YYYY-MM-DD), end_date (YYYY-MM-DD), salary_gross (número), annual_payments (12 ou 14), meal_allowance (valor diário), working_days (inteiro), holiday_allowance_gross (número), christmas_allowance_gross (número), allowances_in_duodecimos (boolean), health_insurance (texto), expense_allowance (valor mensal), additional_benefits (array de strings). Usa null nos campos ausentes e [] se não houver benefícios. Em additional_benefits inclui cada benefício/regalia explicitamente mencionado como um item separado, com valor ou condição quando legível; não repitas dados já representados noutros campos. Distingue salário bruto de líquido. Converte datas para YYYY-MM-DD.'
+                        'content' => 'Lê a fotografia de um contrato de trabalho português e extrai apenas dados claramente visíveis, sem inventar. Responde APENAS com um objeto JSON válido, sem Markdown, usando exatamente estas chaves: company, position, department, contract_type (sem_termo, termo_certo, termo_incerto, estagio, prestacao_servicos ou outro), start_date (YYYY-MM-DD), end_date (YYYY-MM-DD), salary_gross (número), annual_payments (12 ou 14), meal_allowance (valor diário), working_days (inteiro), holiday_allowance_gross (número), christmas_allowance_gross (número), allowances_in_duodecimos (boolean), health_insurance (texto), expense_allowance (valor mensal), additional_benefits (array de strings). Usa null nos campos ausentes e [] se não houver benefícios. Em additional_benefits inclui cada benefício/regalia explicitamente mencionado como um item separado, com valor ou condição quando legível; não repitas dados já representados noutros campos. Distingue salário bruto de líquido. Converte datas para YYYY-MM-DD.',
                     ],
                     [
                         'role' => 'user',
@@ -439,7 +439,9 @@ class IncomeHub extends Component
             if (is_array($content)) {
                 $content = collect($content)
                     ->map(function ($part) {
-                        if (is_string($part)) return $part;
+                        if (is_string($part)) {
+                            return $part;
+                        }
                         return data_get($part, 'text', data_get($part, 'content', ''));
                     })
                     ->filter(fn ($part) => is_string($part) && trim($part) !== '')
@@ -473,18 +475,36 @@ class IncomeHub extends Component
                 throw new \RuntimeException($reason);
             }
 
-            if (filled($data['company'] ?? null)) $this->recDescription = mb_substr(trim((string) $data['company']), 0, 255);
-            if (filled($data['position'] ?? null)) $this->recPosition = mb_substr((string) $data['position'], 0, 255);
-            if (filled($data['department'] ?? null)) $this->recDepartment = mb_substr((string) $data['department'], 0, 255);
-            if (in_array($data['contract_type'] ?? null, ['sem_termo', 'termo_certo', 'termo_incerto', 'estagio', 'prestacao_servicos', 'outro'], true)) $this->recContractType = $data['contract_type'];
+            if (filled($data['company'] ?? null)) {
+                $this->recDescription = mb_substr(trim((string) $data['company']), 0, 255);
+            }
+            if (filled($data['position'] ?? null)) {
+                $this->recPosition = mb_substr((string) $data['position'], 0, 255);
+            }
+            if (filled($data['department'] ?? null)) {
+                $this->recDepartment = mb_substr((string) $data['department'], 0, 255);
+            }
+            if (in_array($data['contract_type'] ?? null, ['sem_termo', 'termo_certo', 'termo_incerto', 'estagio', 'prestacao_servicos', 'outro'], true)) {
+                $this->recContractType = $data['contract_type'];
+            }
 
             foreach (['start_date' => 'recStartDate', 'end_date' => 'recEndDate'] as $key => $property) {
-                if (filled($data[$key] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $data[$key])) $this->{$property} = $data[$key];
+                if (filled($data[$key] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $data[$key])) {
+                    $this->{$property} = $data[$key];
+                }
             }
-            if (is_numeric($data['salary_gross'] ?? null) && (float) $data['salary_gross'] > 0) $this->recSalaryGross = (float) $data['salary_gross'];
-            if (in_array((int) ($data['annual_payments'] ?? 0), [12, 14], true)) $this->recAnnualPayments = (int) $data['annual_payments'];
-            if (is_numeric($data['meal_allowance'] ?? null)) $this->recMealAllowance = (float) $data['meal_allowance'];
-            if (is_numeric($data['working_days'] ?? null)) $this->recWorkingDays = max(0, min(31, (int) $data['working_days']));
+            if (is_numeric($data['salary_gross'] ?? null) && (float) $data['salary_gross'] > 0) {
+                $this->recSalaryGross = (float) $data['salary_gross'];
+            }
+            if (in_array((int) ($data['annual_payments'] ?? 0), [12, 14], true)) {
+                $this->recAnnualPayments = (int) $data['annual_payments'];
+            }
+            if (is_numeric($data['meal_allowance'] ?? null)) {
+                $this->recMealAllowance = (float) $data['meal_allowance'];
+            }
+            if (is_numeric($data['working_days'] ?? null)) {
+                $this->recWorkingDays = max(0, min(31, (int) $data['working_days']));
+            }
             if (is_numeric($data['holiday_allowance_gross'] ?? null)) {
                 $this->recHolidayAllowanceSameAsSalary = false;
                 $this->recHolidayAllowanceGross = (float) $data['holiday_allowance_gross'];
@@ -497,8 +517,12 @@ class IncomeHub extends Component
                 $this->recAllowancesInDuodecimos = $data['allowances_in_duodecimos'];
                 $this->recDuodecimosPercentage = $this->recAllowancesInDuodecimos ? 100 : 0;
             }
-            if (filled($data['health_insurance'] ?? null)) $this->recHealthInsurance = mb_substr((string) $data['health_insurance'], 0, 255);
-            if (is_numeric($data['expense_allowance'] ?? null)) $this->recExpenseAllowance = (float) $data['expense_allowance'];
+            if (filled($data['health_insurance'] ?? null)) {
+                $this->recHealthInsurance = mb_substr((string) $data['health_insurance'], 0, 255);
+            }
+            if (is_numeric($data['expense_allowance'] ?? null)) {
+                $this->recExpenseAllowance = (float) $data['expense_allowance'];
+            }
             if (filled($data['additional_benefits'] ?? null)) {
                 $benefits = $data['additional_benefits'];
                 if (is_array($benefits)) {
@@ -2795,7 +2819,6 @@ class IncomeHub extends Component
         $income->save();
         $this->dispatch('toast', text: $salary ? 'Entrada associada ao contrato.' : 'Associação ao contrato removida.');
     }
-
 
     public function exportIncomeStatement(string $period = 'previous_month')
     {

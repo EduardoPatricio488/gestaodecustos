@@ -290,7 +290,9 @@ class BancoHub extends Component
                 'Conta bancária inválida.'
             );
         }
-        $accountField = match ($this->modalType) { 'reserve' => $this->res_bank_account_id, 'transit' => $this->trs_bank_account_id, 'credit' => $this->crd_bank_account_id, 'patrimony' => $this->pat_bank_account_id, default => null };
+        $accountField = match ($this->modalType) {
+            'reserve' => $this->res_bank_account_id, 'transit' => $this->trs_bank_account_id, 'credit' => $this->crd_bank_account_id, 'patrimony' => $this->pat_bank_account_id, default => null
+        };
         if ($accountField !== null) {
             abort_unless(BankAccount::where('workspace_id', $wsId)->when($user->currentWorkspace?->type === 'personal', fn ($q) => $q->where('user_id', $user->id))->whereKey($accountField)->exists(), 422, 'Conta bancária inválida.');
         }

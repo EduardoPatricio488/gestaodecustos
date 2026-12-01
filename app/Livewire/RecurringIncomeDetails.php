@@ -103,19 +103,23 @@ class RecurringIncomeDetails extends Component
             'form.description' => ['required', 'string', 'max:255'],
             'form.amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
             'form.day_of_month' => ['required', 'integer', 'between:1,31'],
-            'form.source' => ['required', Rule::in(['emprego','imobiliario','freelance','investimento','reforma','bolsa','outro'])],
-            'form.frequency' => ['required', Rule::in(['pontual','diario','semanal','quinzenal','mensal','trimestral','semestral','anual','variavel'])],
-            'form.status' => ['required', Rule::in(['active','ended','suspended'])], 'form.notes' => ['nullable','string','max:5000'],
-            'form.company_name' => ['nullable','string','max:255'],
-            'form.detail_type' => ['required', Rule::in(['salary','allowance','rent','pension','recurring_service','other'])],
-            'form.category' => ['nullable','string','max:120'], 'form.subcategory' => ['nullable','string','max:120'],
-            'form.start_date' => ['nullable','date'], 'form.end_date' => ['nullable','date','after_or_equal:form.start_date'],
-            'form.payment_method' => ['nullable','string','max:120'],
+            'form.source' => ['required', Rule::in(['emprego', 'imobiliario', 'freelance', 'investimento', 'reforma', 'bolsa', 'outro'])],
+            'form.frequency' => ['required', Rule::in(['pontual', 'diario', 'semanal', 'quinzenal', 'mensal', 'trimestral', 'semestral', 'anual', 'variavel'])],
+            'form.status' => ['required', Rule::in(['active', 'ended', 'suspended'])], 'form.notes' => ['nullable', 'string', 'max:5000'],
+            'form.company_name' => ['nullable', 'string', 'max:255'],
+            'form.detail_type' => ['required', Rule::in(['salary', 'allowance', 'rent', 'pension', 'recurring_service', 'other'])],
+            'form.category' => ['nullable', 'string', 'max:120'], 'form.subcategory' => ['nullable', 'string', 'max:120'],
+            'form.start_date' => ['nullable', 'date'], 'form.end_date' => ['nullable', 'date', 'after_or_equal:form.start_date'],
+            'form.payment_method' => ['nullable', 'string', 'max:120'],
         ]);
         $meta = $record->metadata ?? [];
-        foreach (['company_name','detail_type','category','subcategory','start_date','end_date','payment_method'] as $key) {
+        foreach (['company_name', 'detail_type', 'category', 'subcategory', 'start_date', 'end_date', 'payment_method'] as $key) {
             $value = $data['form'][$key] ?? null;
-            if ($value === null || $value === '') unset($meta[$key]); else $meta[$key] = $value;
+            if ($value === null || $value === '') {
+                unset($meta[$key]);
+            } else {
+                $meta[$key] = $value;
+            }
         }
         $meta['contract_status'] = $data['form']['status'];
         $record->fill([
@@ -135,16 +139,18 @@ class RecurringIncomeDetails extends Component
         $record = $this->record();
         abort_if($this->detailTypeFor($record) === 'salary', 422, 'Os pagamentos de salário são geridos no histórico salarial para evitar duplicações.');
         $data = $this->validate([
-            'movementForm.description' => ['required','string','max:255'],
-            'movementForm.amount' => ['required','numeric','gt:0','max:999999999'],
-            'movementForm.received_at' => ['required','date'],
-            'movementForm.bank_account_id' => ['nullable','integer'],
-            'movementForm.notes' => ['nullable','string','max:2000'],
+            'movementForm.description' => ['required', 'string', 'max:255'],
+            'movementForm.amount' => ['required', 'numeric', 'gt:0', 'max:999999999'],
+            'movementForm.received_at' => ['required', 'date'],
+            'movementForm.bank_account_id' => ['nullable', 'integer'],
+            'movementForm.notes' => ['nullable', 'string', 'max:2000'],
         ]);
         $accountId = $data['movementForm']['bank_account_id'] ?: null;
         if ($accountId) {
             $query = \App\Models\BankAccount::query()->where('workspace_id', $record->workspace_id)->whereKey($accountId);
-            if (auth()->user()->currentWorkspace?->type === 'personal') $query->where('user_id', auth()->id());
+            if (auth()->user()->currentWorkspace?->type === 'personal') {
+                $query->where('user_id', auth()->id());
+            }
             abort_unless($query->exists(), 422, 'A conta bancária selecionada não pertence a este espaço.');
         }
         Income::create([
@@ -162,16 +168,22 @@ class RecurringIncomeDetails extends Component
     public function uploadLogo(): void
     {
         $this->assertCanManage();
-        $this->validate(['logoFile' => ['required','image','mimes:jpg,jpeg,png,webp','max:5120']]);
+        $this->validate(['logoFile' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']]);
         $record = $this->record();
         $company = trim((string) ($this->form['company_name'] ?? $this->companyNameFor($record)));
         abort_if($company === '', 422, 'Indica primeiro o nome da entidade pagadora.');
         $path = $this->logoFile->storeAs('income-entity-logos/'.$record->workspace_id, Str::slug($company).'-'.Str::random(8).'.'.$this->logoFile->getClientOriginalExtension(), 'public');
-        if (! $path) throw new \RuntimeException('Não foi possível guardar a fotografia.');
+        if (! $path) {
+            throw new \RuntimeException('Não foi possível guardar a fotografia.');
+        }
         foreach (RecurringIncome::query()->where('workspace_id', $record->workspace_id)->get() as $related) {
             if (Str::lower($this->companyNameFor($related)) === Str::lower($company)) {
-                $meta = $related->metadata ?? []; $meta['company_name'] = $company; $meta['company_logo_path'] = $path; $meta['company_logo_hidden'] = false;
-                $related->metadata = $meta; $related->save();
+                $meta = $related->metadata ?? [];
+                $meta['company_name'] = $company;
+                $meta['company_logo_path'] = $path;
+                $meta['company_logo_hidden'] = false;
+                $related->metadata = $meta;
+                $related->save();
             }
         }
         $this->form['company_name'] = $company;
@@ -182,23 +194,33 @@ class RecurringIncomeDetails extends Component
     public function removeLogo(): void
     {
         $this->assertCanManage();
-        $record = $this->record(); $company = $this->companyNameFor($record); $path = $record->metadata['company_logo_path'] ?? null;
+        $record = $this->record();
+        $company = $this->companyNameFor($record);
+        $path = $record->metadata['company_logo_path'] ?? null;
         foreach (RecurringIncome::query()->where('workspace_id', $record->workspace_id)->get() as $related) {
             if (Str::lower($this->companyNameFor($related)) === Str::lower($company)) {
-                $meta = $related->metadata ?? []; unset($meta['company_logo_path']); $meta['company_logo_hidden'] = true; $related->metadata = $meta; $related->save();
+                $meta = $related->metadata ?? [];
+                unset($meta['company_logo_path']);
+                $meta['company_logo_hidden'] = true;
+                $related->metadata = $meta;
+                $related->save();
             }
         }
-        if ($path && Storage::disk('public')->exists($path)) Storage::disk('public')->delete($path);
+        if ($path && Storage::disk('public')->exists($path)) {
+            Storage::disk('public')->delete($path);
+        }
         $this->dispatch('toast', text: 'Fotografia removida dos rendimentos desta entidade.');
     }
 
     public function uploadDocument(): void
     {
         $this->assertCanManage();
-        $this->validate(['documentFile' => ['required','file','mimes:pdf,jpg,jpeg,png,webp','max:10240'], 'documentType' => ['required', Rule::in(['contract','payslip','irs','payment_proof','other'])]]);
+        $this->validate(['documentFile' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:10240'], 'documentType' => ['required', Rule::in(['contract', 'payslip', 'irs', 'payment_proof', 'other'])]]);
         $record = $this->record();
         $path = $this->documentFile->store("income-documents/{$record->workspace_id}/{$record->user_id}/{$record->id}", 'local');
-        if (! $path) throw new \RuntimeException('Não foi possível guardar o documento.');
+        if (! $path) {
+            throw new \RuntimeException('Não foi possível guardar o documento.');
+        }
         SalaryDocument::create([
             'recurring_income_id' => $record->id, 'user_id' => $record->user_id, 'workspace_id' => $record->workspace_id,
             'document_type' => $this->documentType, 'original_name' => $this->documentFile->getClientOriginalName(),
@@ -227,7 +249,9 @@ class RecurringIncomeDetails extends Component
     {
         $this->assertCanManage();
         $document = $this->documentsQuery()->findOrFail($id);
-        if (! Storage::disk('local')->delete($document->file_path)) throw new \RuntimeException('Não foi possível eliminar o documento.');
+        if (! Storage::disk('local')->delete($document->file_path)) {
+            throw new \RuntimeException('Não foi possível eliminar o documento.');
+        }
         $document->delete();
         $this->dispatch('toast', text: 'Documento eliminado.');
     }
@@ -255,7 +279,9 @@ class RecurringIncomeDetails extends Component
 
     public function render()
     {
-        $record = $this->record(); $meta = $record->metadata ?? []; $companyName = $this->companyNameFor($record);
+        $record = $this->record();
+        $meta = $record->metadata ?? [];
+        $companyName = $this->companyNameFor($record);
         $logoPath = $meta['company_logo_path'] ?? null;
         $logoUrl = ($meta['company_logo_hidden'] ?? false) ? null : ($logoPath && Storage::disk('public')->exists($logoPath) ? Storage::disk('public')->url($logoPath)
             : (($companyName !== '' && Str::lower($companyName) === 'mind' && file_exists(public_path('images/companies/mind.png'))) ? asset('images/companies/mind.png') : null));
@@ -276,21 +302,29 @@ class RecurringIncomeDetails extends Component
             + $paidPayments->where('payment_year', now()->year)->sum('net_received');
         $statusKey = $meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended');
         $isCurrent = $statusKey === 'active';
-        $occurrences = match ($record->frequency ?? 'mensal') { 'diario'=>365,'semanal'=>52,'quinzenal'=>26,'mensal'=>12,'trimestral'=>4,'semestral'=>2,'anual'=>1, default=>null };
-        if ($record->source === 'emprego' && $this->detailTypeFor($record) === 'salary') $occurrences = max(1, (int) ($meta['annual_payments'] ?? 12));
-        if (in_array($record->frequency, ['pontual', 'variavel'], true)) $occurrences = null;
+        $occurrences = match ($record->frequency ?? 'mensal') {
+            'diario' => 365,'semanal' => 52,'quinzenal' => 26,'mensal' => 12,'trimestral' => 4,'semestral' => 2,'anual' => 1, default => null
+        };
+        if ($record->source === 'emprego' && $this->detailTypeFor($record) === 'salary') {
+            $occurrences = max(1, (int) ($meta['annual_payments'] ?? 12));
+        }
+        if (in_array($record->frequency, ['pontual', 'variavel'], true)) {
+            $occurrences = null;
+        }
         $annualProjection = $isCurrent && $occurrences !== null ? round((float) $record->amount * $occurrences, 2) : null;
         $chart = collect(range(11, 0))->map(function ($offset) use ($movements, $paidPayments, $movementValue) {
             $date = now()->copy()->subMonthsNoOverflow($offset);
             $total = $movements->filter(fn ($item) => $item->received_at?->year === $date->year && $item->received_at?->month === $date->month)->sum($movementValue);
-            $total += $paidPayments->filter(fn ($item) => (int)$item->payment_year === $date->year && (int)$item->payment_month === $date->month)->sum('net_received');
-            return ['label'=>$date->translatedFormat('M y'),'total'=>(float)$total];
+            $total += $paidPayments->filter(fn ($item) => (int) $item->payment_year === $date->year && (int) $item->payment_month === $date->month)->sum('net_received');
+            return ['label' => $date->translatedFormat('M y'), 'total' => (float) $total];
         });
         $chartMax = max(1, (float) $chart->max('total'));
         $nextPayment = null;
         if ($isCurrent && ($record->frequency ?? 'mensal') === 'mensal') {
             $nextPayment = $record->paymentDateInMonth(now());
-            if ($nextPayment->lt(now()->startOfDay())) $nextPayment = $record->paymentDateInMonth(now()->addMonthNoOverflow());
+            if ($nextPayment->lt(now()->startOfDay())) {
+                $nextPayment = $record->paymentDateInMonth(now()->addMonthNoOverflow());
+            }
         }
         $detailType = $this->detailTypeFor($record);
         $gross = $meta['salary_gross'] ?? $meta['gross_amount'] ?? $meta['rental_gross'] ?? $meta['pension_gross'] ?? null;
@@ -310,8 +344,8 @@ class RecurringIncomeDetails extends Component
             ->orderBy('name')->get();
 
         return view('livewire.recurring-income-details', compact(
-            'record','meta','companyName','logoUrl','movements','payments','documents','receivedTotal','monthTotal','yearTotal',
-            'annualProjection','chart','chartMax','nextPayment','gross','tax','deductions','currency','canManage','canDelete','accounts','movementValue','statusKey','detailType'
+            'record', 'meta', 'companyName', 'logoUrl', 'movements', 'payments', 'documents', 'receivedTotal', 'monthTotal', 'yearTotal',
+            'annualProjection', 'chart', 'chartMax', 'nextPayment', 'gross', 'tax', 'deductions', 'currency', 'canManage', 'canDelete', 'accounts', 'movementValue', 'statusKey', 'detailType'
         ));
     }
 }

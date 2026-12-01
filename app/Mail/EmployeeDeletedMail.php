@@ -12,7 +12,9 @@ class EmployeeDeletedMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public $name) {}
+    public function __construct(public $name)
+    {
+    }
 
     public function envelope(): Envelope
     {

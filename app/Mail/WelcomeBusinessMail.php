@@ -13,7 +13,9 @@ class WelcomeBusinessMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public function __construct(public Workspace $workspace) {}
+    public function __construct(public Workspace $workspace)
+    {
+    }
 
     public function envelope(): Envelope
     {

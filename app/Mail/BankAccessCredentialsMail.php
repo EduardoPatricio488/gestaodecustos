@@ -16,7 +16,8 @@ class BankAccessCredentialsMail extends Mailable
         public Workspace $workspace,
         public BankAccessRequest $request,
         public string $token,
-    ) {}
+    ) {
+    }
 
     public function build()
     {

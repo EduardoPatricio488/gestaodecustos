@@ -153,7 +153,9 @@ class ManageExpense extends Component
 
     public function scanReceiptWithAI(): void
     {
-        if ($this->isScanning) return;
+        if ($this->isScanning) {
+            return;
+        }
 
         $this->scanSuccess = false;
         $this->scanError = '';
@@ -190,7 +192,9 @@ class ManageExpense extends Component
 
             $amount = $result['amount'] ?? null;
             $this->amount = $amount;
-            if (! empty($result['date'])) $this->spent_at = $result['date'];
+            if (! empty($result['date'])) {
+                $this->spent_at = $result['date'];
+            }
 
             $metaFields = [
                 'item_name', 'time', 'quantity', 'unit', 'unit_price', 'vat_rate',
@@ -203,7 +207,9 @@ class ManageExpense extends Component
                     $this->meta[$field] = $result[$field];
                 }
             }
-            if (! empty($result['store'])) $this->meta['local'] = trim((string) $result['store']);
+            if (! empty($result['store'])) {
+                $this->meta['local'] = trim((string) $result['store']);
+            }
             if (blank($this->meta['item_name'] ?? null) && filled($result['description'] ?? null)) {
                 $this->meta['item_name'] = trim((string) $result['description']);
             }

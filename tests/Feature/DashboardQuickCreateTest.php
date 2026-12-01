@@ -321,7 +321,7 @@ class DashboardQuickCreateTest extends TestCase
             ->assertDispatched('dashboard-record-created');
     }
 
-    public function test_mobile_page_renders_destinations_for_all_shortcut_cards(): void
+    public function test_mobile_page_disables_the_requested_navigation_shortcuts(): void
     {
         $this->signInWithWorkspace();
 
@@ -329,10 +329,16 @@ class DashboardQuickCreateTest extends TestCase
             ->withHeaders(['User-Agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Safari/604.1'])
             ->get(route('mobile.home'))
             ->assertOk()
-            ->assertSee(route('hub.banco'), false)
-            ->assertSee(route('hub.fitness'), false)
-            ->assertSee(route('hub.calendar'), false)
-            ->assertSee(route('social.hub'), false);
+            ->assertSeeHtml('data-shortcut="bank" disabled')
+            ->assertSeeHtml('data-shortcut="fitness" disabled')
+            ->assertSeeHtml('data-shortcut="calendar" disabled')
+            ->assertSeeHtml('data-shortcut="connect" disabled')
+            ->assertSee('Indisponível no acesso móvel')
+            ->assertDontSee('href="'.route('hub.banco').'"', false)
+            ->assertDontSee('href="'.route('hub.fitness').'"', false)
+            ->assertDontSee('href="'.route('hub.calendar').'"', false)
+            ->assertDontSee('href="'.route('social.hub').'"', false)
+            ->assertSee('mobile-request-action', false);
     }
 
     public function test_mobile_mode_accepts_a_real_livewire_update(): void
@@ -422,7 +428,7 @@ class DashboardQuickCreateTest extends TestCase
             ->assertRedirect(route('mobile.home'));
     }
 
-    public function test_mobile_initial_page_does_not_load_quick_action_modules(): void
+    public function test_mobile_initial_page_preloads_expense_but_not_other_quick_actions(): void
     {
         [, $workspace] = $this->signInWithWorkspace();
         $categoryCount = Category::where('workspace_id', $workspace->id)->count();
@@ -430,7 +436,8 @@ class DashboardQuickCreateTest extends TestCase
         $this->get(route('mobile.home'))
             ->assertOk()
             ->assertSee('wire:name="mobile-quick-actions"', false)
-            ->assertDontSee('wire:name="expenses"', false)
+            ->assertSee('wire:name="expenses"', false)
+            ->assertSee('wire:name="expense-form"', false)
             ->assertDontSee('wire:name="income-hub"', false)
             ->assertDontSee('wire:name="investments-hub"', false)
             ->assertDontSee('wire:name="goals-hub"', false)
@@ -441,12 +448,29 @@ class DashboardQuickCreateTest extends TestCase
         $this->assertSame($categoryCount, Category::where('workspace_id', $workspace->id)->count());
     }
 
+    public function test_mobile_does_not_preload_expense_when_shortcut_is_disabled_or_user_is_viewer(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $user->forceFill(['mobile_shortcuts' => ['expense' => ['enabled' => false]]])->save();
+
+        $this->get(route('mobile.home'))
+            ->assertOk()
+            ->assertDontSee('wire:name="expenses"', false);
+
+        $viewer = User::factory()->create(['current_workspace_id' => $workspace->id]);
+        $workspace->users()->attach($viewer->id, ['role' => 'viewer']);
+        $this->actingAs($viewer)
+            ->get(route('mobile.home'))
+            ->assertOk()
+            ->assertDontSee('wire:name="expenses"', false);
+    }
+
     public function test_mobile_quick_actions_load_only_requested_forms_and_dispatch_their_open_events(): void
     {
         $this->signInWithWorkspace();
 
         $actions = Livewire::test(MobileQuickActions::class)
-            ->assertSet('loaded', [])
+            ->assertSet('loaded.expense', true)
             ->dispatch('mobile-load-action', action: 'expense')
             ->assertSet('loaded.expense', true)
             ->assertSee('wire:name="expenses"', false)

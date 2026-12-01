@@ -375,7 +375,9 @@ class BankTransactionsHub extends Component
                 'account' => (($item->direction ?? 'out') === 'in' ? $item->toAccount?->name : $item->fromAccount?->name) ?? 'Conta bancária',
                 'counterpart' => $item->recipient ?: 'Destinatário não indicado',
                 'amount' => (float) $item->amount, 'direction' => ($item->direction ?? 'out') === 'in' ? 'in' : 'out',
-                'channel' => $item->category === 'Imposto do Selo' ? 'Imposto do Selo' : match ($item->transfer_method) { 'mbway' => 'MB WAY', 'multibanco' => 'Multibanco', 'paypal' => 'PayPal', 'revolut' => 'Revolut', 'immediate_transfer' => 'Transferência imediata', 'other' => 'Outro', default => 'Transferência bancária' },
+                'channel' => $item->category === 'Imposto do Selo' ? 'Imposto do Selo' : match ($item->transfer_method) {
+                    'mbway' => 'MB WAY', 'multibanco' => 'Multibanco', 'paypal' => 'PayPal', 'revolut' => 'Revolut', 'immediate_transfer' => 'Transferência imediata', 'other' => 'Outro', default => 'Transferência bancária'
+                },
                 'status' => mb_strtolower((string) $item->status) === 'cancelled' ? 'Cancelada' : 'Concluído',
             ]);
 

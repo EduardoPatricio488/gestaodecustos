@@ -222,7 +222,7 @@ class StatementImportHub extends Component
             $this->closeImportMovements();
         }
 
-        $this->dispatch('toast', variant: 'success', text: "Importação eliminada: {$deleted['expenses']} despesas, {$deleted['incomes']} receitas, ".($deleted['transfers'] ?? 0)." transferências e ".($deleted['debts'] ?? 0)." dívidas removidas.");
+        $this->dispatch('toast', variant: 'success', text: "Importação eliminada: {$deleted['expenses']} despesas, {$deleted['incomes']} receitas, ".($deleted['transfers'] ?? 0).' transferências e '.($deleted['debts'] ?? 0).' dívidas removidas.');
     }
 
     public function saveCategorizationRule(): void

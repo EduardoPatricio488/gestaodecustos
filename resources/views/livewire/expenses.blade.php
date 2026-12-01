@@ -62,7 +62,7 @@
             if (window.__financeProExpenseModalOpen) open = true;
         "
         x-on:open-expense-category-picker.window="window.__financeProExpenseModalOpen = true; open = true; activeTab = 'scanner'; $wire.refreshOpenRouterQuota(false)"
-        x-on:open-mobile-expense-picker.window="window.__financeProExpenseModalOpen = true; open = true; activeTab = 'category'"
+        x-on:open-mobile-expense-picker.window="window.__financeProExpenseModalOpen = true; open = true; activeTab = 'scanner'; $wire.refreshOpenRouterQuota(false)"
         x-on:dashboard-expense-category-form-opened.window="open = false"
         x-on:toggle-expense-scan-modal.window="window.__financeProExpenseModalOpen = true; open = true; activeTab = 'scanner'"
         x-on:keydown.escape.window="if (receiptBusy || $wire.isScanningInvoice) $event.preventDefault(); else open = false"
@@ -379,7 +379,7 @@
                         @else
                             <button type="button" x-on:click="if (!receiptBusy) open = false" x-bind:disabled="receiptBusy" class="flex-1 rounded-xl border border-zinc-200 dark:border-zinc-700 px-4 py-3 text-xs font-black uppercase tracking-wider text-zinc-500 disabled:opacity-50">Cancelar</button>
                         @endif
-                        
+
                         <button type="button" wire:click="scanInvoiceAndDetectCategory" x-on:click="startInvoiceTimer(); open = true; window.__financeProExpenseModalOpen = true" x-bind:disabled="receiptBusy || !receiptReady || $wire.isScanningInvoice" wire:loading.attr="disabled" wire:target="scannerReceipt, scanInvoiceAndDetectCategory" @disabled(! $scannerReceipt || $isScanningInvoice) class="flex-[2] inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-xs font-black uppercase tracking-wider text-white shadow-lg shadow-brand-600/20 transition-all hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">
                             @if($isScanningInvoice)
                                 <flux:icon name="arrow-path" class="size-4 animate-spin" /> A analisar fatura...
