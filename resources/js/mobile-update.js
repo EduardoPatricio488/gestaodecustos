@@ -11,6 +11,7 @@ if (banner) {
     const bar = banner.querySelector('[data-mobile-update-bar]');
     const fill = banner.querySelector('[data-mobile-update-fill]');
     const storageKey = 'finance-pro-mobile-update';
+    const installedVersionKey = 'finance-pro-mobile-seen-version';
     let checking = false;
     let updating = false;
     let updateAvailable = false;
@@ -57,19 +58,23 @@ if (banner) {
         return version;
     };
 
+    const showUpdate = () => {
+        updateAvailable = true;
+        banner.hidden = false;
+        title.textContent = 'Nova versão disponível';
+        message.textContent = 'Atualiza o site para veres as novidades.';
+        progress.hidden = true;
+        button.textContent = 'Atualizar site';
+        button.hidden = false;
+        button.disabled = false;
+    };
+
     const checkVersion = async () => {
         if (!currentVersion || !versionUrl || checking || updating || updateAvailable || !navigator.onLine) return;
         checking = true;
         try {
             if (await readVersion() !== currentVersion && !updating && !updateAvailable) {
-                updateAvailable = true;
-                banner.hidden = false;
-                title.textContent = 'Nova versão disponível';
-                message.textContent = 'Atualiza o site para veres as novidades.';
-                progress.hidden = true;
-                button.textContent = 'Atualizar site';
-                button.hidden = false;
-                button.disabled = false;
+                showUpdate();
             }
         } catch (error) {
             console.warn('Não foi possível verificar a versão da aplicação.', error);
@@ -96,6 +101,12 @@ if (banner) {
                 showError(new Error('A página carregada não corresponde à versão pedida.'));
                 return;
             }
+            try {
+                localStorage.setItem(installedVersionKey, currentVersion);
+            } catch (error) {
+                console.warn('Não foi possível guardar a versão da aplicação.', error);
+            }
+            updateAvailable = false;
             button.hidden = true;
             setProgress(100, 'A nova versão está pronta.');
             setTimeout(() => {
@@ -106,19 +117,29 @@ if (banner) {
         }
     };
 
-    if (document.readyState === 'complete') finishUpdate();
-    else window.addEventListener('load', finishUpdate, { once: true });
-
     if (!currentVersion || !versionUrl) {
         console.warn('Não foi possível verificar a versão: identificador indisponível.');
     } else {
+        try {
+            const previousVersion = localStorage.getItem(installedVersionKey);
+            if (!previousVersion) localStorage.setItem(installedVersionKey, currentVersion);
+            else if (previousVersion !== currentVersion) showUpdate();
+        } catch (error) {
+            console.warn('Não foi possível guardar a versão da aplicação.', error);
+        }
+
         checkVersion();
-        setInterval(checkVersion, 5 * 60 * 1000);
+        setInterval(checkVersion, 60 * 1000);
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') checkVersion();
         });
+        window.addEventListener('pageshow', checkVersion);
+        window.addEventListener('focus', checkVersion);
         window.addEventListener('online', checkVersion);
     }
+
+    if (document.readyState === 'complete') finishUpdate();
+    else window.addEventListener('load', finishUpdate, { once: true });
 
     button.addEventListener('click', async () => {
         if (updating || !window.confirm('Ao atualizar, alterações ainda não guardadas podem perder-se. Queres continuar?')) return;

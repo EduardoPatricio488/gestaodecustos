@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../../resources/js/mobile-update.js', import.meta.url), 'utf8');
 
-function setup({ version = 'old', online = true, latest = 'old', pageVersion = latest, confirm = true, storage = new Map(), failPage = false } = {}) {
+function setup({ version = 'old', online = true, latest = 'old', pageVersion = latest, confirm = true, storage = new Map(), seenVersions = new Map(), failPage = false, failLocalStorage = false } = {}) {
     const listeners = {};
     const calls = [];
     const warnings = [];
@@ -43,6 +43,16 @@ function setup({ version = 'old', online = true, latest = 'old', pageVersion = l
         setItem: (key, value) => storage.set(key, value),
         removeItem: key => storage.delete(key),
     };
+    const localStorage = {
+        getItem(key) {
+            if (failLocalStorage) throw new Error('storage unavailable');
+            return seenVersions.get(key) || null;
+        },
+        setItem(key, value) {
+            if (failLocalStorage) throw new Error('storage unavailable');
+            seenVersions.set(key, value);
+        },
+    };
     const fetch = async (url, options) => {
         calls.push({ url, options });
         if (latest instanceof Error) throw latest;
@@ -55,13 +65,17 @@ function setup({ version = 'old', online = true, latest = 'old', pageVersion = l
         }
     }
     vm.runInNewContext(source, {
-        document, navigator, window, sessionStorage, fetch, DOMParser, URL, AbortController,
+        document, navigator, window, sessionStorage, localStorage, fetch, DOMParser, URL, AbortController,
         setTimeout: callback => { timers.push(callback); return timers.length; },
         clearTimeout() {},
-        setInterval: callback => { listeners.interval = callback; },
+        setInterval: (callback, delay) => { listeners.interval = callback; listeners.intervalDelay = delay; },
         console: { warn: (...args) => warnings.push(args) },
     });
-    return { banner, elements, navigator, listeners, calls, storage, timers, warnings, destination: () => destination };
+    return {
+        banner, elements, navigator, listeners, calls, storage, timers, warnings,
+        destination: () => destination,
+        setLatest: value => { latest = value; },
+    };
 }
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -133,4 +147,57 @@ test('offline and failed version checks do not display a false update', async ()
     const missing = setup({ version: '' });
     assert.equal(missing.calls.length, 0);
     assert.ok(missing.warnings.length);
+});
+
+test('a new version is still announced when the app is reopened after deployment', async () => {
+    const seenVersions = new Map();
+    const first = setup({ seenVersions });
+    await flush();
+    assert.equal(first.banner.hidden, true);
+    assert.equal(seenVersions.get('finance-pro-mobile-seen-version'), 'old');
+
+    const reopened = setup({ version: 'new', latest: 'new', seenVersions });
+    await flush();
+    assert.equal(reopened.banner.hidden, false);
+    assert.equal(reopened.elements.title.textContent, 'Nova versão disponível');
+    await reopened.listeners.click();
+    assert.equal(seenVersions.get('finance-pro-mobile-seen-version'), 'old');
+
+    const updated = setup({ version: 'new', latest: 'new', seenVersions, storage: reopened.storage });
+    updated.listeners.load();
+    assert.equal(updated.elements.percent.textContent, '100%');
+    assert.equal(seenVersions.get('finance-pro-mobile-seen-version'), 'new');
+    await flush();
+    updated.timers.at(-1)();
+    assert.equal(updated.banner.hidden, true);
+
+    const nextVisit = setup({ version: 'new', latest: 'new', seenVersions });
+    await flush();
+    assert.equal(nextVisit.banner.hidden, true);
+});
+
+test('resume checks and polling still work if persistent storage is unavailable', async () => {
+    const page = setup({ latest: 'old', failLocalStorage: true });
+    await flush();
+    assert.ok(page.warnings.length);
+    assert.equal(page.listeners.intervalDelay, 60000);
+    await page.listeners.pageshow();
+    await page.listeners.focus();
+    assert.equal(page.calls.length, 3);
+
+    const newVersion = setup({ latest: 'new', failLocalStorage: true });
+    await flush();
+    assert.equal(newVersion.banner.hidden, false);
+});
+
+test('a running app detects a deployment when returning to the foreground', async () => {
+    const page = setup();
+    await flush();
+    assert.equal(page.banner.hidden, true);
+
+    page.setLatest('new');
+    page.listeners.visibilitychange();
+    await flush();
+    assert.equal(page.banner.hidden, false);
+    assert.equal(page.elements.title.textContent, 'Nova versão disponível');
 });
