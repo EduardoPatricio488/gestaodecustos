@@ -72,7 +72,7 @@ A IA **não é a autoridade de autorização** e os valores financeiros crítico
 As versões e dependências exactas estão em `composer.json` e `package.json`.
 
 No ecrã móvel, uma nova compilação disponibiliza um aviso de atualização. O `npm run build` gera um identificador em `public/build/version.txt`; o ficheiro tem de ser servido sem cache e fazer parte da publicação.
-Após confirmar a atualização, a aplicação apresenta as novidades em `resources/views/mobile-updates.blade.php`. Atualiza esta página com as alterações relevantes antes de cada publicação; as descrições não são geradas automaticamente.
+Após confirmar a atualização, a aplicação apresenta as novidades sem voltar a carregar o ecrã móvel. Atualiza `resources/views/partials/mobile-updates-content.blade.php` com as alterações relevantes antes de cada publicação; as descrições não são geradas automaticamente.
 
 ## Arquitectura
 

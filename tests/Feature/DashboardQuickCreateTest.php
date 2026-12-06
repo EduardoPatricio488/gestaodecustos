@@ -909,6 +909,8 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee('data-mobile-update', false)
             ->assertSee('data-updates-url="'.route('mobile.updates').'"', false)
             ->assertSee('hidden role="status"', false)
+            ->assertSee('data-mobile-updates-close', false)
+            ->assertSee('Regresso mais rápido à aplicação')
             ->assertSeeInOrder(['Nova versão disponível', 'Navegação móvel', 'Registo rápido', 'Resumo da conta']);
     }
 

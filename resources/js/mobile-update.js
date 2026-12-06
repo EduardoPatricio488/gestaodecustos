@@ -11,23 +11,89 @@ if (banner) {
     const percent = banner.querySelector('[data-mobile-update-percent]');
     const bar = banner.querySelector('[data-mobile-update-bar]');
     const fill = banner.querySelector('[data-mobile-update-fill]');
+    const spinner = banner.querySelector('[data-mobile-update-spinner]');
+    const updatesDialog = document.querySelector('[data-mobile-updates]');
+    const closeUpdates = updatesDialog?.querySelector('[data-mobile-updates-close]');
     const storageKey = 'finance-pro-mobile-update';
     const installedVersionKey = 'finance-pro-mobile-seen-version';
     let checking = false;
     let updating = false;
     let updateAvailable = false;
+    let displayedProgress = 0;
+    let progressTarget = 0;
+    let progressFrame = null;
+    let finishProgressAnimation = null;
+
+    if (updatesDialog && closeUpdates) {
+        closeUpdates.addEventListener('click', () => {
+            closeUpdates.disabled = true;
+            closeUpdates.textContent = 'A voltar à aplicação…';
+            requestAnimationFrame(() => requestAnimationFrame(() => updatesDialog.close()));
+        });
+        updatesDialog.addEventListener('close', () => {
+            closeUpdates.disabled = false;
+            closeUpdates.textContent = 'Continuar para a aplicação';
+            if (updateAvailable || updating) return;
+            banner.hidden = false;
+            progress.hidden = true;
+            title.textContent = 'Já estás na aplicação';
+            message.textContent = 'A versão atualizada está pronta.';
+            setTimeout(() => {
+                if (!updateAvailable && !updating) banner.hidden = true;
+            }, 3000);
+        });
+    }
+
+    const renderProgress = (value) => {
+        displayedProgress = value;
+        percent.textContent = `${value}%`;
+        bar.setAttribute('aria-valuenow', String(value));
+        fill.style.width = `${value}%`;
+    };
+
+    const stopProgressAnimation = () => {
+        if (progressFrame !== null) cancelAnimationFrame(progressFrame);
+        progressFrame = null;
+        if (finishProgressAnimation) finishProgressAnimation();
+        finishProgressAnimation = null;
+    };
 
     const setProgress = (value, text) => {
         banner.hidden = false;
         progress.hidden = false;
         title.textContent = value === 100 ? 'Atualização concluída' : 'A atualizar o site';
         message.textContent = text;
-        percent.textContent = `${value}%`;
-        bar.setAttribute('aria-valuenow', String(value));
-        fill.style.width = `${value}%`;
+        spinner.hidden = value === 100;
+        stopProgressAnimation();
+        progressTarget = value;
+        if (value <= displayedProgress || document.visibilityState === 'hidden' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+            renderProgress(value);
+            return Promise.resolve();
+        }
+
+        const from = displayedProgress;
+        const duration = Math.min(600, Math.max(200, (value - from) * 8));
+        let started;
+        return new Promise(resolve => {
+            finishProgressAnimation = resolve;
+            const step = (time) => {
+                if (started === undefined) started = time;
+                const fraction = Math.min(1, (time - started) / duration);
+                renderProgress(Math.floor(from + (value - from) * fraction));
+                if (fraction < 1) {
+                    progressFrame = requestAnimationFrame(step);
+                } else {
+                    progressFrame = null;
+                    finishProgressAnimation = null;
+                    resolve();
+                }
+            };
+            progressFrame = requestAnimationFrame(step);
+        });
     };
 
     const showError = (error) => {
+        stopProgressAnimation();
         console.warn('Não foi possível atualizar a aplicação.', error);
         updating = false;
         updateAvailable = true;
@@ -109,13 +175,23 @@ if (banner) {
             }
             updateAvailable = false;
             button.hidden = true;
-            setProgress(100, 'A nova versão está pronta.');
-            setTimeout(() => {
+            renderProgress(75);
+            setProgress(100, 'A nova versão está pronta.').then(() => setTimeout(() => {
                 if (!updateAvailable && !updating) {
+                    if (updatesDialog && closeUpdates && typeof updatesDialog.showModal === 'function') {
+                        try {
+                            updatesDialog.showModal();
+                            banner.hidden = true;
+                            return;
+                        } catch (error) {
+                            console.warn('Não foi possível abrir as novidades no ecrã móvel.', error);
+                        }
+                    } else {
+                        console.warn('Não foi possível abrir as novidades no ecrã móvel.');
+                    }
                     if (updatesUrl) window.location.assign(updatesUrl);
-                    else banner.hidden = true;
                 }
-            }, 1500);
+            }, 1500));
         } catch (error) {
             showError(error);
         }
@@ -135,6 +211,14 @@ if (banner) {
         checkVersion();
         setInterval(checkVersion, 3000);
         document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'hidden' && finishProgressAnimation) {
+                const finish = finishProgressAnimation;
+                cancelAnimationFrame(progressFrame);
+                progressFrame = null;
+                finishProgressAnimation = null;
+                renderProgress(progressTarget);
+                finish();
+            }
             if (document.visibilityState === 'visible') checkVersion();
         });
         window.addEventListener('pageshow', checkVersion);
@@ -165,7 +249,7 @@ if (banner) {
                 throw new Error('A versão da página ainda não corresponde à versão disponível.');
             }
             sessionStorage.setItem(storageKey, latestVersion);
-            setProgress(75, 'A carregar a nova versão…');
+            await setProgress(75, 'A carregar a nova versão…');
             window.location.replace(url.href);
             setTimeout(() => {
                 if (updating) {

@@ -49,6 +49,20 @@
         .mobile-page dialog::backdrop { background: rgb(0 0 0 / .58); }
         .mobile-page:has(dialog[open]) { overflow: hidden; }
 
+        .mobile-update-spinner:not([hidden]) {
+            display: inline-block;
+            animation: mobile-update-spin .8s linear infinite;
+        }
+        .mobile-update-fill::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(90deg, transparent, rgb(255 255 255 / .4), transparent);
+            animation: mobile-update-shine 1.4s ease-in-out infinite;
+        }
+        @keyframes mobile-update-spin { to { transform: rotate(360deg); } }
+        @keyframes mobile-update-shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
         .mobile-page {
             background-image: radial-gradient(ellipse at 12% 0%, rgb(167 243 208 / .24), transparent 32rem);
             background-attachment: fixed;
@@ -192,11 +206,11 @@
             </div>
             <div data-mobile-update-progress hidden class="mt-3">
                 <div class="mb-1 flex justify-between text-xs font-semibold">
-                    <span>Etapas da atualização</span>
-                    <span data-mobile-update-percent>0%</span>
+                    <span class="flex items-center gap-2"><span data-mobile-update-spinner hidden aria-hidden="true" class="mobile-update-spinner size-3 rounded-full border-2 border-emerald-300 border-t-emerald-700 dark:border-emerald-800 dark:border-t-emerald-300"></span>Etapas da atualização</span>
+                    <span data-mobile-update-percent aria-hidden="true" class="tabular-nums">0%</span>
                 </div>
                 <div data-mobile-update-bar role="progressbar" aria-label="Etapas da atualização" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="h-2 overflow-hidden rounded-full bg-emerald-200 dark:bg-emerald-900">
-                    <div data-mobile-update-fill class="h-full rounded-full bg-emerald-600 transition-all" style="width: 0%"></div>
+                    <div data-mobile-update-fill class="mobile-update-fill relative h-full overflow-hidden rounded-full bg-emerald-600" style="width: 0%"></div>
                 </div>
             </div>
         </div>
@@ -332,6 +346,10 @@
             window.addEventListener('touchcancel', () => { tracking = false; pullDistance = 0; }, { passive: true, capture: true });
         })();
     </script>
+
+    <dialog data-mobile-updates aria-labelledby="mobile-updates-title" class="m-0 h-[100dvh] max-h-none w-full max-w-none overflow-y-auto border-0 bg-zinc-50 p-0 text-zinc-900 dark:bg-zinc-950 dark:text-white">
+        @include('partials.mobile-updates-content', ['embedded' => true])
+    </dialog>
 
     @livewireScripts
     @fluxScripts
