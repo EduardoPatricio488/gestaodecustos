@@ -71,6 +71,8 @@ A IA **não é a autoridade de autorização** e os valores financeiros crítico
 
 As versões e dependências exactas estão em `composer.json` e `package.json`.
 
+No ecrã móvel, uma nova compilação disponibiliza um aviso de atualização. O `npm run build` gera um identificador em `public/build/version.txt`; o ficheiro tem de ser servido sem cache e fazer parte da publicação.
+
 ## Arquitectura
 
 ```text

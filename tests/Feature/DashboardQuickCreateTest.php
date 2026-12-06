@@ -834,6 +834,18 @@ class DashboardQuickCreateTest extends TestCase
             ->assertDontSee('Olá, Eduardo <Teste>!', false);
     }
 
+    public function test_mobile_update_notice_is_above_the_navigation_and_initially_hidden(): void
+    {
+        $this->signInWithWorkspace();
+
+        $this->withSession(['mobile_access_mode' => 'mobile'])
+            ->get(route('mobile.home'))
+            ->assertOk()
+            ->assertSee('data-mobile-update', false)
+            ->assertSee('hidden role="status"', false)
+            ->assertSeeInOrder(['Nova versão disponível', 'Navegação móvel', 'Registo rápido', 'Resumo da conta']);
+    }
+
     public function test_mobile_page_disables_the_requested_navigation_shortcuts(): void
     {
         $this->signInWithWorkspace();

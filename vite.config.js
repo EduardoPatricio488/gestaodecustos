@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import tailwindcss from '@tailwindcss/vite';
+import { randomUUID } from 'node:crypto';
 
 export default defineConfig({
     plugins: [
@@ -12,6 +13,7 @@ export default defineConfig({
                 'resources/js/passkeys.js',
                 'resources/js/modal-controls.js',
                 'resources/js/modal-loading.js',
+                'resources/js/mobile-update.js',
             ],
             refresh: true,
             fonts: [
@@ -21,6 +23,13 @@ export default defineConfig({
             ],
         }),
         tailwindcss(),
+        {
+            name: 'application-build-version',
+            apply: 'build',
+            generateBundle() {
+                this.emitFile({ type: 'asset', fileName: 'version.txt', source: randomUUID() });
+            },
+        },
     ],
     build: {
         sourcemap: false,

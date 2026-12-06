@@ -23,7 +23,7 @@
     </script>
     <title>{{ config('app.name', 'Finance Pro AI') }} — Registo rápido</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=20261114-5">
-    @vite(['resources/css/app.css', 'resources/js/modal-loading.js'])
+    @vite(['resources/css/app.css', 'resources/js/modal-loading.js', 'resources/js/mobile-update.js'])
     <link rel="stylesheet" href="/flux/flux.css">
     @livewireStyles
     <style>
@@ -177,6 +177,20 @@
                 </div>
             </div>
         </header>
+
+        @php
+            $versionFile = public_path('build/version.txt');
+            $appVersion = is_file($versionFile) ? trim(file_get_contents($versionFile)) : '';
+        @endphp
+        <div data-mobile-update data-version="{{ $appVersion }}" data-version-url="{{ asset('build/version.txt') }}" hidden role="status" class="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950 shadow-sm dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <p class="text-sm font-bold">Nova versão disponível</p>
+                    <p class="mt-1 text-xs">Atualiza o site para veres as novidades.</p>
+                </div>
+                <button type="button" data-mobile-update-reload class="min-h-11 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white transition hover:bg-emerald-800">Atualizar site</button>
+            </div>
+        </div>
 
         <nav class="grid grid-cols-2 gap-1 rounded-2xl border border-zinc-200/70 bg-white/75 p-1 shadow-sm dark:border-zinc-800 dark:bg-zinc-900" aria-label="Navegação móvel">
             <button type="button" x-on:click="tab = 'quick'" x-bind:aria-current="tab === 'quick' ? 'page' : null" x-bind:class="tab === 'quick' ? 'bg-emerald-700 text-white shadow-sm dark:bg-emerald-600' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'" class="flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm"><flux:icon name="bolt" class="size-4 shrink-0" /> Registo rápido</button>
