@@ -5,7 +5,7 @@
         : $currentTime->copy()->addDay()->toDateString();
 @endphp
 <div
-    class="space-y-8 pb-4 px-4 sm:px-6 lg:px-8"
+    class="calendar-content space-y-8 pb-4 px-4 sm:px-6 lg:px-8"
     data-calendar-refresh-delay="{{ $calendarRefreshDelay }}"
     x-data="{
         filterOpen: false,
@@ -35,7 +35,7 @@
     }"
 >
     {{-- ── 1. HEADER & CONTROLO DE NAVEGAÇÃO ── --}}
-    <div class="flex flex-wrap items-start justify-between gap-4">
+    <div class="calendar-header flex flex-wrap items-start justify-between gap-4">
         <div class="flex min-w-0 basis-full items-center gap-4 xl:min-w-[220px] xl:flex-1 xl:basis-0">
             <div class="flex size-14 shrink-0 items-center justify-center rounded-2xl border border-zinc-200 bg-white text-indigo-600 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                 <flux:icon name="calendar-days" class="size-7" />
@@ -72,7 +72,7 @@
     </div>
 
     {{-- ── RESUMO POR DATA ── --}}
-    <div x-data="{ summaryDateOpen: false }" class="space-y-3">
+    <div x-data="{ summaryDateOpen: false }" class="calendar-summary space-y-3">
         <button type="button" aria-label="Escolher data dos totais: {{ \Carbon\Carbon::parse($monthSummary['cutoff'])->format('d/m/Y') }}" aria-controls="calendar-summary-date" :aria-expanded="summaryDateOpen.toString()" @click="summaryDateOpen = !summaryDateOpen" class="group inline-flex max-w-full items-center gap-3 rounded-2xl border border-indigo-100 bg-white px-3 py-2 text-left shadow-sm transition hover:border-indigo-300 hover:shadow-md dark:border-indigo-900/50 dark:bg-zinc-900 dark:hover:border-indigo-700">
             <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400">
                 <flux:icon name="calendar-days" class="size-5" />
@@ -162,7 +162,7 @@
         ];
     @endphp
     {{-- ── 2. BARRA DE FILTROS (COLLAPSIBLE) ── --}}
-    <div x-show="filterOpen" x-collapse x-cloak>
+    <div x-show="filterOpen" x-collapse x-cloak class="calendar-filters">
         <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 flex flex-wrap gap-4 shadow-sm mb-6">
             <p class="w-full text-base font-medium text-zinc-500 dark:text-zinc-400">Seleciona um ou mais símbolos. Sem seleção, são mostrados todos os registos.</p>
             @php
@@ -196,7 +196,7 @@
     </div>
 
     {{-- ── 3. GRELHA DO CALENDÁRIO OTIMIZADA ── --}}
-    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[3rem] shadow-xl overflow-hidden">
+    <div class="calendar-grid bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[3rem] shadow-xl overflow-hidden">
         <div class="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-b border-zinc-100 px-5 py-3 text-[9px] font-black uppercase tracking-wider text-zinc-500 dark:border-zinc-800">
             <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40"></span>Dias úteis</span>
             <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-zinc-200 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800"></span>Dias não úteis</span>
@@ -311,18 +311,18 @@
                     @endif
 
                     {{-- Quick Add (+) --}}
-                   <div
-    class="absolute bottom-2 right-2 opacity-0 group-hover/day:opacity-100 transition-all scale-75 group-hover/day:scale-100"
-    @click.stop="
-        selectedDate = '{{ $dateKey }}';
-        formattedDate = '{{ sprintf('%02d', $day) }} de {{ $currentMonthName }}';
-        quickAddModal = true;
-    "
->
-    <div class="p-2 bg-indigo-600 text-white rounded-xl shadow-lg hover:bg-indigo-500 cursor-pointer transition-colors">
-        <flux:icon name="plus" variant="micro" class="size-4" />
-    </div>
-</div>
+                    <button
+                        type="button"
+                        aria-label="Agendar registo para {{ sprintf('%02d', $day) }} de {{ $currentMonthName }}"
+                        class="calendar-quick-add absolute bottom-2 right-2 rounded-xl bg-indigo-600 p-2 text-white opacity-0 shadow-lg transition-all scale-75 hover:bg-indigo-500 group-hover/day:opacity-100 group-hover/day:scale-100 focus-visible:opacity-100 focus-visible:scale-100"
+                        @click.stop="
+                            selectedDate = '{{ $dateKey }}';
+                            formattedDate = '{{ sprintf('%02d', $day) }} de {{ $currentMonthName }}';
+                            quickAddModal = true;
+                        "
+                    >
+                        <flux:icon name="plus" variant="micro" class="size-4" />
+                    </button>
                 </div>
             @endfor
 
@@ -506,7 +506,7 @@
         <div class="fixed inset-0 z-[110] flex items-center justify-center p-4 sm:p-6">
             <button type="button" class="absolute inset-0 bg-zinc-950/60 backdrop-blur-md" aria-label="Fechar" wire:click="closeVacationModal"></button>
 
-            <div class="relative w-full max-w-lg rounded-[2rem] border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-8">
+            <div class="relative max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-[2rem] border border-zinc-200 bg-white p-6 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 sm:p-8">
                 <div class="mb-6 flex items-start justify-between gap-4">
                     <div>
                         <h2 class="text-xl font-black uppercase tracking-tight text-zinc-900 dark:text-white">Registar férias</h2>

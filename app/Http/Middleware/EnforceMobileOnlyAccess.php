@@ -15,6 +15,7 @@ class EnforceMobileOnlyAccess
             && $request->session()->get('mobile_access_mode') === 'mobile'
             && ! $request->routeIs(
                 'mobile.home',
+                'mobile.calendar',
                 'logout',
                 'device.mode',
                 'device.access',

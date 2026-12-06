@@ -833,18 +833,51 @@ class DashboardQuickCreateTest extends TestCase
             ->assertOk()
             ->assertSeeHtml('data-shortcut="bank" disabled')
             ->assertSeeHtml('data-shortcut="fitness" disabled')
-            ->assertSeeHtml('data-shortcut="calendar" disabled')
             ->assertSeeHtml('data-shortcut="connect" disabled')
             ->assertSeeHtml('data-shortcut="subscription" disabled')
             ->assertSee('Indisponível no acesso móvel')
             ->assertDontSee('href="'.route('hub.banco').'"', false)
             ->assertDontSee('href="'.route('hub.fitness').'"', false)
             ->assertDontSee('href="'.route('hub.calendar').'"', false)
+            ->assertSee('href="'.route('mobile.calendar').'"', false)
             ->assertDontSee('href="'.route('social.hub').'"', false)
             ->assertSee('mobile-request-action', false)
             ->assertSee('Resumo da conta')
             ->assertSee('mobile-summary-requested', false)
             ->assertSee('A carregar o resumo da conta');
+    }
+
+    public function test_mobile_calendar_opens_the_shared_calendar_without_the_desktop_layout(): void
+    {
+        $this->signInWithWorkspace();
+
+        $this->withSession(['mobile_access_mode' => 'mobile'])
+            ->get(route('mobile.calendar'))
+            ->assertOk()
+            ->assertSee('wire:name="personal-calendar"', false)
+            ->assertSee('Roda o telemóvel para veres melhor o calendário.')
+            ->assertSee('href="'.route('mobile.home').'"', false)
+            ->assertSee('calendar-quick-add')
+            ->assertDontSee('wire:name="dashboard"', false);
+
+        $this->get(route('dashboard'))->assertRedirect(route('mobile.home'));
+    }
+
+    public function test_mobile_calendar_opens_day_details_through_livewire(): void
+    {
+        $this->signInWithWorkspace();
+        $initial = Livewire::test(PersonalCalendar::class);
+        preg_match('/wire:snapshot="([^"]+)"/', $initial->html(), $matches);
+        $snapshot = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
+
+        $this->withSession(['mobile_access_mode' => 'mobile'])
+            ->postJson(route('default-livewire.update'), ['components' => [[
+                'snapshot' => $snapshot,
+                'updates' => [],
+                'calls' => [['path' => '', 'method' => 'openDayDetail', 'params' => ['2026-12-24']]],
+            ]]], ['X-Livewire' => 'true'])
+            ->assertOk()
+            ->assertSee('registo(s) neste dia');
     }
 
     public function test_mobile_summary_loads_on_request_and_excludes_forecasts_and_other_users(): void

@@ -118,10 +118,10 @@
             'reminder' => ['action' => 'reminder', 'icon' => 'bell', 'detail' => 'Marcar aviso', 'color' => 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'],
             'subscription' => ['action' => 'subscription', 'icon' => 'credit-card', 'detail' => 'Registar custo recorrente', 'color' => 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200'],
             'fitness' => ['route' => 'hub.fitness', 'icon' => 'heart', 'detail' => 'Ver atividade física', 'color' => 'bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200'],
-            'calendar' => ['route' => 'hub.calendar', 'icon' => 'calendar-days', 'detail' => 'Ver agenda', 'color' => 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'],
+            'calendar' => ['route' => 'mobile.calendar', 'icon' => 'calendar-days', 'detail' => 'Ver agenda', 'color' => 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'],
             'connect' => ['route' => 'social.hub', 'icon' => 'users', 'detail' => 'Comunidade e partilha', 'color' => 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200'],
         ];
-        $disabledShortcuts = ['bank', 'fitness', 'calendar', 'connect', 'subscription'];
+        $disabledShortcuts = ['bank', 'fitness', 'connect', 'subscription'];
         $visibleShortcuts = collect($shortcuts)
             ->filter(fn ($shortcut, $key) => $shortcut['enabled'] && (! $user->isViewer() || isset($shortcutDetails[$key]['route'])))
             ->sortBy('order');
@@ -134,7 +134,7 @@
     @endphp
 
     <main class="mobile-main mx-auto w-full max-w-2xl space-y-5" x-data="{ tab: 'quick' }">
-        <header class="mobile-hero relative min-w-0 rounded-[1.75rem] border border-emerald-700/40 p-5 text-white sm:p-6">
+        <header class="mobile-hero relative min-w-0 rounded-[1.75rem] border border-emerald-700/40 px-5 py-4 text-white sm:px-6">
             <div class="mobile-hero-decoration pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" aria-hidden="true"></div>
             <div class="relative flex items-center justify-between gap-3">
                 <p class="inline-flex min-w-0 items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-100">
@@ -166,16 +166,14 @@
                     </div>
                 </div>
             </div>
-            <div class="relative mt-5">
-                <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200">O teu espaço financeiro</p>
-                <p class="mt-2 break-words text-2xl font-black tracking-tight sm:text-3xl">Olá, {{ $user->name }}!</p>
-                <p class="mt-1 text-sm leading-relaxed text-emerald-50/80">As tuas finanças, sempre à mão.</p>
+            <div class="relative mt-2">
+                <p class="break-words text-xl font-black tracking-tight sm:text-2xl">Olá, {{ $user->name }}!</p>
             </div>
-            <div class="relative mt-5 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/10 px-3 py-3">
-                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-300/15 text-emerald-200"><flux:icon name="sparkles" class="size-5" /></span>
+            <div class="relative mt-3 flex items-center gap-2.5 border-t border-white/15 pt-3">
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-300/15 text-emerald-200"><flux:icon name="sparkles" class="size-4" /></span>
                 <div class="min-w-0">
                     <h1 x-text="tab === 'summary' ? 'Resumo da conta' : 'Registo rápido'" class="text-sm font-bold">Registo rápido</h1>
-                    <p x-text="tab === 'summary' ? 'O essencial das tuas finanças, num só lugar.' : 'Tudo o que precisas, a um toque.'" class="mt-0.5 text-xs leading-relaxed text-emerald-50/75">Tudo o que precisas, a um toque.</p>
+                    <p x-text="tab === 'summary' ? 'As tuas finanças, num só lugar.' : 'Tudo o que precisas, a um toque.'" class="text-xs leading-relaxed text-emerald-50/75">Tudo o que precisas, a um toque.</p>
                 </div>
             </div>
         </header>
