@@ -53,9 +53,5 @@
         <p class="mt-3 text-[10px] font-semibold text-zinc-400">Entradas previstas menos saídas previstas</p>
     </div>
 
-    @if($mobileCalendar)
-        <livewire:personal-calendar :annual-only="true" :year="$year" lazy :key="'mobile-calendar-annual-'.$year" />
-    @else
-        @include('livewire.personal-calendar-annual-card')
-    @endif
+    <livewire:personal-calendar :annual-only="true" :year="$year" lazy :key="'calendar-annual-'.$year" />
 </div>

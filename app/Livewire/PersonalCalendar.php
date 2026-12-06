@@ -64,6 +64,9 @@ class PersonalCalendar extends Component
     public bool $annualOnly = false;
 
     #[Locked]
+    public ?string $riskDate = null;
+
+    #[Locked]
     public array $calendarActionsLoaded = [];
 
     #[Locked]
@@ -105,12 +108,17 @@ class PersonalCalendar extends Component
         'reminder' => ['reminder', 'calendar-reminder-create'],
     ];
 
-    public function mount(bool $mobileCalendar = false, bool $annualOnly = false, ?int $year = null): void
+    public function mount(bool $mobileCalendar = false, bool $annualOnly = false, ?int $year = null, ?string $riskDate = null): void
     {
         $this->mobileCalendar = $mobileCalendar;
         $this->annualOnly = $annualOnly;
-        $this->month = now()->month;
-        $this->year = $annualOnly && $year !== null ? $year : now()->year;
+        if ($riskDate !== null) {
+            Validator::make(['riskDate' => $riskDate], ['riskDate' => ['required', 'date_format:Y-m-d']])->validate();
+        }
+        $this->riskDate = $riskDate;
+        $date = $riskDate !== null ? Carbon::parse($riskDate) : now();
+        $this->month = $date->month;
+        $this->year = $annualOnly && $year !== null ? $year : $date->year;
         $this->calendarMonthInput = $this->month;
         $this->calendarYearInput = $this->year;
         $this->setSummaryDateInputs(now());
@@ -406,7 +414,7 @@ class PersonalCalendar extends Component
             $this->selectedDaySummary,
         );
         $this->populateMealAllowanceForms($targetDate);
-        $this->refreshMobileAnnualSummary();
+        $this->refreshCalendarInsights();
         $this->dispatch('toast', text: 'Registo atualizado.');
     }
 
@@ -467,7 +475,7 @@ class PersonalCalendar extends Component
         unset($this->dayEvents);
         $this->populateMealAllowanceForms($dateKey);
         $this->editingEventKey = null;
-        $this->refreshMobileAnnualSummary();
+        $this->refreshCalendarInsights();
         $this->dispatch('toast', text: 'Registo diário do subsídio atualizado.');
     }
 
@@ -744,7 +752,7 @@ class PersonalCalendar extends Component
 
         $this->showVacationModal = false;
         unset($this->dayEvents, $this->vacationPeriods);
-        $this->refreshMobileAnnualSummary();
+        $this->refreshCalendarInsights();
         $this->dispatch('toast', text: 'Período de férias registado. O subsídio diário não será previsto nesses dias.');
     }
 
@@ -762,7 +770,7 @@ class PersonalCalendar extends Component
             ->delete();
 
         unset($this->dayEvents, $this->vacationPeriods);
-        $this->refreshMobileAnnualSummary();
+        $this->refreshCalendarInsights();
         $this->dispatch('toast', text: 'Período de férias removido.');
     }
 
@@ -1015,16 +1023,15 @@ class PersonalCalendar extends Component
             $this->setSummaryDateInputs(now());
         }
 
-        $this->refreshMobileAnnualSummary();
+        $this->refreshCalendarInsights();
 
         return $this->nextCalendarRefreshDelay();
     }
 
-    private function refreshMobileAnnualSummary(): void
+    private function refreshCalendarInsights(): void
     {
-        if ($this->mobileCalendar) {
-            $this->dispatch('calendar-annual-refresh');
-        }
+        $this->dispatch('calendar-annual-refresh');
+        $this->dispatch('calendar-risk-refresh');
     }
 
     private function nextCalendarRefreshDelay(): int
@@ -1901,8 +1908,12 @@ class PersonalCalendar extends Component
         ];
     }
 
-    public function placeholder()
+    public function placeholder(array $params = [])
     {
+        if (isset($params['riskDate'])) {
+            return view('livewire.personal-calendar-risk-placeholder');
+        }
+
         return view('livewire.personal-calendar-annual-placeholder');
     }
 
@@ -1911,6 +1922,12 @@ class PersonalCalendar extends Component
         if ($this->annualOnly) {
             return view('livewire.personal-calendar-annual', [
                 'annualFinanceInsights' => $this->annualFinanceInsights,
+            ]);
+        }
+
+        if ($this->riskDate !== null) {
+            return view('livewire.personal-calendar-risk', [
+                'risk' => $this->cashRiskDays->get($this->riskDate),
             ]);
         }
 
@@ -1926,8 +1943,6 @@ class PersonalCalendar extends Component
             'currentMonthName' => $currentDate->translatedFormat('F'),
             'monthSummary' => $this->monthSummary,
             'monthlyFinanceInsights' => $this->monthlyFinanceInsights,
-            'annualFinanceInsights' => $this->mobileCalendar ? null : $this->annualFinanceInsights,
-            'riskDays' => $this->showDayDetailModal ? $this->cashRiskDays : collect(),
             'calendarRefreshDelay' => $this->nextCalendarRefreshDelay(),
         ]);
     }

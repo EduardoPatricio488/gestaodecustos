@@ -631,6 +631,7 @@
 
     {{-- ── MODAL: DETALHE COMPLETO DO DIA ── --}}
     @if($showDayDetailModal)
+        @php($canEditCalendar = !auth()->user()->isViewer())
         <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
             <div class="absolute inset-0 bg-zinc-950/60 backdrop-blur-md" wire:click="closeDayDetail"></div>
 
@@ -676,22 +677,8 @@
                 </div>
 
                 <div class="p-8 pt-4 space-y-3 overflow-y-auto custom-scrollbar flex-1">
-                    @if($selectedDayKey && $riskDays->has($selectedDayKey))
-                        @php($riskBalance = $riskDays->get($selectedDayKey)['projected_balance'])
-                        <div class="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-100 dark:border-indigo-900/50">
-                            <div class="flex items-center justify-between gap-3">
-                                <div>
-                                    <div class="flex items-center gap-3">
-                                        <div class="size-2.5 rounded-full shrink-0 bg-indigo-600"></div>
-                                        <span class="text-sm font-bold text-indigo-700 dark:text-indigo-300">Dia de risco</span>
-                                    </div>
-                                    <span class="ml-5 mt-1 block text-[10px] font-medium text-indigo-600 dark:text-indigo-400">Saldo projetado acumulado negativo</span>
-                                </div>
-                                <span class="text-sm font-black tabular-nums text-indigo-700 dark:text-indigo-300">
-                                    −{{ number_format(abs($riskBalance), 2, ',', '.') }}€
-                                </span>
-                            </div>
-                        </div>
+                    @if($selectedDayKey && $selectedDayKey >= now()->toDateString())
+                        <livewire:personal-calendar :risk-date="$selectedDayKey" lazy="on-load" :key="'calendar-risk-'.$selectedDayKey" />
                     @endif
                     @forelse($this->selectedDayEvents as $event)
                         @php($isMealAllowanceEvent = ($event['subtype'] ?? null) === 'meal_allowance')
@@ -746,19 +733,19 @@
                                     </div>
                                 </div>
                             @endif
-                            @if($event['type'] === 'transfer' && ($event['editable'] ?? false) && !auth()->user()->isViewer())
+                            @if($event['type'] === 'transfer' && ($event['editable'] ?? false) && $canEditCalendar)
                                 <button
                                     type="button"
                                     wire:click="editBankTransfer({{ $event['transfer_id'] }})"
                                     class="ml-8 mt-2 text-[10px] font-black uppercase tracking-wider text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                                 >Editar</button>
-                            @elseif($isMealAllowanceEvent && !auth()->user()->isViewer() && $this->editingEventKey !== $event['event_key'])
+                            @elseif($isMealAllowanceEvent && $canEditCalendar && $this->editingEventKey !== $event['event_key'])
                                 <button
                                     type="button"
                                     wire:click="beginEditMealAllowance({{ $event['contract_id'] }}, '{{ $event['date'] }}')"
                                     class="ml-8 mt-2 text-[10px] font-black uppercase tracking-wider text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
                                 >Editar</button>
-                            @elseif(($event['editable'] ?? false) && !auth()->user()->isViewer() && !$isMealAllowanceEvent)
+                            @elseif(($event['editable'] ?? false) && $canEditCalendar && !$isMealAllowanceEvent)
                                 <button
                                     type="button"
                                     wire:click="beginEditEvent('{{ $event['event_key'] }}')"
