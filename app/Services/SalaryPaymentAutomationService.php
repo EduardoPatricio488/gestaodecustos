@@ -105,6 +105,17 @@ class SalaryPaymentAutomationService
                 ->lockForUpdate()
                 ->first();
 
+            if (! $payment && Income::query()
+                ->where('workspace_id', $salary->workspace_id)
+                ->where('user_id', $salary->user_id)
+                ->where('salary_recurring_income_id', $salary->id)
+                ->where('salary_income_type', 'statement_salary')
+                ->whereYear('received_at', $date->year)
+                ->whereMonth('received_at', $date->month)
+                ->exists()) {
+                return false;
+            }
+
             $metadata = $salary->metadata ?? [];
             $duodecimos = $salary->duodecimosOn($paymentDate);
             $workingDays = $payment?->status !== 'paid' && is_numeric($metadata['meal_allowance'] ?? null)

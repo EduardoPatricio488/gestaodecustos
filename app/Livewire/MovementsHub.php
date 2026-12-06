@@ -23,6 +23,9 @@ class MovementsHub extends Component
     public function mount(bool $readOnly = false): void
     {
         $this->readOnly = $readOnly;
+        if (! $readOnly && ($incomeId = request()->integer('edit_income')) > 0) {
+            $this->editMovement('income', $incomeId);
+        }
     }
 
     public string $type = 'all';
@@ -766,7 +769,7 @@ class MovementsHub extends Component
             $items = $items->concat($scope(Income::query()->with(['category', 'bankAccount']))
                 ->where(fn ($q) => $q->whereNull('added_to_salary')->orWhere('added_to_salary', false))
                 ->get()->map(fn ($item) => [
-                    'key' => 'income-'.$item->id, 'record_id' => $item->id, 'edit_type' => 'income', 'type' => 'income', 'type_label' => 'Receita',
+                    'key' => 'income-'.$item->id, 'record_id' => $item->id, 'edit_type' => 'income', 'type' => 'income', 'type_label' => $item->salary_income_type === 'statement_salary' ? 'Salário' : 'Receita',
                     'record_url' => route('hub.incomes'),
                     'title' => $item->description ?: 'Receita',
                     'detail' => $item->category?->name ?: ($item->source ?: 'Receita'),

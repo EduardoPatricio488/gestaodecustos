@@ -137,7 +137,7 @@ class ExportController extends Controller
             ->get()->each(function ($item) use ($rows) {
                 $rows->push([
                     'date' => $item->received_at,
-                    'type' => 'Receita',
+                    'type' => $item->salary_income_type === 'statement_salary' ? 'Salário' : 'Receita',
                     'description' => $item->description ?: 'Receita',
                     'detail' => $item->category?->name ?: ($item->source ?: 'Receita'),
                     'amount' => (float) $item->amount,

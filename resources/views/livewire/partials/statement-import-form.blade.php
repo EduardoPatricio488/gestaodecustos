@@ -73,17 +73,61 @@
                 </div>
             </div>
 
+            @if(collect($preview['rows'] ?? [])->contains(fn ($row) => ($row['type'] ?? null) === 'salary' && in_array($row['signature'] ?? '', $selectedSignatures, true)))
+                <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-800 dark:bg-emerald-950/30">
+                    <p class="font-black">Ordenado da MIND identificado</p>
+                    <p class="mt-1 text-xs">Ao confirmar, os pagamentos selecionados serão associados ao contrato e adicionados à conta escolhida. Pagamentos já registados com a mesma data e valor serão ignorados; pagamentos diferentes no mesmo mês serão mantidos.</p>
+                    <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                        <label class="text-xs font-bold">Contrato
+                            <select wire:model.live="salaryContractChoice" class="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950">
+                                <option value="">Seleciona um contrato</option>
+                                @foreach($salaryContracts as $contract)
+                                    <option value="{{ $contract->id }}">{{ $contract->description }}</option>
+                                @endforeach
+                                <option value="new">Criar contrato provisório</option>
+                            </select>
+                            @error('salaryContractChoice') <span class="text-red-600">{{ $message }}</span> @enderror
+                        </label>
+                        <label class="text-xs font-bold">Conta bancária
+                            <select wire:model="salaryAccountId" class="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950">
+                                <option value="">Seleciona uma conta</option>
+                                @foreach($salaryAccounts as $account)
+                                    <option value="{{ $account->id }}">{{ $account->name }} ({{ $account->currency }})</option>
+                                @endforeach
+                            </select>
+                            @error('salaryAccountId') <span class="text-red-600">{{ $message }}</span> @enderror
+                        </label>
+                    </div>
+                    @if($salaryContractChoice === 'new')
+                        <p class="mt-3 text-xs">Será criado um contrato provisório com a empresa MIND, o valor recebido e o dia observado no extrato. O salário bruto, a data de início e os restantes dados não são conhecidos. Completa e ativa o contrato em Receitas; até lá não serão feitas previsões.</p>
+                    @endif
+                    @foreach($salaryPendingPayments as $pending)
+                        <label class="mt-3 block rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/30">
+                            <span class="font-bold">Existe uma previsão pendente para {{ sprintf('%02d/%04d', $pending->payment_month, $pending->payment_year) }}: {{ number_format((float) $pending->net_received, 2, ',', ' ') }} €.</span>
+                            <select wire:model="salaryPendingChoices.{{ app(\App\Services\StatementSalaryImportService::class)->pendingChoiceKey($pending) }}" class="mt-2 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950">
+                                <option value="">Escolhe como tratar esta previsão</option>
+                                <option value="keep">Manter como outro pagamento previsto</option>
+                                <option value="replace">Substituir a previsão pelo ordenado importado</option>
+                            </select>
+                            <span class="mt-1 block">Se mantiveres a previsão, poderá ser creditada separadamente quando vencer. Se a substituíres, a previsão e os dados nela editados serão eliminados; ao apagar a importação não serão restaurados.</span>
+                        </label>
+                    @endforeach
+                    @error('salaryImport') <p class="mt-2 text-xs text-red-600">{{ $message }}</p> @enderror
+                </div>
+            @endif
+
             <div class="space-y-3">
                 @foreach(($preview['rows'] ?? []) as $index => $tx)
                     @php($isTransfer = ($tx['type'] ?? '') === 'transfer')
                     @php($isDebtPayment = ($tx['type'] ?? '') === 'debt_payment')
+                    @php($isSalary = ($tx['type'] ?? '') === 'salary')
                     <div wire:key="statement-row-{{ $tx['signature'] ?? $index }}" class="rounded-2xl border {{ in_array($tx['signature'] ?? '', $selectedSignatures, true) ? 'border-blue-300 dark:border-blue-800' : 'border-zinc-200 dark:border-zinc-800' }} p-4 space-y-3">
                         <div class="flex items-start gap-3">
                             <input type="checkbox" class="mt-1 rounded border-zinc-300" wire:model.live="selectedSignatures" value="{{ $tx['signature'] ?? '' }}" />
                             <div class="min-w-0 flex-1 grid grid-cols-1 md:grid-cols-12 gap-3">
                                 <div class="md:col-span-2">
                                     <label class="block text-[10px] font-black uppercase text-zinc-400 mb-1">Data</label>
-                                    <input type="date" wire:model="preview.rows.{{ $index }}.date" class="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-2 text-xs" />
+                                    <input type="date" wire:model.live="preview.rows.{{ $index }}.date" class="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-2 text-xs" />
                                 </div>
                                 <div class="md:col-span-5">
                                     <label class="block text-[10px] font-black uppercase text-zinc-400 mb-1">Descrição</label>
@@ -94,7 +138,9 @@
                                     <input type="number" step="0.01" wire:model="preview.rows.{{ $index }}.amount" class="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-2 py-2 text-xs font-bold {{ $isTransfer ? 'text-blue-600' : 'text-red-600' }}" />
                                 </div>
                                 <div class="md:col-span-3">
-                                    @if($isTransfer)
+                                    @if($isSalary)
+                                        <span class="text-xs font-bold text-emerald-700">Ordenado da MIND</span>
+                                    @elseif($isTransfer)
                                         <label class="block text-[10px] font-black uppercase text-zinc-400 mb-1">Método de transferência</label>
                                         <select wire:model="preview.rows.{{ $index }}.transfer_method" class="w-full rounded-lg border border-blue-200 dark:border-blue-800 bg-white dark:bg-zinc-950 px-2 py-2 text-xs">
                                             <option value="">Não identificado</option>
@@ -126,6 +172,8 @@
                                         Tipo atual: {{ $isTransfer ? 'Transferência' : 'Despesa' }}
                                     </button>
                                 </div>
+                            @elseif($isSalary)
+                                <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700">Ordenado recebido</span>
                             @else
                                 <span class="text-[10px] font-black uppercase tracking-wider text-red-600">Pagamento de dívida</span>
                             @endif

@@ -53,6 +53,11 @@ class BankImportService
             $description = (string) ($row['description'] ?? '');
             $normalized = $this->normalizeMovementDescription($description);
 
+            if (app(StatementSalaryImportService::class)->recognizes($description, (float) $row['amount'])) {
+                $expenseCandidates[$index]['type'] = 'salary';
+                $expenseCandidates[$index]['movement_label'] = 'Ordenado';
+                continue;
+            }
             if ($this->isExplicitTransferDescription($normalized) || (float) ($row['amount'] ?? 0) > 0) {
                 $expenseCandidates[$index]['type'] = 'transfer';
                 $expenseCandidates[$index]['movement_label'] = (float) $row['amount'] >= 0
@@ -67,7 +72,7 @@ class BankImportService
                 $expenseCandidates[$index]['transfer_category'] = null;
             }
         }
-        $expenseCandidates = array_values(array_filter($expenseCandidates, fn ($row) => (float) $row['amount'] < 0 || $row['type'] === 'transfer'
+        $expenseCandidates = array_values(array_filter($expenseCandidates, fn ($row) => (float) $row['amount'] < 0 || in_array($row['type'], ['transfer', 'salary'], true)
         ));
 
         $otherCategoryId = $this->ensureOtherCategory($workspaceId, $userId);
@@ -208,6 +213,12 @@ class BankImportService
             $description = (string) ($row['description'] ?? '');
             $normalized = $this->normalizeMovementDescription($description);
 
+            if (app(StatementSalaryImportService::class)->recognizes($description, (float) $row['amount'])) {
+                $rows[$rowIndex]['type'] = 'salary';
+                $rows[$rowIndex]['movement_label'] = 'Ordenado';
+                $rows[$rowIndex]['category_id'] = null;
+                continue;
+            }
             if ($this->isExplicitTransferDescription($normalized) || (float) ($row['amount'] ?? 0) > 0) {
                 $rows[$rowIndex]['type'] = 'transfer';
                 $rows[$rowIndex]['movement_label'] = (float) $row['amount'] >= 0
@@ -711,7 +722,8 @@ class BankImportService
             $normalized = $this->normalizeMovementDescription((string) ($row['description'] ?? ''));
             if ($this->isKnownMerchantExpense($normalized)
                 || str_contains($normalized, 'imposto do selo sobre comissao')
-                || $this->isExplicitTransferDescription($normalized)) {
+                || $this->isExplicitTransferDescription($normalized)
+                || app(StatementSalaryImportService::class)->recognizes((string) ($row['description'] ?? ''), (float) ($row['amount'] ?? 0))) {
                 continue;
             }
 

@@ -63,6 +63,15 @@ test('deleting a salary contract preserves received payments and their history',
         'description' => 'Subsídio de Natal', 'amount' => 100, 'received_at' => '2026-12-02',
     ]);
     $annual->forceFill(['bank_balance_posted' => true])->save();
+    $holiday = Income::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id,
+        'salary_recurring_income_id' => $contract->id, 'salary_income_type' => 'holiday_allowance',
+        'description' => 'Subsídio de férias', 'amount' => 30, 'received_at' => '2026-12-01',
+    ]);
+    $ordinaryIncome = Income::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id,
+        'description' => 'Outra receita', 'amount' => 20, 'received_at' => '2026-12-01',
+    ]);
     Expense::create([
         'workspace_id' => $workspace->id, 'user_id' => $user->id, 'description' => 'Refeição',
         'amount' => 10, 'spent_at' => '2026-12-04', 'metadata' => ['payment_source' => 'meal_card'],
@@ -95,18 +104,24 @@ test('deleting a salary contract preserves received payments and their history',
         ->and($paid->fresh()->recurring_income_id)->toBeNull()
         ->and($paid->fresh()->contractDescription())->toBe('Contrato de teste')
         ->and($annual->fresh()->salary_recurring_income_id)->toBeNull()
+        ->and($holiday->fresh()->salary_recurring_income_id)->toBeNull()
         ->and((float) $account->fresh()->balance)->toBe(400.0);
     expect((float) $hub->viewData('receivedMealAllowanceTotal'))->toBe(50.0)
         ->and((float) $hub->viewData('receivedSalaryTotal'))->toBe(400.0)
-        ->and((float) $hub->viewData('projectedSalaryNetTotal'))->toBe(0.0);
-    $hub->assertSee('Contrato de teste');
+        ->and((float) $hub->viewData('projectedSalaryNetTotal'))->toBe(0.0)
+        ->and($hub->viewData('unlinkedExtraIncomes')->modelKeys())->toBe([$ordinaryIncome->id]);
+    $hub->assertSee('Contrato de teste')->assertSee('Outra receita')
+        ->assertDontSee('editUnlinkedExtraIncome('.$annual->id.')')
+        ->assertDontSee('editUnlinkedExtraIncome('.$holiday->id.')');
 
     $dashboard = Livewire::test(Dashboard::class);
     expect((float) $dashboard->viewData('dashboardBankCardBalance'))->toBe(400.0)
         ->and((float) $dashboard->viewData('dashboardReceivedMealAllowanceTotal'))->toBe(50.0)
-        ->and((float) $dashboard->viewData('dashboardMealCardExpensesTotal'))->toBe(10.0);
+        ->and((float) $dashboard->viewData('dashboardMealCardExpensesTotal'))->toBe(10.0)
+        ->and($dashboard->viewData('dashboardBankCardMovements')->contains('title', 'Subsídio de Natal'))->toBeTrue();
     $dashboard->assertSee('Salário — Contrato de teste')->assertSee('Refeição');
-    Livewire::test(MovementsHub::class)->assertSee('Salário — Contrato de teste')->assertSee('+300,00 €');
+    Livewire::test(MovementsHub::class)->assertSee('Salário — Contrato de teste')->assertSee('+300,00 €')
+        ->assertSee('Subsídio de Natal')->assertSee('Subsídio de férias');
 });
 
 test('deleting a salary preserves legacy bank meal allowance without turning it into a card loading', function () {

@@ -92,6 +92,12 @@ class BankAccount extends Model
                         ->where('salary_payments.status', 'paid')
                         ->where('salary_payments.bank_balance_amount', '>', 0);
                 })
+                ->whereNotExists(function ($query): void {
+                    $query->selectRaw('1')->from('incomes')
+                        ->whereColumn('incomes.salary_recurring_income_id', 'recurring_incomes.id')
+                        ->where('incomes.salary_income_type', 'statement_salary')
+                        ->whereBetween('incomes.received_at', [now()->startOfMonth()->toDateString(), now()->toDateString()]);
+                })
                 ->sum('amount');
 
         return (float) $this->balance + (float) $incomes - (float) $expenses + (float) $recurringDue;
@@ -127,6 +133,12 @@ class BankAccount extends Model
                                 ->where('salary_payments.payment_year', $year)
                                 ->where('salary_payments.status', 'paid')
                                 ->where('salary_payments.bank_balance_amount', '>', 0);
+                        })
+                        ->whereNotExists(function ($query): void {
+                            $query->selectRaw('1')->from('incomes')
+                                ->whereColumn('incomes.salary_recurring_income_id', 'recurring_incomes.id')
+                                ->where('incomes.salary_income_type', 'statement_salary')
+                                ->whereBetween('incomes.received_at', [now()->startOfMonth()->toDateString(), now()->toDateString()]);
                         });
                 },
             ], 'amount');

@@ -259,7 +259,7 @@
                     </div>
                     <div><p class="text-[9px] font-bold uppercase tracking-[0.2em] text-indigo-200/75">Total recebido</p><p class="mt-1 text-3xl font-black tracking-tight tabular-nums text-white transition-transform duration-300 group-hover:translate-x-1 sm:text-4xl">{{ number_format($receivedSalaryTotal, 2, ',', ' ') }} <span class="text-xl text-indigo-200">€</span></p></div>
                     <div class="flex items-end justify-between gap-3 border-t border-white/15 pt-3">
-                        <div class="min-w-0"><p class="text-[8px] font-bold uppercase tracking-[0.18em] text-indigo-200/65">Pagamentos recebidos</p><p class="mt-1 truncate text-[11px] font-semibold text-white">{{ $receivedSalaryPayments->count() + $receivedAnnualAllowances->count() }}</p></div>
+                        <div class="min-w-0"><p class="text-[8px] font-bold uppercase tracking-[0.18em] text-indigo-200/65">Pagamentos recebidos</p><p class="mt-1 truncate text-[11px] font-semibold text-white">{{ $receivedSalaryPayments->count() + $receivedAnnualAllowances->count() + $receivedStatementSalaries->count() }}</p></div>
                         <div class="shrink-0 text-right"><p class="text-[8px] font-bold uppercase tracking-[0.18em] text-indigo-200/65">Projeção anual</p><p class="mt-1 text-xs font-bold tabular-nums text-white">{{ number_format($projectedSalaryAnnualTotal, 2, ',', ' ') }} €</p></div>
                     </div>
                 </div>
@@ -327,16 +327,24 @@
                     </div>
                     <div class="space-y-3">
                         <div><h4 class="text-xs font-black uppercase tracking-wider text-zinc-500">Histórico de pagamentos salariais</h4><p class="mt-1 text-[10px] text-zinc-500">Inclui apenas pagamentos registados como pagos.</p></div>
-                        @forelse($projectedSalaryHistoryPayments as $payment)
+                        @foreach($projectedSalaryHistoryPayments as $payment)
                             <div wire:key="salary-card-history-payment-{{ $payment->id }}" class="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
                                 <div class="flex flex-wrap items-center justify-between gap-2"><div><p class="text-sm font-bold text-zinc-900 dark:text-white">{{ $payment->contractDescription() }}</p><p class="mt-1 text-[10px] text-zinc-500">Período: {{ str_pad((string) $payment->payment_month, 2, '0', STR_PAD_LEFT) }}/{{ $payment->payment_year }} · {{ $payment->paid_at?->format('d/m/Y') ?? 'Sem data de pagamento' }}</p></div><span class="rounded-full bg-emerald-100 px-2.5 py-1 text-[9px] font-black uppercase text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Pago</span></div>
                                 <div class="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4"><div><p class="text-[10px] text-zinc-500">Salário bruto</p><p class="mt-1 font-semibold text-zinc-800 dark:text-zinc-200">{{ number_format((float) $payment->salary_base_gross, 2, ',', ' ') }} €</p></div><div><p class="text-[10px] text-zinc-500">Segurança Social</p><p class="mt-1 font-semibold text-zinc-800 dark:text-zinc-200">− {{ number_format((float) $payment->social_security, 2, ',', ' ') }} €</p></div><div><p class="text-[10px] text-zinc-500">IRS</p><p class="mt-1 font-semibold text-zinc-800 dark:text-zinc-200">− {{ number_format((float) $payment->irs, 2, ',', ' ') }} €</p></div><div><p class="text-[10px] text-zinc-500">Líquido registado</p><p class="mt-1 font-black text-emerald-600 dark:text-emerald-300">{{ number_format((float) $payment->net_received, 2, ',', ' ') }} €</p></div></div>
                                 <p class="mt-3 text-[10px] text-zinc-500">Sub. alimentação: {{ number_format((float) $payment->meal_allowance, 2, ',', ' ') }} € · Outros complementos: {{ number_format((float) $payment->other_complements, 2, ',', ' ') }} € · Descontos adicionais: {{ number_format((float) $payment->other_deductions, 2, ',', ' ') }} €</p>
                                 @if($payment->notes && trim($payment->notes) !== 'Pagamento criado automaticamente pelo sistema.')<p class="mt-2 rounded-lg bg-zinc-50 p-2 text-[10px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Observação: {{ $payment->notes }}</p>@endif
                             </div>
-                        @empty
+                        @endforeach
+                        @foreach($receivedStatementSalaries as $salary)
+                            <div wire:key="salary-card-statement-income-{{ $salary->id }}" class="rounded-2xl border border-zinc-200 p-4 dark:border-zinc-700">
+                                <p class="text-sm font-bold text-zinc-900 dark:text-white">{{ $salary->description }}</p>
+                                <p class="mt-1 text-[10px] text-zinc-500">{{ $salary->received_at?->format('d/m/Y') }} · Ordenado importado do extrato</p>
+                                <p class="mt-2 text-sm font-black text-emerald-600">{{ number_format((float) ($salary->amount_converted ?? $salary->amount), 2, ',', ' ') }} €</p>
+                            </div>
+                        @endforeach
+                        @if($projectedSalaryHistoryPayments->isEmpty() && $receivedStatementSalaries->isEmpty())
                             <p class="rounded-xl bg-zinc-50 p-4 text-xs text-zinc-500 dark:bg-zinc-800">Ainda não existem pagamentos salariais pagos. Os valores dos cartões são projeções dos contratos ativos.</p>
-                        @endforelse
+                        @endif
                     </div>
                     <div class="space-y-3">
                         <h4 class="text-xs font-black uppercase tracking-wider text-zinc-500">Serviços, prémios e subsídios anuais associados</h4>
@@ -769,7 +777,7 @@
                             @endif
                         </div>
                         <div class="flex shrink-0 flex-col items-center justify-center size-12 rounded-2xl border border-indigo-100 bg-indigo-50 shadow-inner dark:border-indigo-900 dark:bg-indigo-950">
-                            <span class="text-[7px] font-black text-indigo-400 uppercase leading-none mb-1">RECEB.</span>
+                            <span class="text-[7px] font-black text-indigo-400 uppercase leading-none mb-1">{{ ($jobMeta['statement_draft'] ?? false) ? 'OBSERVADO' : 'RECEB.' }}</span>
                             <span class="text-lg font-black text-indigo-600">{{ sprintf('%02d', $job->day_of_month) }}</span>
                         </div>
 
@@ -815,6 +823,7 @@
                         $availableReal = (float) $job->estimated_salary_amount + ($hasSeparateMealCard ? $mealAllowanceMonthly : 0);
                         $salaryBonus = $job->metadata['bonus'] ?? [];
                     @endphp
+                    @if(! ($jobMeta['statement_draft'] ?? false))
                     <div class="text-right">
                         <p class="text-[9px] font-black text-zinc-400 uppercase tracking-widest mb-1">Disponível Real (líquido + alimentação)</p>
                         <span class="text-3xl font-black text-emerald-600 tracking-tighter italic">
@@ -843,13 +852,18 @@
                             <p class="text-[10px] font-medium text-emerald-700/80 dark:text-emerald-300/80">Inclui subsídios configurados e alimentação (11 meses)</p>
                         </div>
                     </div>
+                    @endif
                 </div>
 
                 <div class="mt-6 border-t border-zinc-100 pt-5 dark:border-zinc-800">
+                    @if($jobMeta['statement_draft'] ?? false)
+                        <p class="mb-4 rounded-xl bg-amber-50 p-3 text-xs font-bold text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">Contrato provisório: completa os dados e ativa-o para permitir previsões e processamento automático.</p>
+                    @endif
                     <button type="button" wire:click="openSalaryPaymentHistory({{ $job->id }})" class="mb-4 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:bg-indigo-500 dark:hover:bg-indigo-400">
                         <flux:icon name="clock" variant="micro" class="size-4" />
                         Histórico de pagamentos
                     </button>
+                    @if(! ($jobMeta['statement_draft'] ?? false))
                     <p class="mb-3 text-[9px] font-black uppercase tracking-[0.18em] text-zinc-400">Resumo mensal do salário</p>
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         <div class="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/30">
@@ -862,6 +876,7 @@
                             <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-white">{{ number_format($job->metadata['salary_gross'] ?? 0, 2, ',', ' ') }}€</p>
                             <p class="mt-1 text-[9px] font-bold uppercase text-zinc-400">Valor antes dos descontos</p>
                         </div>
+                        @endif
 
                         <div class="rounded-2xl border border-rose-100 bg-rose-50/70 p-4 dark:border-rose-900/40 dark:bg-rose-950/20">
                             <div class="mb-3 flex items-center justify-between gap-2">
@@ -2831,6 +2846,7 @@
         @php
             $historyAllPayments = $salaryPaymentHistoryPayments;
             $historyAllowances = $salaryPaymentHistoryAllowances;
+            $historyStatementSalaries = $receivedStatementSalaries->where('salary_recurring_income_id', $salaryPaymentHistoryContract->id);
             $historyReceivedAllowances = $historyAllowances->filter(fn ($income) => $income->received_at->toDateString() <= now()->toDateString());
             $historyEntries = $historyAllPayments
                 ->map(fn ($payment) => [
@@ -2839,6 +2855,7 @@
                     'date' => $payment->paid_at ?? $salaryPaymentHistoryContract->paymentDateInMonth(\Carbon\Carbon::create($payment->payment_year, $payment->payment_month, 1)),
                 ])
                 ->concat($historyAllowances->map(fn ($income) => ['type' => 'allowance', 'record' => $income, 'date' => $income->received_at]))
+                ->concat($historyStatementSalaries->map(fn ($income) => ['type' => 'statement_salary', 'record' => $income, 'date' => $income->received_at]))
                 ->sortBy(fn ($entry) => $entry['date']->format('Y-m-d'))
                 ->values();
             $historyPaidPayments = $historyAllPayments->where('status', 'paid');
@@ -2849,12 +2866,13 @@
                     - (float) $payment->social_security
                     - (float) $payment->irs
                     - (float) $payment->other_deductions
-            ) + (float) $historyReceivedAllowances->sum(fn ($income) => (float) ($income->amount_converted ?? $income->amount));
+            ) + (float) $historyReceivedAllowances->sum(fn ($income) => (float) ($income->amount_converted ?? $income->amount))
+                + (float) $historyStatementSalaries->sum(fn ($income) => (float) ($income->amount_converted ?? $income->amount));
             $historyTotalSubsidy = (float) $historyPaidPayments->sum('meal_allowance');
             $historyTotalCombined = $historyTotalSalary + $historyTotalSubsidy;
             $historyExtrasByMonth = $salaryExtraIncomes
                 ->where('salary_recurring_income_id', $salaryPaymentHistoryContract->id)
-                ->filter(fn ($extra) => $extra->received_at && ! in_array($extra->salary_income_type, ['holiday_allowance', 'christmas_allowance'], true))
+                ->filter(fn ($extra) => $extra->received_at && ! in_array($extra->salary_income_type, ['holiday_allowance', 'christmas_allowance', 'statement_salary'], true))
                 ->groupBy(fn ($extra) => $extra->received_at->format('Y-m'));
         @endphp
 
@@ -2923,6 +2941,16 @@
                                                 </td>
                                             </tr>
                                         @endif
+                                    @elseif($entry['type'] === 'statement_salary')
+                                        @php $statementSalary = $entry['record']; @endphp
+                                        <tr wire:key="salary-statement-{{ $statementSalary->id }}" class="bg-emerald-50/70 text-emerald-950 dark:bg-emerald-950/20 dark:text-emerald-100">
+                                            <td class="px-4 py-3 text-xs font-bold">Ordenado importado<span class="mt-1 block font-medium text-zinc-500">{{ $statementSalary->bankAccount?->name ?? 'Sem conta bancária' }}</span><a href="{{ route('movements.index', ['edit_income' => $statementSalary->id]) }}" class="mt-1 inline-block text-indigo-600 underline">Editar movimento ou conta</a></td>
+                                            <td class="whitespace-nowrap px-4 py-3 text-xs">{{ $statementSalary->received_at->format('d/m/Y') }}</td>
+                                            <td class="whitespace-nowrap px-4 py-3 text-right text-xs font-bold">{{ number_format((float) ($statementSalary->amount_converted ?? $statementSalary->amount), 2, ',', ' ') }} €</td>
+                                            <td class="px-4 py-3 text-right text-xs text-zinc-400">Não indicado</td>
+                                            <td class="px-4 py-3 text-right text-xs text-zinc-400">Não indicado</td>
+                                            <td class="whitespace-nowrap px-4 py-3 text-right text-base font-black">{{ number_format((float) ($statementSalary->amount_converted ?? $statementSalary->amount), 2, ',', ' ') }} €</td>
+                                        </tr>
                                     @else
                                     @php $payment = $entry['record']; @endphp
                                     @php

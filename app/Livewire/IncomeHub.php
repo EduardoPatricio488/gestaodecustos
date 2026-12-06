@@ -571,6 +571,20 @@ class IncomeHub extends Component
             return null;
         }
 
+        $draftSalary = $this->editingFixedId
+            ? RecurringIncome::where('workspace_id', auth()->user()->current_workspace_id)
+                ->where('user_id', auth()->id())->findOrFail($this->editingFixedId)
+            : null;
+        if (($draftSalary?->metadata['statement_draft'] ?? false) && $this->recContractStatus === 'active') {
+            $this->validate([
+                'recSalaryGross' => 'required|numeric|min:0.01',
+                'recStartDate' => 'required|date',
+            ], [
+                'recSalaryGross.min' => 'Indica o salário bruto antes de ativar o contrato.',
+                'recStartDate.required' => 'Indica a data de início antes de ativar o contrato.',
+            ]);
+        }
+
         // 1. Validação básica
         $this->validate([
             'recAmount' => 'required|numeric|min:1',
@@ -774,6 +788,9 @@ class IncomeHub extends Component
         ];
         if ($bonusData !== null) {
             $data['metadata']['bonus'] = $bonusData;
+        }
+        if (($existingSalary?->metadata['statement_draft'] ?? false) && $this->recContractStatus !== 'active') {
+            $data['metadata']['statement_draft'] = true;
         }
         if ($companyLogoPath) {
             $data['metadata']['company_logo_path'] = $companyLogoPath;
@@ -1336,6 +1353,11 @@ class IncomeHub extends Component
     public function openRecentIncome(int $id): void
     {
         $income = \App\Support\MobileRecord::find('income', $id);
+        if ($income->salary_income_type === 'statement_salary') {
+            $this->redirectRoute('movements.index', ['edit_income' => $income->id]);
+
+            return;
+        }
         if (! $income->salary_recurring_income_id) {
             $this->editUnlinkedExtraIncome($id);
 
@@ -1967,9 +1989,11 @@ class IncomeHub extends Component
                 + (! empty($meta['meal_card_income_id']) ? (float) ($meta['calculated_sa'] ?? 0) : 0);
             $this->recPosition = $meta['position'] ?? '';
             $this->recDepartment = $meta['department'] ?? '';
-            $this->recContractType = $meta['contract_type'] ?? 'sem_termo';
+            $this->recContractType = $meta['contract_type'] ?? (($meta['statement_draft'] ?? false) ? 'outro' : 'sem_termo');
             $this->recContractStatus = $meta['contract_status'] ?? ($record->is_active ? 'active' : 'suspended');
-            $this->recStartDate = $meta['start_date'] ?? $record->created_at?->toDateString() ?? '';
+            $this->recStartDate = ($meta['statement_draft'] ?? false)
+                ? ($meta['start_date'] ?? '')
+                : ($meta['start_date'] ?? $record->created_at?->toDateString() ?? '');
             $this->recEndDate = $meta['end_date'] ?? '';
             $this->recAnnualPayments = (int) ($meta['annual_payments'] ?? 14);
             $this->recDuodecimosPercentage = (int) ($meta['duodecimos_percentage'] ?? (! empty($meta['allowances_in_duodecimos']) ? 100 : 0));
@@ -3451,6 +3475,11 @@ class IncomeHub extends Component
                 && $income->received_at !== null
                 && $income->received_at->toDateString() <= now()->toDateString())
             ->values();
+        $receivedStatementSalaries = $salaryExtraIncomes->concat($unlinkedExtraIncomes)
+            ->where('salary_income_type', 'statement_salary')
+            ->filter(fn (Income $income): bool => $income->bank_account_id !== null
+                && $income->received_at !== null && $income->received_at->toDateString() <= now()->toDateString())
+            ->values();
         $receivedSalaryTotal = round((float) $receivedSalaryPayments->sum(function (SalaryPayment $payment): float {
             $mealCard = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card';
             $salaryAmount = (float) $payment->bank_balance_amount > 0
@@ -3458,9 +3487,11 @@ class IncomeHub extends Component
                 : max(0, (float) $payment->net_received - ($mealCard ? (float) $payment->meal_allowance : 0));
 
             return $salaryAmount + (float) $payment->meal_allowance_bank_balance_amount;
-        }) + (float) $receivedAnnualAllowances->sum(fn (Income $income): float => (float) ($income->amount_converted ?? $income->amount)), 2);
+        }) + (float) $receivedAnnualAllowances->sum(fn (Income $income): float => (float) ($income->amount_converted ?? $income->amount))
+            + (float) $receivedStatementSalaries->sum(fn (Income $income): float => (float) ($income->amount_converted ?? $income->amount)), 2);
 
         $projectedSalaryHistoryExtras = $salaryExtraIncomes
+            ->where('salary_income_type', '!=', 'statement_salary')
             ->sortByDesc(fn (Income $income) => $income->received_at?->timestamp ?? 0)
             ->values();
 
@@ -3517,7 +3548,9 @@ class IncomeHub extends Component
         $currentReceivedMonth = $thisMonth->format('Y-m');
         $receivedSalaryContracts = $projectedSalaryContracts
             ->filter(fn (RecurringIncome $income) => ($income->metadata['received_month'] ?? null) === $currentReceivedMonth)
-            ->reject(fn (RecurringIncome $income) => $paidSalaryPayments->contains('recurring_income_id', $income->id));
+            ->reject(fn (RecurringIncome $income) => $paidSalaryPayments->contains('recurring_income_id', $income->id)
+                || $receivedStatementSalaries->contains(fn (Income $salary) => (int) $salary->salary_recurring_income_id === (int) $income->id
+                    && $salary->received_at?->format('Y-m') === $currentReceivedMonth));
 
         $thisMonthPendingSalaryNet = (float) $receivedSalaryContracts->sum(function (RecurringIncome $income): float {
             $metadata = $income->metadata ?? [];
@@ -3599,11 +3632,14 @@ class IncomeHub extends Component
             'receivedMealAllowanceTotal' => $receivedMealAllowanceTotal,
             'receivedSalaryPayments' => $receivedSalaryPayments,
             'receivedAnnualAllowances' => $receivedAnnualAllowances,
+            'receivedStatementSalaries' => $receivedStatementSalaries,
             'receivedSalaryTotal' => $receivedSalaryTotal,
             'projectedSalaryHistoryPayments' => $projectedSalaryHistoryPayments,
             'projectedSalaryHistoryExtras' => $projectedSalaryHistoryExtras,
             'salaryExtraIncomes' => $salaryExtraIncomes,
-            'unlinkedExtraIncomes' => $unlinkedExtraIncomes,
+            'unlinkedExtraIncomes' => $unlinkedExtraIncomes
+                ->reject(fn (Income $income): bool => in_array($income->salary_income_type, ['holiday_allowance', 'christmas_allowance', 'statement_salary'], true))
+                ->values(),
             'salaryIncomeHistoryContract' => $salaryIncomeHistoryContract,
             'salaryIncomeHistory' => $salaryIncomeHistory,
             'extraIncomes' => $extraIncomes,

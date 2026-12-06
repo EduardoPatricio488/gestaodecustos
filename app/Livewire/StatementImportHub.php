@@ -3,6 +3,7 @@
 namespace App\Livewire;
 
 use App\Models\BankStatementImport;
+use App\Models\BankAccount;
 use App\Models\BankTransfer;
 use App\Models\CategorizationRule;
 use App\Models\Category;
@@ -10,6 +11,8 @@ use App\Models\Expense;
 use App\Models\Income;
 use App\Services\BankImportService;
 use App\Services\BusinessAccessService;
+use App\Services\StatementSalaryImportService;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -28,6 +31,12 @@ class StatementImportHub extends Component
     public bool $previewReady = false;
 
     public array $selectedSignatures = [];
+
+    public string $salaryContractChoice = '';
+
+    public string $salaryAccountId = '';
+
+    public array $salaryPendingChoices = [];
 
     public ?int $viewingImportId = null;
 
@@ -65,6 +74,17 @@ class StatementImportHub extends Component
             $this->preview['rows'] ?? []
         )));
 
+        $user = auth()->user();
+        $contracts = app(StatementSalaryImportService::class)->matchingContracts((int) $user->current_workspace_id, (int) $user->id);
+        $this->salaryContractChoice = $contracts->count() === 1 ? (string) $contracts->first()->id : ($contracts->isEmpty() ? 'new' : '');
+        $accounts = BankAccount::onlyBankAccounts()->where('workspace_id', $user->current_workspace_id)
+            ->where('user_id', $user->id)->orderBy('id')->get();
+        $contractAccountId = $contracts->count() === 1 ? $contracts->first()->bank_account_id : null;
+        $this->salaryAccountId = $contractAccountId && $accounts->contains('id', $contractAccountId)
+            ? (string) $contractAccountId
+            : ($accounts->count() === 1 ? (string) $accounts->first()->id : '');
+        $this->salaryPendingChoices = [];
+
         if (($this->preview['transactions_total'] ?? 0) === 0) {
             $this->dispatch('toast', variant: 'warning', text: 'Não foram encontrados movimentos no ficheiro.');
         } else {
@@ -91,12 +111,53 @@ class StatementImportHub extends Component
 
         $workspace = auth()->user()->currentWorkspace;
         $service = app(BankImportService::class);
+        $selectedRows = array_values(array_filter(
+            $this->preview['rows'] ?? [],
+            fn (array $row) => in_array($row['signature'] ?? null, $this->selectedSignatures, true)
+        ));
+        $salaryRows = array_values(array_filter($selectedRows, fn (array $row) => ($row['type'] ?? null) === 'salary'));
 
-        if (($this->preview['source_file_type'] ?? null) === 'pdf') {
-            $selectedRows = array_values(array_filter(
-                $this->preview['rows'] ?? [],
-                fn (array $row) => in_array($row['signature'] ?? null, $this->selectedSignatures, true)
-            ));
+        if ($salaryRows !== []) {
+            $this->validate([
+                'salaryContractChoice' => 'required|string',
+                'salaryAccountId' => 'required|integer',
+            ], [
+                'salaryContractChoice.required' => 'Escolhe o contrato a associar ao ordenado.',
+                'salaryAccountId.required' => 'Escolhe a conta bancária para o ordenado.',
+            ]);
+            $regularRows = array_values(array_filter($selectedRows, fn (array $row) => ($row['type'] ?? null) !== 'salary'));
+            $regularSignatures = array_column($regularRows, 'signature');
+            try {
+                $this->lastImport = DB::transaction(function () use ($service, $workspace, $regularRows, $regularSignatures, $salaryRows) {
+                    if (($this->preview['source_file_type'] ?? null) === 'pdf') {
+                        $import = $service->confirmPreview($workspace, (int) auth()->id(), $this->statementFile->getClientOriginalName(), $regularRows);
+                    } else {
+                        $import = $service->import($workspace, (int) auth()->id(), $this->statementFile, $regularSignatures);
+                    }
+                    if ($import->status !== 'completed') {
+                        throw new \RuntimeException($import->errors['message'] ?? 'Não foi possível importar o extrato.');
+                    }
+                    $result = app(StatementSalaryImportService::class)->import(
+                        $workspace, (int) auth()->id(), $import, $salaryRows, $this->salaryContractChoice, (int) $this->salaryAccountId, $this->salaryPendingChoices,
+                    );
+                    $errors = $import->errors ?? [];
+                    $errors['duplicates_skipped'] = (int) ($errors['duplicates_skipped'] ?? 0) + $result['duplicates'];
+                    $import->update([
+                        'transactions_total' => ($this->preview['source_file_type'] ?? null) === 'pdf'
+                            ? $import->transactions_total + count($salaryRows)
+                            : $import->transactions_total,
+                        'transactions_imported' => $import->transactions_imported + $result['created'],
+                        'errors' => $errors['duplicates_skipped'] > 0 ? $errors : null,
+                    ]);
+
+                    return $import->fresh();
+                });
+            } catch (\RuntimeException $exception) {
+                $this->addError('salaryImport', $exception->getMessage());
+
+                return;
+            }
+        } elseif (($this->preview['source_file_type'] ?? null) === 'pdf') {
             $this->lastImport = $service->confirmPreview($workspace, (int) auth()->id(), $this->statementFile->getClientOriginalName(), $selectedRows);
         } else {
             $this->lastImport = $service->import($workspace, auth()->id(), $this->statementFile, $this->selectedSignatures);
@@ -121,6 +182,9 @@ class StatementImportHub extends Component
         $this->preview = [];
         $this->previewReady = false;
         $this->selectedSignatures = [];
+        $this->salaryContractChoice = '';
+        $this->salaryAccountId = '';
+        $this->salaryPendingChoices = [];
     }
 
     public function clearPreview(): void
@@ -128,6 +192,9 @@ class StatementImportHub extends Component
         $this->preview = [];
         $this->previewReady = false;
         $this->selectedSignatures = [];
+        $this->salaryContractChoice = '';
+        $this->salaryAccountId = '';
+        $this->salaryPendingChoices = [];
     }
 
     public function selectAllPreviewRows(): void
@@ -327,6 +394,13 @@ class StatementImportHub extends Component
             ->orderByDesc('id')
             ->get();
 
-        return view('livewire.statement-import-hub', compact('imports', 'categories', 'rules'));
+        $salaryContracts = app(StatementSalaryImportService::class)->matchingContracts((int) $workspaceId, (int) $user->id);
+        $salaryAccounts = BankAccount::onlyBankAccounts()->where('workspace_id', $workspaceId)
+            ->where('user_id', $user->id)->orderBy('name')->get();
+        $selectedSalaryRows = array_values(array_filter($this->preview['rows'] ?? [], fn (array $row): bool => ($row['type'] ?? null) === 'salary' && in_array($row['signature'] ?? null, $this->selectedSignatures, true)));
+        $salaryPendingPayments = app(StatementSalaryImportService::class)
+            ->pendingPayments((int) $workspaceId, (int) $user->id, $this->salaryContractChoice, $selectedSalaryRows);
+
+        return view('livewire.statement-import-hub', compact('imports', 'categories', 'rules', 'salaryContracts', 'salaryAccounts', 'salaryPendingPayments'));
     }
 }
