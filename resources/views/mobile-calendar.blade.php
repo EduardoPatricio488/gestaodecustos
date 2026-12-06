@@ -47,7 +47,7 @@
                 <flux:icon name="arrow-path" class="size-4 shrink-0" /> Roda o telemóvel para veres melhor o calendário. Também podes deslizar a grelha.
             </p>
         </div>
-        <livewire:personal-calendar />
+        <livewire:personal-calendar :mobile-calendar="true" />
     </main>
     @livewireScripts
     @fluxScripts

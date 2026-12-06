@@ -23,6 +23,7 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Validator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -57,6 +58,15 @@ class PersonalCalendar extends Component
     public string $search = '';
 
     #[Locked]
+    public bool $mobileCalendar = false;
+
+    #[Locked]
+    public bool $annualOnly = false;
+
+    #[Locked]
+    public array $calendarActionsLoaded = [];
+
+    #[Locked]
     public ?string $summaryDate = null;
 
     public $summaryDayInput;
@@ -82,11 +92,33 @@ class PersonalCalendar extends Component
         'vacations' => ['label' => 'Férias', 'icon' => 'sun', 'color' => 'emerald'],
     ];
 
-    public function mount()
+    public const CALENDAR_ACTIONS = [
+        'expense' => ['expense', 'calendar-expense-create'],
+        'income' => ['income', 'dashboard-income-create'],
+        'bonus' => ['income', 'calendar-bonus-create'],
+        'subscription' => ['subscription', 'dashboard-subscription-create'],
+        'transfer' => ['transfer', 'calendar-bank-transfer-create'],
+        'reminder' => ['reminder', 'calendar-reminder-create'],
+    ];
+
+    public function mount(bool $mobileCalendar = false, bool $annualOnly = false, ?int $year = null): void
     {
+        $this->mobileCalendar = $mobileCalendar;
+        $this->annualOnly = $annualOnly;
         $this->month = now()->month;
-        $this->year = now()->year;
+        $this->year = $annualOnly && $year !== null ? $year : now()->year;
         $this->setSummaryDateInputs(now());
+    }
+
+    public function loadCalendarAction(string $action, string $date): void
+    {
+        abort_unless($this->mobileCalendar && isset(self::CALENDAR_ACTIONS[$action]), 404);
+        abort_if(auth()->user()->isViewer(), 403);
+        Validator::make(['date' => $date], ['date' => ['required', 'date_format:Y-m-d']])->validate();
+
+        [$key, $event] = self::CALENDAR_ACTIONS[$action];
+        $this->calendarActionsLoaded[$key] = true;
+        $this->dispatch($event, date: $date);
     }
 
     public function toggleFilter(string $key)
@@ -120,6 +152,9 @@ class PersonalCalendar extends Component
         }
 
         $this->closeDayDetail();
+        if ($this->mobileCalendar) {
+            $this->calendarActionsLoaded['transfer'] = true;
+        }
         $this->dispatch('calendar-bank-transfer-edit', transferId: $transferId);
         $this->eventEditForm = [];
         $this->mealAllowanceForms = [];
@@ -365,6 +400,7 @@ class PersonalCalendar extends Component
             $this->selectedDaySummary,
         );
         $this->populateMealAllowanceForms($targetDate);
+        $this->refreshMobileAnnualSummary();
         $this->dispatch('toast', text: 'Registo atualizado.');
     }
 
@@ -425,6 +461,7 @@ class PersonalCalendar extends Component
         unset($this->dayEvents);
         $this->populateMealAllowanceForms($dateKey);
         $this->editingEventKey = null;
+        $this->refreshMobileAnnualSummary();
         $this->dispatch('toast', text: 'Registo diário do subsídio atualizado.');
     }
 
@@ -699,6 +736,7 @@ class PersonalCalendar extends Component
 
         $this->showVacationModal = false;
         unset($this->dayEvents, $this->vacationPeriods);
+        $this->refreshMobileAnnualSummary();
         $this->dispatch('toast', text: 'Período de férias registado. O subsídio diário não será previsto nesses dias.');
     }
 
@@ -716,6 +754,7 @@ class PersonalCalendar extends Component
             ->delete();
 
         unset($this->dayEvents, $this->vacationPeriods);
+        $this->refreshMobileAnnualSummary();
         $this->dispatch('toast', text: 'Período de férias removido.');
     }
 
@@ -950,7 +989,16 @@ class PersonalCalendar extends Component
             $this->setSummaryDateInputs(now());
         }
 
+        $this->refreshMobileAnnualSummary();
+
         return $this->nextCalendarRefreshDelay();
+    }
+
+    private function refreshMobileAnnualSummary(): void
+    {
+        if ($this->mobileCalendar) {
+            $this->dispatch('calendar-annual-refresh');
+        }
     }
 
     private function nextCalendarRefreshDelay(): int
@@ -1827,8 +1875,19 @@ class PersonalCalendar extends Component
         ];
     }
 
+    public function placeholder()
+    {
+        return view('livewire.personal-calendar-annual-placeholder');
+    }
+
     public function render()
     {
+        if ($this->annualOnly) {
+            return view('livewire.personal-calendar-annual', [
+                'annualFinanceInsights' => $this->annualFinanceInsights,
+            ]);
+        }
+
         $currentDate = Carbon::create($this->year, $this->month, 1);
         $daysInMonth = $currentDate->daysInMonth;
 
@@ -1841,8 +1900,8 @@ class PersonalCalendar extends Component
             'currentMonthName' => $currentDate->translatedFormat('F'),
             'monthSummary' => $this->monthSummary,
             'monthlyFinanceInsights' => $this->monthlyFinanceInsights,
-            'annualFinanceInsights' => $this->annualFinanceInsights,
-            'riskDays' => $this->cashRiskDays,
+            'annualFinanceInsights' => $this->mobileCalendar ? null : $this->annualFinanceInsights,
+            'riskDays' => $this->showDayDetailModal ? $this->cashRiskDays : collect(),
             'calendarRefreshDelay' => $this->nextCalendarRefreshDelay(),
         ]);
     }

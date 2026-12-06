@@ -14,6 +14,24 @@
         formattedDate: '',
         calendarClockTimer: null,
         calendarClockStopped: false,
+        calendarActionLoading: false,
+        calendarActions: @js(\App\Livewire\PersonalCalendar::CALENDAR_ACTIONS),
+        async openCalendarAction(action) {
+            const [key, event] = this.calendarActions[action];
+            if (!this.$wire.mobileCalendar || this.$wire.calendarActionsLoaded[key]) {
+                Livewire.dispatch(event, { date: this.selectedDate });
+                return;
+            }
+            this.calendarActionLoading = true;
+            try {
+                await this.$wire.loadCalendarAction(action, this.selectedDate);
+            } catch (error) {
+                console.error('Não foi possível abrir o formulário do calendário.', error);
+                this.$dispatch('toast', { variant: 'error', text: 'Não foi possível abrir o formulário. Tenta novamente.' });
+            } finally {
+                this.calendarActionLoading = false;
+            }
+        },
         init() {
             this.scheduleCalendarRefresh(Number(this.$el.dataset.calendarRefreshDelay));
         },
@@ -391,21 +409,14 @@
             <p class="mt-3 text-[10px] font-semibold text-zinc-400">Entradas previstas menos saídas previstas</p>
         </div>
 
-        <div class="rounded-3xl border border-amber-100 bg-white p-5 shadow-sm dark:border-amber-900/50 dark:bg-zinc-900">
-            <div class="flex items-center gap-3">
-                <div class="rounded-2xl bg-amber-500/10 p-3 text-amber-600 dark:text-amber-400">
-                    <flux:icon name="scale" class="size-5" />
-                </div>
-                <div class="min-w-0">
-                    <h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-400">Balanço do ano {{ $year }}</h4>
-                    <p class="mt-1 text-xl font-black tabular-nums {{ $annualFinanceInsights['balance'] > 0 ? 'text-emerald-600 dark:text-emerald-400' : ($annualFinanceInsights['balance'] < 0 ? 'text-red-500' : 'text-zinc-400') }}">{{ number_format($annualFinanceInsights['balance'], 2, ',', '.') }} €</p>
-                </div>
-            </div>
-            <p class="mt-3 text-[10px] font-semibold text-zinc-400">Entradas menos saídas de janeiro a dezembro, incluindo previsões</p>
-            @if($annualFinanceInsights['has_unknown_subscriptions'])
-                <p class="mt-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400">Assinaturas sem ciclo ou data definidos não entram na previsão.</p>
-            @endif
-        </div>
+        @if($mobileCalendar)
+            <livewire:personal-calendar :annual-only="true" :year="$year" lazy :key="'mobile-calendar-annual-'.$year" />
+        @else
+            @include('livewire.personal-calendar-annual-card')
+        @endif
+    </div>
+    <div x-cloak x-show="calendarActionLoading" class="fixed inset-0 z-[100000] flex items-center justify-center bg-zinc-950/45 p-4" role="status">
+        <div class="rounded-2xl bg-white px-5 py-4 text-sm font-semibold text-zinc-900 shadow-xl dark:bg-zinc-900 dark:text-white">A abrir formulário…</div>
     </div>
 {{-- ── MODAL: COMANDO RÁPIDO DE REGISTO (CENTRADO) ── --}}
     <div
@@ -440,7 +451,7 @@
 
             <div class="grid grid-cols-2 gap-3">
                 {{-- OPÇÃO: DESPESA --}}
-                <button type="button" @click="quickAddModal = false; Livewire.dispatch('calendar-expense-create', { date: selectedDate })" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-red-500/50 transition-all">
+                <button type="button" @click="quickAddModal = false; openCalendarAction('expense')" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-red-500/50 transition-all">
                     <div class="size-12 bg-red-500/10 rounded-2xl flex items-center justify-center text-red-500 mb-3 group-hover:scale-110 transition-transform">
                         <flux:icon name="minus-circle" class="size-6" />
                     </div>
@@ -448,7 +459,7 @@
                 </button>
 
                 {{-- OPÇÃO: RECEITA EXTRA --}}
-                <button type="button" @click="quickAddModal = false; Livewire.dispatch('dashboard-income-create', { date: selectedDate })" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-emerald-500/50 transition-all">
+                <button type="button" @click="quickAddModal = false; openCalendarAction('income')" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-emerald-500/50 transition-all">
                     <div class="size-12 bg-emerald-500/10 rounded-2xl flex items-center justify-center text-emerald-500 mb-3 group-hover:scale-110 transition-transform">
                         <flux:icon name="plus-circle" class="size-6" />
                     </div>
@@ -456,7 +467,7 @@
                 </button>
 
                 {{-- OPÇÃO: BÓNUS --}}
-                <button type="button" @click="quickAddModal = false; Livewire.dispatch('calendar-bonus-create', { date: selectedDate })" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-amber-500/50 transition-all">
+                <button type="button" @click="quickAddModal = false; openCalendarAction('bonus')" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-amber-500/50 transition-all">
                     <div class="size-12 bg-amber-500/10 rounded-2xl flex items-center justify-center text-amber-500 mb-3 group-hover:scale-110 transition-transform">
                         <flux:icon name="gift" class="size-6" />
                     </div>
@@ -464,7 +475,7 @@
                 </button>
 
                 {{-- OPÇÃO: ASSINATURA --}}
-                <button type="button" @click="quickAddModal = false; Livewire.dispatch('dashboard-subscription-create', { date: selectedDate })" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-violet-500/50 transition-all">
+                <button type="button" @click="quickAddModal = false; openCalendarAction('subscription')" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-violet-500/50 transition-all">
                     <div class="size-12 bg-violet-500/10 rounded-2xl flex items-center justify-center text-violet-500 mb-3 group-hover:scale-110 transition-transform">
                         <flux:icon name="arrow-path" class="size-6" />
                     </div>
@@ -472,7 +483,7 @@
                 </button>
 
                 {{-- OPÇÃO: TRANSFERÊNCIA BANCÁRIA --}}
-                <button type="button" @click="quickAddModal = false; Livewire.dispatch('calendar-bank-transfer-create', { date: selectedDate })" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-blue-500/50 transition-all">
+                <button type="button" @click="quickAddModal = false; openCalendarAction('transfer')" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-blue-500/50 transition-all">
                     <div class="size-12 bg-blue-500/10 rounded-2xl flex items-center justify-center text-blue-500 mb-3 group-hover:scale-110 transition-transform">
                         <flux:icon name="arrows-right-left" class="size-6" />
                     </div>
@@ -480,7 +491,7 @@
                 </button>
 
                 {{-- OPÇÃO: LEMBRETE --}}
-                <button type="button" @click="quickAddModal = false; Livewire.dispatch('calendar-reminder-create', { date: selectedDate })" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-indigo-500/50 transition-all">
+                <button type="button" @click="quickAddModal = false; openCalendarAction('reminder')" class="group flex flex-col items-center p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-[2rem] border border-zinc-100 dark:border-zinc-700 hover:border-indigo-500/50 transition-all">
                     <div class="size-12 bg-indigo-500/10 rounded-2xl flex items-center justify-center text-indigo-500 mb-3 group-hover:scale-110 transition-transform">
                         <flux:icon name="clock" class="size-6" />
                     </div>
@@ -495,12 +506,22 @@
     </div>
 
     <div class="contents">
-        <livewire:expenses :dashboard-mode="true" />
-        <livewire:expense-form :dashboard-mode="true" />
-        <livewire:income-hub :dashboard-mode="true" />
-        <livewire:subscription-hub :dashboard-mode="true" />
-        <livewire:bank-transactions-hub :dashboard-mode="true" />
-        <livewire:hub.reminders-hub :dashboard-mode="true" />
+        @if(! $mobileCalendar || ($calendarActionsLoaded['expense'] ?? false))
+            <livewire:expenses :dashboard-mode="true" />
+            <livewire:expense-form :dashboard-mode="true" />
+        @endif
+        @if(! $mobileCalendar || ($calendarActionsLoaded['income'] ?? false))
+            <livewire:income-hub :dashboard-mode="true" />
+        @endif
+        @if(! $mobileCalendar || ($calendarActionsLoaded['subscription'] ?? false))
+            <livewire:subscription-hub :dashboard-mode="true" />
+        @endif
+        @if(! $mobileCalendar || ($calendarActionsLoaded['transfer'] ?? false))
+            <livewire:bank-transactions-hub :dashboard-mode="true" />
+        @endif
+        @if(! $mobileCalendar || ($calendarActionsLoaded['reminder'] ?? false))
+            <livewire:hub.reminders-hub :dashboard-mode="true" />
+        @endif
     </div>
 
     @if($showVacationModal)
