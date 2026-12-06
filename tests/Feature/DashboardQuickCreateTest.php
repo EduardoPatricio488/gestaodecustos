@@ -47,7 +47,7 @@ class DashboardQuickCreateTest extends TestCase
 
     public function test_dashboard_loads_news_after_initial_render(): void
     {
-        $this->signInWithWorkspace();
+        [, $workspace] = $this->signInWithWorkspace(false);
         $published = now()->toRfc2822String();
         Http::fake(['news.google.com/*' => Http::response(
             "<rss><channel><item><title>Notícia de teste</title><link>https://example.test/news</link><pubDate>{$published}</pubDate></item></channel></rss>"
@@ -58,8 +58,10 @@ class DashboardQuickCreateTest extends TestCase
             ->assertDontSee('Notícia de teste');
         Http::assertNothingSent();
 
-        $dashboard->call('loadNews')->assertSee('Notícia de teste');
+        $dashboard->call('loadNews');
         Http::assertSentCount(2);
+        $this->assertNotEmpty(Cache::get("dashboard:news-24h:{$workspace->id}"));
+        $dashboard->assertSee('Notícia de teste');
     }
 
     public function test_account_overview_aggregates_preserve_counts_and_totals(): void
