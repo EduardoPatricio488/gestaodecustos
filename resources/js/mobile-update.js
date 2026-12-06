@@ -39,9 +39,9 @@ if (banner) {
         button.disabled = false;
     };
 
-    const fetchWithTimeout = async (url, options) => {
+    const fetchWithTimeout = async (url, options, timeoutMs = 30000) => {
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 30000);
+        const timeout = setTimeout(() => controller.abort(), timeoutMs);
         try {
             const response = await fetch(url, { ...options, signal: controller.signal });
             return { response, text: await response.text() };
@@ -51,7 +51,7 @@ if (banner) {
     };
 
     const readVersion = async () => {
-        const { response, text } = await fetchWithTimeout(versionUrl, { cache: 'no-store' });
+        const { response, text } = await fetchWithTimeout(versionUrl, { cache: 'no-store' }, 5000);
         if (!response.ok) throw new Error(`Versão: HTTP ${response.status}`);
         const version = text.trim();
         if (!version) throw new Error('Identificador de versão vazio');
@@ -70,7 +70,7 @@ if (banner) {
     };
 
     const checkVersion = async () => {
-        if (!currentVersion || !versionUrl || checking || updating || updateAvailable || !navigator.onLine) return;
+        if (!currentVersion || !versionUrl || checking || updating || updateAvailable || !navigator.onLine || document.visibilityState === 'hidden') return;
         checking = true;
         try {
             if (await readVersion() !== currentVersion && !updating && !updateAvailable) {
@@ -129,7 +129,7 @@ if (banner) {
         }
 
         checkVersion();
-        setInterval(checkVersion, 60 * 1000);
+        setInterval(checkVersion, 3000);
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') checkVersion();
         });

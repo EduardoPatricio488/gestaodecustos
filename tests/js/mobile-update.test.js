@@ -5,11 +5,12 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../../resources/js/mobile-update.js', import.meta.url), 'utf8');
 
-function setup({ version = 'old', online = true, latest = 'old', pageVersion = latest, confirm = true, storage = new Map(), seenVersions = new Map(), failPage = false, failLocalStorage = false } = {}) {
+function setup({ version = 'old', online = true, latest = 'old', pageVersion = latest, confirm = true, storage = new Map(), seenVersions = new Map(), failPage = false, failLocalStorage = false, stallVersion = false } = {}) {
     const listeners = {};
     const calls = [];
     const warnings = [];
     const timers = [];
+    const timerDelays = [];
     let destination;
     const elements = {};
     for (const name of ['title', 'message', 'progress', 'percent', 'bar', 'fill', 'reload']) {
@@ -55,6 +56,11 @@ function setup({ version = 'old', online = true, latest = 'old', pageVersion = l
     };
     const fetch = async (url, options) => {
         calls.push({ url, options });
+        if (url === '/build/version.txt' && stallVersion) {
+            return new Promise((resolve, reject) => {
+                options.signal.addEventListener('abort', () => reject(new Error('timeout')));
+            });
+        }
         if (latest instanceof Error) throw latest;
         if (url !== '/build/version.txt' && failPage) throw new Error('network');
         return { ok: true, text: async () => url === '/build/version.txt' ? latest : pageVersion };
@@ -66,13 +72,13 @@ function setup({ version = 'old', online = true, latest = 'old', pageVersion = l
     }
     vm.runInNewContext(source, {
         document, navigator, window, sessionStorage, localStorage, fetch, DOMParser, URL, AbortController,
-        setTimeout: callback => { timers.push(callback); return timers.length; },
+        setTimeout: (callback, delay) => { timers.push(callback); timerDelays.push(delay); return timers.length; },
         clearTimeout() {},
         setInterval: (callback, delay) => { listeners.interval = callback; listeners.intervalDelay = delay; },
         console: { warn: (...args) => warnings.push(args) },
     });
     return {
-        banner, elements, navigator, listeners, calls, storage, timers, warnings,
+        banner, document, elements, navigator, listeners, calls, storage, timers, timerDelays, warnings,
         destination: () => destination,
         setLatest: value => { latest = value; },
     };
@@ -180,7 +186,7 @@ test('resume checks and polling still work if persistent storage is unavailable'
     const page = setup({ latest: 'old', failLocalStorage: true });
     await flush();
     assert.ok(page.warnings.length);
-    assert.equal(page.listeners.intervalDelay, 60000);
+    assert.equal(page.listeners.intervalDelay, 3000);
     await page.listeners.pageshow();
     await page.listeners.focus();
     assert.equal(page.calls.length, 3);
@@ -200,4 +206,38 @@ test('a running app detects a deployment when returning to the foreground', asyn
     await flush();
     assert.equal(page.banner.hidden, false);
     assert.equal(page.elements.title.textContent, 'Nova versão disponível');
+});
+
+test('a visible app detects a deployment on the next automatic check', async () => {
+    const page = setup();
+    await flush();
+    page.setLatest('new');
+    await page.listeners.interval();
+    assert.equal(page.banner.hidden, false);
+    assert.equal(page.elements.title.textContent, 'Nova versão disponível');
+});
+
+test('background checks pause and resume as soon as the app is visible', async () => {
+    const page = setup();
+    await flush();
+    page.document.visibilityState = 'hidden';
+    page.setLatest('new');
+    await page.listeners.interval();
+    assert.equal(page.calls.length, 1);
+    assert.equal(page.banner.hidden, true);
+
+    page.document.visibilityState = 'visible';
+    page.listeners.visibilitychange();
+    await flush();
+    assert.equal(page.banner.hidden, false);
+});
+
+test('a stalled version check times out and can be retried', async () => {
+    const page = setup({ stallVersion: true });
+    assert.equal(page.timerDelays[0], 5000);
+    page.timers[0]();
+    await flush();
+    assert.ok(page.warnings.length);
+    page.listeners.interval();
+    assert.equal(page.calls.length, 2);
 });
