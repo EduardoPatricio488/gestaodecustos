@@ -24,8 +24,12 @@
         .mobile-calendar .calendar-header { order: 0; }
         .mobile-calendar .calendar-filters { order: 1; }
         .mobile-calendar .calendar-grid { order: 2; overflow-x: auto; overscroll-behavior-x: contain; }
-        .mobile-calendar .calendar-summary { order: 3; }
+        .mobile-calendar .calendar-summary { display: contents; }
+        .mobile-calendar .calendar-summary > * { order: 3; }
+        .mobile-calendar .calendar-summary > .calendar-date-selector,
+        .mobile-calendar .calendar-summary > #calendar-summary-date { order: 1; align-self: flex-start; }
         .mobile-calendar .calendar-grid > .grid { min-width: 700px; }
+        .mobile-calendar .calendar-month-label { display: inline; }
         .mobile-calendar .calendar-quick-add { opacity: 1; transform: none; }
         .orientation-tip { display: none; }
         @media (orientation: portrait) and (max-width: 767px) {

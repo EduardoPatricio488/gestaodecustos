@@ -73,7 +73,7 @@
 
     {{-- ── RESUMO POR DATA ── --}}
     <div x-data="{ summaryDateOpen: false }" class="calendar-summary space-y-3">
-        <button type="button" aria-label="Escolher data dos totais: {{ \Carbon\Carbon::parse($monthSummary['cutoff'])->format('d/m/Y') }}" aria-controls="calendar-summary-date" :aria-expanded="summaryDateOpen.toString()" @click="summaryDateOpen = !summaryDateOpen" class="group inline-flex max-w-full items-center gap-3 rounded-2xl border border-indigo-100 bg-white px-3 py-2 text-left shadow-sm transition hover:border-indigo-300 hover:shadow-md dark:border-indigo-900/50 dark:bg-zinc-900 dark:hover:border-indigo-700">
+        <button type="button" aria-label="Escolher data dos totais: {{ \Carbon\Carbon::parse($monthSummary['cutoff'])->format('d/m/Y') }}" aria-controls="calendar-summary-date" :aria-expanded="summaryDateOpen.toString()" @click="summaryDateOpen = !summaryDateOpen" class="calendar-date-selector group inline-flex max-w-full items-center gap-3 rounded-2xl border border-indigo-100 bg-white px-3 py-2 text-left shadow-sm transition hover:border-indigo-300 hover:shadow-md dark:border-indigo-900/50 dark:bg-zinc-900 dark:hover:border-indigo-700">
             <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400">
                 <flux:icon name="calendar-days" class="size-5" />
             </span>
@@ -198,6 +198,7 @@
     {{-- ── 3. GRELHA DO CALENDÁRIO OTIMIZADA ── --}}
     <div class="calendar-grid bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[3rem] shadow-xl overflow-hidden">
         <div class="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-b border-zinc-100 px-5 py-3 text-[9px] font-black uppercase tracking-wider text-zinc-500 dark:border-zinc-800">
+            <span class="calendar-month-label mr-auto hidden text-xs text-zinc-700 dark:text-zinc-200">{{ $currentMonthName }} {{ $year }}</span>
             <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40"></span>Dias úteis</span>
             <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-zinc-200 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800"></span>Dias não úteis</span>
             <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40"></span>Feriados e férias</span>
