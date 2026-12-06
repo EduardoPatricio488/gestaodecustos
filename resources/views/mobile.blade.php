@@ -113,7 +113,7 @@
             'income' => ['action' => 'income', 'icon' => 'plus', 'detail' => 'Adicionar rendimento', 'color' => 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'],
             'movements' => ['action' => 'statement', 'icon' => 'arrow-path', 'detail' => 'Carregar extrato', 'color' => 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'],
             'investments' => ['action' => 'investments', 'icon' => 'chart-bar-square', 'detail' => 'Registar ou importar', 'color' => 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200'],
-            'bank' => ['route' => 'hub.banco', 'icon' => 'building-library', 'detail' => 'Ver contas bancárias', 'color' => 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'],
+            'bank' => ['action' => 'bank', 'icon' => 'building-library', 'detail' => 'Criar ou editar conta', 'color' => 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'],
             'goal' => ['action' => 'goal', 'icon' => 'flag', 'detail' => 'Definir meta', 'color' => 'bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200'],
             'reminder' => ['action' => 'reminder', 'icon' => 'bell', 'detail' => 'Marcar aviso', 'color' => 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200'],
             'subscription' => ['action' => 'subscription', 'icon' => 'credit-card', 'detail' => 'Registar custo recorrente', 'color' => 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200'],
@@ -121,7 +121,7 @@
             'calendar' => ['route' => 'mobile.calendar', 'icon' => 'calendar-days', 'detail' => 'Ver agenda', 'color' => 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-200'],
             'connect' => ['route' => 'social.hub', 'icon' => 'users', 'detail' => 'Comunidade e partilha', 'color' => 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200'],
         ];
-        $disabledShortcuts = ['bank', 'fitness', 'connect', 'subscription'];
+        $disabledShortcuts = ['fitness', 'connect', 'subscription'];
         $visibleShortcuts = collect($shortcuts)
             ->filter(fn ($shortcut, $key) => $shortcut['enabled'] && (! $user->isViewer() || isset($shortcutDetails[$key]['route'])))
             ->sortBy('order');

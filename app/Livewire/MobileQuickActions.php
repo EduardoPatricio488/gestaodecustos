@@ -12,6 +12,7 @@ class MobileQuickActions extends Component
     public const ACTIONS = [
         'expense' => ['expense', 'open-mobile-expense-picker'],
         'income' => ['income', 'open-mobile-income-menu'],
+        'bank' => ['bank-account', 'open-mobile-bank-shortcut'],
         'statement' => ['statement', 'open-mobile-statement-import'],
         'investment-upload' => ['investment', 'open-mobile-investment-upload'],
         'investment-create' => ['investment', 'open-mobile-investment-create'],

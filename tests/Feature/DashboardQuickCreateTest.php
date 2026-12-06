@@ -854,7 +854,8 @@ class DashboardQuickCreateTest extends TestCase
             ->withHeaders(['User-Agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Safari/604.1'])
             ->get(route('mobile.home'))
             ->assertOk()
-            ->assertSeeHtml('data-shortcut="bank" disabled')
+            ->assertSee('Criar ou editar conta')
+            ->assertDontSee('data-shortcut="bank" disabled', false)
             ->assertSeeHtml('data-shortcut="fitness" disabled')
             ->assertSeeHtml('data-shortcut="connect" disabled')
             ->assertSeeHtml('data-shortcut="subscription" disabled')
@@ -1750,6 +1751,7 @@ class DashboardQuickCreateTest extends TestCase
             ->assertDispatched('open-mobile-income-menu', rect: ['left' => 16, 'top' => 20, 'bottom' => 120]);
 
         foreach ([
+            'bank' => ['open-mobile-bank-shortcut', 'banco-hub'],
             'statement' => ['open-mobile-statement-import', 'statement-import-hub'],
             'investment-upload' => ['open-mobile-investment-upload', 'investments-hub'],
             'goal' => ['open-mobile-goal-create', 'goals-hub'],

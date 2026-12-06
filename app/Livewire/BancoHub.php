@@ -12,6 +12,7 @@ use App\Models\Workspace;
 use App\Services\BancoService;
 use App\Services\BusinessAccessService;
 use App\Services\IbanProofService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -29,6 +30,7 @@ class BancoHub extends Component
     public bool $mobileMode = false;
     public string $activeTab = 'overview';
     public bool $showModal = false;
+    public bool $showMobileAccountChooser = false;
     public string $modalType = '';
     public ?int $editingId = null;
     public string $acc_name = '';
@@ -122,10 +124,15 @@ class BancoHub extends Component
     public function openAccountModal(?int $id = null): void
     {
         if ($this->mobileMode) {
-            abort_unless($id, 404);
-            \App\Support\MobileRecord::find('bank_account', $id);
+            abort_if(auth()->user()->isViewer(), 403);
+            $this->authorizeBankMutation();
+            if ($id) {
+                \App\Support\MobileRecord::find('bank_account', $id);
+            }
         }
+        $this->showMobileAccountChooser = false;
         $this->resetForm();
+        $this->resetValidation();
         $this->accountEntryMode = 'manual';
         $this->modalType = 'account';
         if ($id) {
@@ -157,6 +164,28 @@ class BancoHub extends Component
         $this->showModal = true;
     }
 
+    #[On('open-mobile-bank-shortcut')]
+    public function openMobileBankShortcut(): void
+    {
+        abort_unless($this->mobileMode, 404);
+        abort_if(auth()->user()->isViewer(), 403);
+        $this->authorizeBankMutation();
+
+        if ($this->mobileAccountsQuery()->exists()) {
+            $this->showModal = false;
+            $this->showMobileAccountChooser = true;
+        } else {
+            $this->openAccountModal();
+        }
+    }
+
+    private function mobileAccountsQuery(): Builder
+    {
+        return BankAccount::query()
+            ->where('workspace_id', auth()->user()->current_workspace_id)
+            ->where('user_id', auth()->id());
+    }
+
     #[On('mobile-open-recent-bank_account')]
     public function openMobileAccount(int $id): void
     {
@@ -166,6 +195,10 @@ class BancoHub extends Component
 
     public function updatedIbanProof(): void
     {
+        if ($this->mobileMode) {
+            abort_if(auth()->user()->isViewer(), 403);
+            $this->authorizeBankMutation();
+        }
         $this->resetValidation('ibanProof');
         $this->validate([
             'ibanProof' => 'required|file|mimes:pdf|max:5120',
@@ -301,8 +334,11 @@ class BancoHub extends Component
     public function save(): void
     {
         if ($this->mobileMode) {
-            abort_unless($this->modalType === 'account' && $this->editingId, 404);
-            \App\Support\MobileRecord::find('bank_account', $this->editingId);
+            abort_if(auth()->user()->isViewer(), 403);
+            abort_unless($this->modalType === 'account', 404);
+            if ($this->editingId) {
+                \App\Support\MobileRecord::find('bank_account', $this->editingId);
+            }
         }
         $this->authorizeBankMutation();
         $this->validate($this->rules(), [
@@ -529,7 +565,11 @@ class BancoHub extends Component
     public function render()
     {
         if ($this->mobileMode) {
-            return view('livewire.banco-hub');
+            $mobileAccounts = $this->showMobileAccountChooser
+                ? $this->mobileAccountsQuery()->orderBy('name')->get(['id', 'name', 'bank_name'])
+                : collect();
+
+            return view('livewire.banco-hub', compact('mobileAccounts'));
         }
         $user = auth()->user();
         $wsId = $user->current_workspace_id;

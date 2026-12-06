@@ -1433,6 +1433,37 @@
 </div>{{-- /main content --}}
 
 @endunless
+@if($mobileMode && $showMobileAccountChooser)
+    <div x-data x-on:keydown.escape.window="$wire.set('showMobileAccountChooser', false)" x-trap.inert.noscroll="true"
+         role="dialog" aria-modal="true" aria-labelledby="mobile-bank-chooser-title"
+         class="fixed inset-0 z-[10000] flex items-center justify-center bg-zinc-950/70 p-4 backdrop-blur-sm"
+         wire:click.self="$set('showMobileAccountChooser', false)">
+        <div class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl dark:bg-zinc-900">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <p class="text-[10px] font-black uppercase tracking-widest text-sky-700 dark:text-sky-400">Contas bancárias</p>
+                    <h2 id="mobile-bank-chooser-title" class="mt-1 text-lg font-black text-zinc-900 dark:text-white">Escolhe uma conta</h2>
+                    <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Edita uma conta existente ou cria uma nova.</p>
+                </div>
+                <button type="button" wire:click="$set('showMobileAccountChooser', false)" aria-label="Fechar" class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-xl text-zinc-500 dark:bg-zinc-800 dark:text-zinc-300">×</button>
+            </div>
+            <div class="mt-4 max-h-[50dvh] space-y-2 overflow-y-auto">
+                @foreach($mobileAccounts as $account)
+                    <button type="button" wire:click="openAccountModal({{ $account->id }})" wire:loading.attr="disabled"
+                            class="flex min-h-14 w-full items-center gap-3 rounded-2xl border border-zinc-200 p-3 text-left transition hover:border-sky-400 dark:border-zinc-700">
+                        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"><flux:icon name="building-library" class="size-5" /></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block break-words text-sm font-bold text-zinc-900 dark:text-white">{{ $account->name }}</span>
+                            @if($account->bank_name)<span class="block text-xs text-zinc-500 dark:text-zinc-400">{{ $account->bank_name }}</span>@endif
+                        </span>
+                        <span class="text-xs font-bold text-sky-700 dark:text-sky-300">Editar</span>
+                    </button>
+                @endforeach
+            </div>
+            <button type="button" wire:click="openAccountModal" wire:loading.attr="disabled" class="mt-4 min-h-12 w-full rounded-xl bg-sky-700 px-4 text-sm font-bold text-white transition hover:bg-sky-800 disabled:opacity-60">Criar nova conta</button>
+        </div>
+    </div>
+@endif
 {{-- ═══════════════════════════════════════════════════════════════
      MODAL UNIVERSAL
 ══════════════════════════════════════════════════════════════ --}}
@@ -1441,7 +1472,8 @@
         x-data
         x-show="true"
         x-transition.opacity
-        class="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4"
+        @if($mobileMode) role="dialog" aria-modal="true" aria-label="{{ $editingId ? 'Editar conta bancária' : 'Nova conta bancária' }}" x-on:keydown.escape.window="$wire.set('showModal', false)" x-trap.inert.noscroll="true" @endif
+        class="fixed inset-0 {{ $mobileMode ? 'z-[10000]' : 'z-[100]' }} flex items-end sm:items-center justify-center p-4"
         wire:click.self="$set('showModal', false)"
     >
         <div class="absolute inset-0 bg-zinc-950/70 backdrop-blur-sm" wire:click="$set('showModal', false)"></div>
@@ -1468,7 +1500,7 @@
                         {{ $editingId ? 'Editar Ativo' : 'Novo Ativo de Património' }}
                     @endif
                 </h3>
-                <button wire:click="$set('showModal', false)" class="size-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors">
+                <button type="button" aria-label="Fechar" wire:click="$set('showModal', false)" class="size-8 rounded-lg bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-colors">
                     <flux:icon name="x-mark" variant="micro" class="size-4 text-zinc-500" />
                 </button>
             </div>

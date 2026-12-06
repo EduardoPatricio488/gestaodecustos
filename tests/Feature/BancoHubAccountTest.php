@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\BancoHub;
+use App\Livewire\MobileQuickActions;
 use App\Models\BankAccount;
 use App\Models\Income;
 use App\Models\User;
@@ -144,4 +145,104 @@ test('bank hub cannot delete another users personal account', function () {
     expect(fn () => Livewire::test(BancoHub::class)->call('deleteAccount', $account->id))
         ->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
     expect(BankAccount::withoutGlobalScopes()->find($account->id))->not->toBeNull();
+});
+
+test('mobile bank shortcut creates an account with an IBAN proof when none exists', function () {
+    Storage::fake('local');
+    $user = User::factory()->create();
+    $workspace = Workspace::create(['name' => 'Finanças', 'owner_id' => $user->id, 'type' => 'personal']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+
+    Livewire::test(MobileQuickActions::class)
+        ->call('loadAction', 'bank')
+        ->assertSet('loaded.bank-account', true)
+        ->assertDispatched('open-mobile-bank-shortcut');
+
+    $pdf = new Dompdf;
+    $pdf->loadHtml('<p>TITULAR PESSOA TESTE IBAN PT50 0018 0000 1234 5678 9015 4 BIC TOTAPTPL</p>');
+    $pdf->render();
+
+    Livewire::test(BancoHub::class, ['mobileMode' => true])
+        ->dispatch('open-mobile-bank-shortcut')
+        ->assertSet('showMobileAccountChooser', false)
+        ->assertSet('showModal', true)
+        ->assertSee('Nova Conta Bancária')
+        ->assertSee('Importar Comprovativo de IBAN')
+        ->set('accountEntryMode', 'proof')
+        ->set('ibanProof', UploadedFile::fake()->createWithContent('comprovativo.pdf', $pdf->output()))
+        ->assertHasNoErrors()
+        ->assertSet('acc_iban', 'PT50001800001234567890154')
+        ->set('acc_name', 'Conta móvel')
+        ->set('acc_balance', 125)
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertDispatched('dashboard-record-created');
+
+    $this->assertDatabaseHas('bank_accounts', [
+        'workspace_id' => $workspace->id, 'user_id' => $user->id,
+        'name' => 'Conta móvel', 'iban' => 'PT50001800001234567890154', 'balance' => 125,
+    ]);
+});
+
+test('mobile bank chooser lists only owned accounts and supports editing or creating', function () {
+    $owner = User::factory()->create();
+    $other = User::factory()->create();
+    $workspace = Workspace::create(['name' => 'Finanças', 'owner_id' => $owner->id, 'type' => 'personal']);
+    $owner->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $other->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $account = BankAccount::create([
+        'workspace_id' => $workspace->id, 'user_id' => $owner->id,
+        'name' => 'Conta pessoal', 'bank_name' => 'Banco A', 'type' => 'corrente', 'balance' => 100,
+    ]);
+    BankAccount::create([
+        'workspace_id' => $workspace->id, 'user_id' => $owner->id,
+        'name' => 'Conta poupança', 'type' => 'poupanca', 'balance' => 200,
+    ]);
+    $foreign = BankAccount::create([
+        'workspace_id' => $workspace->id, 'user_id' => $other->id,
+        'name' => 'Conta privada', 'type' => 'corrente', 'balance' => 50,
+    ]);
+    $this->actingAs($owner);
+
+    $hub = Livewire::test(BancoHub::class, ['mobileMode' => true])
+        ->dispatch('open-mobile-bank-shortcut')
+        ->assertSet('showMobileAccountChooser', true)
+        ->assertSet('showModal', false)
+        ->assertSee('Conta pessoal')
+        ->assertSee('Conta poupança')
+        ->assertSee('Banco A')
+        ->assertDontSee('Conta privada')
+        ->call('openAccountModal', $account->id)
+        ->assertSet('showMobileAccountChooser', false)
+        ->assertSet('editingId', $account->id)
+        ->assertSee('Saldo atual')
+        ->set('acc_name', 'Conta editada')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->dispatch('open-mobile-bank-shortcut')
+        ->assertSee('Conta editada')
+        ->call('openAccountModal')
+        ->assertSet('editingId', null)
+        ->assertSet('acc_name', '')
+        ->assertSee('Saldo inicial');
+
+    expect($account->fresh()->name)->toBe('Conta editada');
+    $hub->call('openAccountModal', $foreign->id)->assertNotFound();
+});
+
+test('mobile bank shortcut denies viewers', function () {
+    $owner = User::factory()->create();
+    $workspace = Workspace::create(['name' => 'Finanças', 'owner_id' => $owner->id, 'type' => 'personal']);
+    $viewer = User::factory()->create(['current_workspace_id' => $workspace->id]);
+    $workspace->users()->attach($viewer->id, ['role' => 'viewer']);
+    $this->actingAs($viewer);
+
+    Livewire::test(MobileQuickActions::class)->call('loadAction', 'bank')->assertForbidden();
+    Livewire::test(BancoHub::class, ['mobileMode' => true])->dispatch('open-mobile-bank-shortcut')->assertForbidden();
+    Livewire::test(BancoHub::class, ['mobileMode' => true])->call('openAccountModal')->assertForbidden();
+    Livewire::test(BancoHub::class, ['mobileMode' => true])
+        ->set('modalType', 'account')
+        ->call('save')
+        ->assertForbidden();
 });
