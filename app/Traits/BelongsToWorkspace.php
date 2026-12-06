@@ -7,6 +7,7 @@ use App\Services\BusinessAccessService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
 
@@ -61,7 +62,7 @@ trait BelongsToWorkspace
 
                 $workspace = Auth::user()->currentWorkspace;
                 $table = $builder->getModel()->getTable();
-                if ($workspace?->type === 'personal' && Schema::hasColumn($table, 'user_id')) {
+                if ($workspace?->type === 'personal' && static::workspaceTableHasUserId($table)) {
                     $builder->where($table.'.user_id', Auth::id());
                 }
             }
@@ -74,7 +75,7 @@ trait BelongsToWorkspace
         $workspace = $user?->currentWorkspace;
         $table = $model->getTable();
 
-        if (! $user || $workspace?->type !== 'personal' || ! Schema::hasColumn($table, 'user_id')) {
+        if (! $user || $workspace?->type !== 'personal' || ! static::workspaceTableHasUserId($table)) {
             return;
         }
 
@@ -83,6 +84,23 @@ trait BelongsToWorkspace
         }
 
         $model->user_id = $user->id;
+    }
+
+    private static function workspaceTableHasUserId(string $table): bool
+    {
+        if (! app()->bound('request') || ! request()->route()) {
+            return Schema::hasColumn($table, 'user_id');
+        }
+
+        $request = request();
+        $key = DB::getDefaultConnection().':'.$table;
+        $columns = $request->attributes->get('workspace_user_id_columns', []);
+        if (! array_key_exists($key, $columns)) {
+            $columns[$key] = Schema::hasColumn($table, 'user_id');
+            $request->attributes->set('workspace_user_id_columns', $columns);
+        }
+
+        return $columns[$key];
     }
 
     protected static function assertMutationAllowed($model, string $operation): void

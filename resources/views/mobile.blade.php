@@ -23,7 +23,7 @@
     </script>
     <title>{{ config('app.name', 'Finance Pro AI') }} — Registo rápido</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=20261114-5">
-    @vite('resources/css/app.css')
+    @vite(['resources/css/app.css', 'resources/js/modal-loading.js'])
     <link rel="stylesheet" href="/flux/flux.css">
     @livewireStyles
     <style>

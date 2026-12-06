@@ -37,6 +37,8 @@ use App\Services\SalaryPaymentAutomationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -44,6 +46,39 @@ use Tests\TestCase;
 class DashboardQuickCreateTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_workspace_column_checks_are_reused_only_within_each_request(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $workspace->update(['type' => 'personal']);
+        $user->unsetRelation('currentWorkspace');
+        $category = $this->createCategory($user, $workspace, 'Teste');
+        Expense::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'category_id' => $category->id,
+            'description' => 'Despesa', 'amount' => 15, 'spent_at' => today(),
+        ]);
+        $otherUser = User::factory()->create(['current_workspace_id' => $workspace->id]);
+        DB::table('expenses')->insert([
+            'user_id' => $otherUser->id, 'workspace_id' => $workspace->id, 'category_id' => $category->id,
+            'description' => 'Outra despesa', 'amount' => 20, 'spent_at' => today(),
+        ]);
+        Route::get('/test-workspace-column-cache', fn () => response()->json([
+            'counts' => [Expense::count(), Expense::count()],
+            'total' => (int) Expense::sum('amount'),
+        ]));
+
+        $columnChecks = 0;
+        DB::listen(function ($query) use (&$columnChecks) {
+            if (str_contains($query->sql, 'pragma_table_xinfo') && str_contains($query->sql, 'expenses')) {
+                $columnChecks++;
+            }
+        });
+
+        $this->get('/test-workspace-column-cache')->assertOk()->assertExactJson(['counts' => [1, 1], 'total' => 15]);
+        $this->assertSame(1, $columnChecks);
+        $this->actingAs($otherUser)->get('/test-workspace-column-cache')->assertOk()->assertExactJson(['counts' => [1, 1], 'total' => 20]);
+        $this->assertSame(2, $columnChecks);
+    }
 
     public function test_dashboard_prepares_quick_create_after_initial_render(): void
     {

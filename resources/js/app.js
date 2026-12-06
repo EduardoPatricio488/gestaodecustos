@@ -1,4 +1,5 @@
 import './modal-system';
+import './modal-loading';
 import './push-notifications';
 import './offline-expenses';
 

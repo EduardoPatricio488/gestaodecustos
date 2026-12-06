@@ -11,6 +11,7 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/js/passkeys.js',
                 'resources/js/modal-controls.js',
+                'resources/js/modal-loading.js',
             ],
             refresh: true,
             fonts: [

@@ -20,6 +20,42 @@
     filter: blur(0px);
 }
 
+.modal-loading-status {
+    position: fixed;
+    z-index: 2147483647;
+    left: 50%;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    padding: .7rem 1rem;
+    border-radius: .9rem;
+    background: #18181b;
+    color: #fff;
+    box-shadow: 0 8px 24px rgb(0 0 0 / .25);
+    font-size: .875rem;
+    font-weight: 600;
+    pointer-events: none;
+}
+
+.modal-loading-status__spinner {
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid rgb(255 255 255 / .35);
+    border-top-color: #34d399;
+    border-radius: 50%;
+    animation: modal-loading-spin .8s linear infinite;
+}
+
+@keyframes modal-loading-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-loading-status__spinner { animation: none; }
+}
+
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
     --color-brand-50: #ecfdf5;
