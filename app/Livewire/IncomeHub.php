@@ -14,6 +14,7 @@ use App\Models\SalaryDocument;
 use App\Models\SalaryPayment;
 use App\Models\Workspace;
 use App\Services\CurrencyService;
+use App\Services\ContractDayOffSuggestions;
 use App\Services\MealAllowanceWorkingDays;
 use App\Services\PortugueseNetPayCalculator;
 use App\Services\SalaryPaymentAutomationService;
@@ -555,7 +556,7 @@ class IncomeHub extends Component
                 'messages' => [
                     [
                         'role' => 'system',
-                        'content' => 'Lê a fotografia de um contrato de trabalho português e extrai apenas dados claramente visíveis, sem inventar. Responde APENAS com um objeto JSON válido, sem Markdown, usando exatamente estas chaves: company, position, department, contract_type (sem_termo, termo_certo, termo_incerto, estagio, prestacao_servicos ou outro), start_date (YYYY-MM-DD), end_date (YYYY-MM-DD), salary_gross (número), annual_payments (12 ou 14), meal_allowance (valor diário), working_days (inteiro), holiday_allowance_gross (número), christmas_allowance_gross (número), allowances_in_duodecimos (boolean), health_insurance (texto), expense_allowance (valor mensal), additional_benefits (array de strings), company_days_off (array de objetos com date e excerpt). Em company_days_off indica apenas folgas expressamente atribuídas pela empresa com dia e mês inequívocos, copiando em excerpt a expressão visível que fundamenta cada uma. Em date usa YYYY-MM-DD quando o ano está explícito, ou MM-DD quando não está. Não infiras folgas, anos, condições, recorrência ou direitos a subsídio. Usa [] quando não houver folgas explícitas. Usa null nos campos ausentes e [] se não houver benefícios. Em additional_benefits inclui cada benefício/regalia explicitamente mencionado como um item separado, com valor ou condição quando legível; não repitas dados já representados noutros campos. Distingue salário bruto de líquido. Converte datas para YYYY-MM-DD.',
+                        'content' => 'Lê a fotografia de um contrato de trabalho português e extrai apenas dados claramente visíveis, sem inventar. Responde APENAS com um objeto JSON válido, sem Markdown, usando exatamente estas chaves: company, position, department, contract_type (sem_termo, termo_certo, termo_incerto, estagio, prestacao_servicos ou outro), start_date (YYYY-MM-DD), end_date (YYYY-MM-DD), salary_gross (número), annual_payments (12 ou 14), meal_allowance (valor diário), working_days (inteiro), holiday_allowance_gross (número), christmas_allowance_gross (número), allowances_in_duodecimos (boolean), health_insurance (texto), expense_allowance (valor mensal), additional_benefits (array de strings), company_days_off (array de objetos com date e excerpt). Em company_days_off indica folgas ou dispensas expressamente atribuídas pela empresa, copiando em excerpt a expressão visível que fundamenta cada uma. Véspera de Natal corresponde a 12-24, véspera de Ano Novo a 12-31 e Carnaval a carnival; inclui apenas as que forem explicitamente mencionadas. Em date usa YYYY-MM-DD quando o ano está explícito, ou MM-DD quando não está. Não infiras folgas, anos, condições, recorrência ou direitos a subsídio. Usa [] quando não houver folgas explícitas. Usa null nos campos ausentes e [] se não houver benefícios. Em additional_benefits inclui cada benefício/regalia explicitamente mencionado como um item separado, com valor ou condição quando legível; não repitas dados já representados noutros campos. Distingue salário bruto de líquido. Converte datas para YYYY-MM-DD.',
                     ],
                     [
                         'role' => 'user',
@@ -698,17 +699,24 @@ class IncomeHub extends Component
                     }
                     $date = trim($dayOff['date']);
                     $excerpt = mb_substr(trim($dayOff['excerpt']), 0, 500);
-                    $annual = (bool) preg_match('/^\d{2}-\d{2}$/', $date);
+                    $annual = $date === 'carnival' || (bool) preg_match('/^\d{2}-\d{2}$/', $date);
                     $parts = explode('-', $date);
-                    $valid = $annual
+                    $valid = $date === 'carnival' || ($annual
                         ? checkdate((int) $parts[0], (int) $parts[1], 2024)
                         : (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
                             && checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0])
-                            && (int) $parts[0] >= 2000 && (int) $parts[0] <= 2100;
-                    if ($valid && $excerpt !== '') {
+                            && (int) $parts[0] >= 2000 && (int) $parts[0] <= 2100);
+                    if ($valid && $excerpt !== '' && (! $annual || ! preg_match('/\b(?:19|20|21)\d{2}\b/', $excerpt))) {
                         $this->contractScanSuggestions[] = ['date' => $date, 'excerpt' => $excerpt, 'annual' => $annual];
                     }
                 }
+            }
+
+            $benefits = $data['additional_benefits'] ?? null;
+            if (is_array($benefits) || is_string($benefits)) {
+                $this->contractScanSuggestions = collect($this->contractScanSuggestions)
+                    ->concat(app(ContractDayOffSuggestions::class)->fromBenefits($benefits))
+                    ->unique('date')->values()->all();
             }
 
             foreach ([
@@ -1036,7 +1044,9 @@ class IncomeHub extends Component
                 foreach ($this->contractScanSelectedDays as $index) {
                     $suggestion = $this->contractScanSuggestions[(int) $index];
                     $year = now()->year;
-                    if ($suggestion['annual']) {
+                    if ($suggestion['date'] === 'carnival') {
+                        $date = app(\App\Services\PortugalPublicHolidays::class)->carnivalTuesday($year)->toDateString();
+                    } elseif ($suggestion['annual']) {
                         [$month, $day] = array_map('intval', explode('-', $suggestion['date']));
                         while (! checkdate($month, $day, $year)) {
                             $year++;
@@ -1051,15 +1061,18 @@ class IncomeHub extends Component
                         ->where('recurring_income_id', $salary->id)
                         ->where('repeats_annually', $suggestion['annual'])
                         ->get();
-                    $duplicate = $existingDays->contains(fn (CalendarVacation $period): bool => $suggestion['annual']
-                        ? $period->start_date->format('m-d') === $suggestion['date']
-                        : $period->start_date->toDateString() === $date && $period->end_date->toDateString() === $date);
+                    $duplicate = $existingDays->contains(fn (CalendarVacation $period): bool => $suggestion['date'] === 'carnival'
+                        ? $period->annual_rule === 'carnival'
+                        : ($suggestion['annual']
+                        ? $period->annual_rule === null && $period->start_date->format('m-d') === $suggestion['date']
+                        : $period->start_date->toDateString() === $date && $period->end_date->toDateString() === $date));
                     if (! $duplicate) {
                         CalendarVacation::create([
                             'workspace_id' => $salary->workspace_id,
                             'user_id' => $salary->user_id,
                             'recurring_income_id' => $salary->id,
                             'repeats_annually' => $suggestion['annual'],
+                            'annual_rule' => $suggestion['date'] === 'carnival' ? 'carnival' : null,
                             'start_date' => $date,
                             'end_date' => $date,
                             'notes' => 'Folga concedida pela empresa · '.$suggestion['excerpt'],

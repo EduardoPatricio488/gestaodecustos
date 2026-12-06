@@ -14,6 +14,7 @@ class CalendarVacation extends Model
         'notes',
         'recurring_income_id',
         'repeats_annually',
+        'annual_rule',
     ];
 
     protected $casts = [

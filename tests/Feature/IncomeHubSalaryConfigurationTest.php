@@ -116,12 +116,66 @@ test('contract review explains when no dated days off were identified', function
         ->set('contractScanPhoto', UploadedFile::fake()->image('contrato.jpg'))
         ->call('scanEmploymentContract')
         ->call('saveEmployment', false)
-        ->assertSee('Não foi identificada nenhuma folga com data explícita')
+        ->assertSee('Não foi identificada nenhuma folga com data reconhecível')
         ->assertSee('Uma regalia sem data legível');
     expect(RecurringIncome::count())->toBe(0);
     $hub->call('confirmContractScanReview')->assertHasNoErrors();
     expect(RecurringIncome::where('source', 'emprego')->count())->toBe(1)
         ->and(CalendarVacation::count())->toBe(0);
+});
+
+test('scanner suggests named company days off and repeats carnival on its actual date', function () {
+    $this->travelTo(\Carbon\Carbon::parse('2026-12-06 12:00:00'));
+    Storage::fake('local');
+    config(['services.openrouter.api_key' => 'fake-test-key']);
+    Http::fake(['openrouter.ai/*' => Http::response([
+        'choices' => [['message' => ['content' => json_encode([
+            'company' => 'Empresa Teste', 'salary_gross' => 1200, 'meal_allowance' => 10,
+            'start_date' => '2026-01-01',
+            'additional_benefits' => ['Dispensa no Carnaval e vésperas de Natal e Ano Novo'],
+            'company_days_off' => [['date' => '12-24', 'excerpt' => 'vésperas de Natal e Ano Novo']],
+        ])]]],
+    ])]);
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+
+    $hub = Livewire::test(IncomeHub::class)
+        ->call('newEmployment', false)
+        ->set('contractScanPhoto', UploadedFile::fake()->image('contrato.jpg'))
+        ->call('scanEmploymentContract')
+        ->call('saveEmployment', false)
+        ->assertSee('24/12 · anual')
+        ->assertSee('31/12 · anual')
+        ->assertSee('Terça-feira de Carnaval · anual (confirma se é este o dia)');
+    expect($hub->get('contractScanSuggestions'))->toHaveCount(3)
+        ->and(CalendarVacation::count())->toBe(0);
+
+    $hub->set('contractScanSelectedDays', ['0', '1', '2'])
+        ->call('confirmContractScanReview')->assertHasNoErrors();
+    $salary = RecurringIncome::where('source', 'emprego')->whereNull('metadata->income_type')->firstOrFail();
+    expect(CalendarVacation::count())->toBe(3)
+        ->and(CalendarVacation::where('annual_rule', 'carnival')->count())->toBe(1);
+    $workingDays = app(MealAllowanceWorkingDays::class);
+    expect($workingDays->dates($salary, \Carbon\Carbon::parse('2027-02-01'))->contains('2027-02-09'))->toBeFalse()
+        ->and($workingDays->dates($salary, \Carbon\Carbon::parse('2028-02-01'))->contains('2028-02-29'))->toBeFalse()
+        ->and($workingDays->dates($salary, \Carbon\Carbon::parse('2027-12-01'))->contains('2027-12-24'))->toBeFalse()
+        ->and($workingDays->dates($salary, \Carbon\Carbon::parse('2027-12-01'))->contains('2027-12-31'))->toBeFalse();
+
+    $calendar = Livewire::test(PersonalCalendar::class)->set('year', 2027)->set('month', 2);
+    expect($calendar->instance()->dayEvents->get('2027-02-09')->contains('label', 'Folga concedida pela empresa'))->toBeTrue();
+});
+
+test('named day suggestions do not infer a holiday from unrelated or denied benefits', function () {
+    $suggestions = app(\App\Services\ContractDayOffSuggestions::class)->fromBenefits([
+        'Apoio no Carnaval',
+        'Sem dispensa no Carnaval e véspera de Natal',
+        'Dispensa na véspera de Natal de 2026',
+        'Seguro de saúde',
+    ]);
+
+    expect($suggestions)->toBe([]);
 });
 
 test('an annual company day affects only its active contract and respects contract dates', function () {

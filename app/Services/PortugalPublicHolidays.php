@@ -57,6 +57,11 @@ class PortugalPublicHolidays
         return $dates;
     }
 
+    public function carnivalTuesday(int $year): Carbon
+    {
+        return $this->easterSunday($year)->subDays(47);
+    }
+
     private function easterSunday(int $year): Carbon
     {
         $a = $year % 19;

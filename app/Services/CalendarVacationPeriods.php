@@ -43,11 +43,15 @@ class CalendarVacationPeriods
             if (! $contract || ! $contract->is_active
                 || ($contract->metadata['contract_status'] ?? 'active') !== 'active'
                 || ($contractId !== null && (int) $contract->id !== $contractId)
-                || ! checkdate($period->start_date->month, $period->start_date->day, $start->year)) {
+                || ($period->annual_rule === null && ! checkdate($period->start_date->month, $period->start_date->day, $start->year))) {
                 return false;
             }
 
-            $date = Carbon::create($start->year, $period->start_date->month, $period->start_date->day)->startOfDay();
+            $date = match ($period->annual_rule) {
+                null => Carbon::create($start->year, $period->start_date->month, $period->start_date->day)->startOfDay(),
+                'carnival' => app(PortugalPublicHolidays::class)->carnivalTuesday($start->year),
+                default => throw new \UnexpectedValueException('Regra anual de folga inválida.'),
+            };
             $metadata = $contract->metadata ?? [];
             if ($date->lt($period->start_date) || $date->lt($start) || $date->gt($end)
                 || (! empty($metadata['start_date']) && $date->toDateString() < $metadata['start_date'])

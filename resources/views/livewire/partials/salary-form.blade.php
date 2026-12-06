@@ -20,10 +20,10 @@
                                     @forelse($contractScanSuggestions as $index => $suggestion)
                                         <label class="flex items-start gap-2">
                                             <input type="checkbox" wire:model="contractScanSelectedDays" value="{{ $index }}" class="mt-0.5 rounded border-amber-300 text-amber-600">
-                                            <span><strong>{{ $suggestion['annual'] ? substr($suggestion['date'], 3, 2).'/'.substr($suggestion['date'], 0, 2).' · anual' : \Carbon\Carbon::parse($suggestion['date'])->format('d/m/Y') }}</strong><br>Trecho identificado: «{{ $suggestion['excerpt'] }}»</span>
+                                            <span><strong>{{ $suggestion['date'] === 'carnival' ? 'Terça-feira de Carnaval · anual (confirma se é este o dia)' : ($suggestion['annual'] ? substr($suggestion['date'], 3, 2).'/'.substr($suggestion['date'], 0, 2).' · anual' : \Carbon\Carbon::parse($suggestion['date'])->format('d/m/Y')) }}</strong><br>Trecho identificado: «{{ $suggestion['excerpt'] }}»</span>
                                         </label>
                                     @empty
-                                        <p>Não foi identificada nenhuma folga com data explícita. Isto não garante que não exista no contrato; revê a fotografia ou tenta novamente.</p>
+                                        <p>Não foi identificada nenhuma folga com data reconhecível. Isto não garante que não exista no contrato; revê a fotografia ou tenta novamente.</p>
                                     @endforelse
                                     @if(count($contractScanSuggestions))
                                         <p>Seleciona apenas folgas sem subsídio de alimentação. Serão adicionadas ao calendário ao guardar; datas sem ano repetem-se enquanto o contrato estiver ativo.</p>
