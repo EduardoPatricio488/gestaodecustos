@@ -35,6 +35,7 @@ use App\Services\Investments\AforroNetSeriesEUpdater;
 use App\Services\SalaryPaymentAutomationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -42,6 +43,34 @@ use Tests\TestCase;
 class DashboardQuickCreateTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_dashboard_sidebar_counts_remain_correct_when_loaded_together(): void
+    {
+        Http::fake();
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $category = $this->createCategory($user, $workspace, 'Teste');
+        Expense::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'category_id' => $category->id,
+            'description' => 'Despesa', 'amount' => 15, 'spent_at' => today(),
+        ]);
+        Income::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'description' => 'Receita', 'amount' => 40, 'currency' => 'EUR',
+            'received_at' => today(), 'type' => 'Extra', 'source' => 'outro', 'frequency' => 'pontual',
+        ]);
+        BankAccount::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'name' => 'Conta', 'type' => 'corrente', 'balance' => 100, 'currency' => 'EUR',
+        ]);
+
+        $this->get(route('dashboard'))->assertOk();
+        $counts = Cache::get("layout:sidebar-counts:v8:{$user->id}:{$workspace->id}::");
+        $this->assertSame(1, $counts['expenses']);
+        $this->assertSame(2, $counts['movements']);
+        $this->assertSame(1, $counts['bank_accounts']);
+        $this->assertSame(1, $counts['members']);
+        $this->assertSame($counts['members'], $counts['ranking']);
+    }
 
     public function test_dashboard_checks_notifications_after_rendering(): void
     {
