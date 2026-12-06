@@ -46,9 +46,16 @@ class Dashboard extends Component
 {
     public bool $newsReady = false;
 
+    public bool $quickCreateReady = false;
+
     public function loadNews(): void
     {
         $this->newsReady = true;
+    }
+
+    public function loadQuickCreate(): void
+    {
+        $this->quickCreateReady = true;
     }
 
     public bool $refreshingInvestmentPrices = false;

@@ -666,9 +666,12 @@
                 }
             }"
             class="relative"
+            wire:init="loadQuickCreate"
         >
-            <button x-ref="quickCreateTrigger" type="button" x-on:click="toggleQuickCreate()" x-on:keydown.escape.window="openQuickCreate = false"
+            <button x-ref="quickCreateTrigger" type="button" x-on:click="{{ $quickCreateReady ? 'toggleQuickCreate()' : '$wire.loadQuickCreate()' }}" x-on:keydown.escape.window="openQuickCreate = false"
                 :aria-expanded="openQuickCreate.toString()" aria-label="Adicionar novo registo"
+                wire:loading.attr="disabled" wire:target="loadQuickCreate"
+                title="{{ $quickCreateReady ? 'Adicionar novo registo' : 'A preparar criação de registos; clica para tentar novamente' }}"
                 class="group flex size-10 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-600/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-700 hover:scale-105 hover:shadow-xl active:scale-95">
                 <flux:icon name="plus" class="size-5 transition-transform duration-200" x-bind:class="openQuickCreate ? 'rotate-45' : ''" />
             </button>
@@ -696,10 +699,12 @@
                 </div>
             </template>
 
-            <livewire:expenses :dashboard-mode="true" />
-            <livewire:expense-form :dashboard-mode="true" />
-            <livewire:subscription-hub :dashboard-mode="true" />
-            <livewire:income-hub :dashboard-mode="true" />
+            @if($quickCreateReady)
+                <livewire:expenses :dashboard-mode="true" />
+                <livewire:expense-form :dashboard-mode="true" />
+                <livewire:subscription-hub :dashboard-mode="true" />
+                <livewire:income-hub :dashboard-mode="true" />
+            @endif
         </div>
     </div>
 </div>

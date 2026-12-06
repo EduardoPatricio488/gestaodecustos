@@ -45,6 +45,21 @@ class DashboardQuickCreateTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_dashboard_prepares_quick_create_after_initial_render(): void
+    {
+        $this->signInWithWorkspace();
+
+        Livewire::test(Dashboard::class)
+            ->assertSet('quickCreateReady', false)
+            ->assertSee('A preparar criação de registos')
+            ->call('loadQuickCreate')
+            ->assertSet('quickCreateReady', true)
+            ->assertSeeLivewire('expenses')
+            ->assertSeeLivewire('expense-form')
+            ->assertSeeLivewire('subscription-hub')
+            ->assertSeeLivewire('income-hub');
+    }
+
     public function test_dashboard_loads_news_after_initial_render(): void
     {
         [, $workspace] = $this->signInWithWorkspace(false);
