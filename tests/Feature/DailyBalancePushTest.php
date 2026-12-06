@@ -97,6 +97,76 @@ class DailyBalancePushTest extends TestCase
         $this->assertTrue((bool) $second->fresh()->daily_balance_enabled);
     }
 
+    public function test_manual_send_rejects_other_users_and_devices_without_daily_balance(): void
+    {
+        $owner = User::factory()->create();
+        $other = User::factory()->create();
+        $active = $owner->updatePushSubscription('https://fcm.googleapis.com/fcm/send/owner', 'key', 'token', 'aes128gcm');
+        $active->daily_balance_enabled = true;
+        $active->save();
+        $inactive = $other->updatePushSubscription('https://fcm.googleapis.com/fcm/send/inactive', 'key', 'token', 'aes128gcm');
+
+        $this->actingAs($other)->withSession(['mobile_access_mode' => 'mobile']);
+        $this->postJson(route('push-subscriptions.send-daily'), ['endpoint' => $active->endpoint])->assertNotFound();
+        $this->postJson(route('push-subscriptions.send-daily'), ['endpoint' => $inactive->endpoint])->assertNotFound();
+        $this->assertTrue((bool) $active->fresh()->daily_balance_enabled);
+    }
+
+    public function test_manual_send_targets_current_device_and_reports_push_service_failure(): void
+    {
+        $keys = VAPID::createVapidKeys();
+        config(['webpush.vapid.public_key' => $keys['publicKey'], 'webpush.vapid.private_key' => $keys['privateKey']]);
+        $browserKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'private_key_bits' => 2048, 'curve_name' => 'prime256v1']);
+        $this->assertNotFalse($browserKey);
+        $details = openssl_pkey_get_details($browserKey);
+        $encode = fn (string $bytes): string => rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
+
+        $client = new class implements ClientInterface
+        {
+            public array $requests = [];
+
+            public int $status = 201;
+
+            public function sendRequest(RequestInterface $request): ResponseInterface
+            {
+                $this->requests[] = $request;
+
+                return new Response($this->status);
+            }
+        };
+        $webPush = new WebPush(['VAPID' => [
+            'subject' => 'https://example.test',
+            'publicKey' => $keys['publicKey'],
+            'privateKey' => $keys['privateKey'],
+        ]], [], $client, new HttpFactory, new HttpFactory);
+        $this->app->when(WebPushChannel::class)->needs(WebPush::class)->give(fn () => $webPush);
+
+        $user = User::factory()->create();
+        $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal', 'currency' => 'EUR']);
+        $workspace->users()->attach($user->id, ['role' => 'admin']);
+        $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+        $publicKey = $encode("\x04".$details['ec']['x'].$details['ec']['y']);
+        $auth = $encode(str_repeat('a', 16));
+        $first = $user->updatePushSubscription('https://fcm.googleapis.com/fcm/send/manual-first', $publicKey, $auth, 'aes128gcm');
+        $second = $user->updatePushSubscription('https://fcm.googleapis.com/fcm/send/manual-second', $publicKey, $auth, 'aes128gcm');
+        $first->daily_balance_enabled = true;
+        $first->save();
+        $second->daily_balance_enabled = true;
+        $second->save();
+
+        $this->actingAs($user)->withSession(['mobile_access_mode' => 'mobile'])
+            ->postJson(route('push-subscriptions.send-daily'), ['endpoint' => $first->endpoint])
+            ->assertOk()->assertJsonPath('success', true);
+        $this->assertCount(1, $client->requests);
+        $this->assertSame($first->endpoint, (string) $client->requests[0]->getUri());
+        $this->assertTrue((bool) $second->fresh()->daily_balance_enabled);
+
+        $client->status = 410;
+        $this->postJson(route('push-subscriptions.send-daily'), ['endpoint' => $first->endpoint])->assertStatus(502);
+        $this->assertDatabaseMissing('push_subscriptions', ['id' => $first->id]);
+        $this->assertTrue((bool) $second->fresh()->daily_balance_enabled);
+    }
+
     public function test_daily_balance_contains_only_own_records_and_enabled_devices(): void
     {
         Notification::fake();

@@ -20,6 +20,7 @@ class EnforceMobileOnlyAccess
                 'push-subscriptions.store',
                 'push-subscriptions.daily-status',
                 'push-subscriptions.disable-daily',
+                'push-subscriptions.send-daily',
                 'logout',
                 'device.mode',
                 'device.access',

@@ -6,11 +6,12 @@ import vm from 'node:vm';
 const source = readFileSync(new URL('../../resources/js/mobile-daily-push.js', import.meta.url), 'utf8');
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function setup({ configured = true, permission = 'granted', existing = false, enabled = false, failStore = false, stallWorker = false } = {}) {
+function setup({ configured = true, permission = 'granted', existing = false, enabled = false, failStore = false, failSend = false, stallWorker = false } = {}) {
     const calls = [];
     const warnings = [];
     const timers = [];
     let click;
+    let sendClick;
     let prompts = 0;
     let currentSubscription = existing ? makeSubscription() : null;
     const button = {
@@ -18,6 +19,10 @@ function setup({ configured = true, permission = 'granted', existing = false, en
         addEventListener(event, callback) { click = callback; },
     };
     const status = {};
+    const sendButton = {
+        disabled: true,
+        addEventListener(event, callback) { sendClick = callback; },
+    };
     const card = {
         dataset: {
             publicKey: 'AQID',
@@ -25,8 +30,13 @@ function setup({ configured = true, permission = 'granted', existing = false, en
             storeUrl: '/store',
             statusUrl: '/status',
             disableUrl: '/disable',
+            sendUrl: '/send',
         },
-        querySelector: selector => selector === '[data-daily-push-toggle]' ? button : status,
+        querySelector: selector => ({
+            '[data-daily-push-toggle]': button,
+            '[data-daily-push-send]': sendButton,
+            '[data-daily-push-status]': status,
+        })[selector],
     };
     function makeSubscription() {
         return {
@@ -61,6 +71,7 @@ function setup({ configured = true, permission = 'granted', existing = false, en
         calls.push({ url, options });
         if (url === '/status') return response(true, { enabled });
         if (url === '/disable') return response(true, { enabled: false });
+        if (url === '/send') return failSend ? response(false, { message: 'Envio recusado.' }) : response(true, { success: true });
         return failStore ? response(false, { message: 'Serviço indisponível.' }) : response(true, { success: true });
     };
     function response(ok, data) {
@@ -73,18 +84,20 @@ function setup({ configured = true, permission = 'granted', existing = false, en
         clearTimeout() {},
         console: { warn: (...args) => warnings.push(args) },
     });
-    return { button, status, calls, warnings, timers, click: () => click(), prompts: () => prompts };
+    return { button, sendButton, status, calls, warnings, timers, click: () => click(), send: () => sendClick(), prompts: () => prompts };
 }
 
 test('activates and disables only this device after explicit notification permission', async () => {
     const page = setup();
     await flush();
     assert.equal(page.button.textContent, 'Ativar');
+    assert.equal(page.sendButton.disabled, true);
     assert.equal(page.prompts(), 0);
 
     await page.click();
     assert.equal(page.prompts(), 1);
     assert.equal(page.button.textContent, 'Desativar');
+    assert.equal(page.sendButton.disabled, false);
     assert.match(page.status.textContent, /18h de Lisboa/);
     const registration = page.calls.find(call => call.url === '/store');
     assert.equal(JSON.parse(registration.options.body).daily_balance, true);
@@ -92,8 +105,25 @@ test('activates and disables only this device after explicit notification permis
 
     await page.click();
     assert.equal(page.button.textContent, 'Ativar');
+    assert.equal(page.sendButton.disabled, true);
     assert.equal(page.prompts(), 1);
     assert.equal(JSON.parse(page.calls.find(call => call.url === '/disable').options.body).endpoint, 'https://fcm.googleapis.com/fcm/send/test-device');
+});
+
+test('sends an immediate balance only for the enabled device and reports failures', async () => {
+    const page = setup({ existing: true, enabled: true });
+    await flush();
+    await page.send();
+    assert.equal(JSON.parse(page.calls.find(call => call.url === '/send').options.body).endpoint, 'https://fcm.googleapis.com/fcm/send/test-device');
+    assert.match(page.status.textContent, /aceite/);
+    assert.equal(page.button.textContent, 'Desativar');
+
+    const failed = setup({ existing: true, enabled: true, failSend: true });
+    await flush();
+    await failed.send();
+    assert.equal(failed.status.textContent, 'Envio recusado.');
+    assert.equal(failed.sendButton.disabled, false);
+    assert.equal(failed.button.textContent, 'Desativar');
 });
 
 test('existing subscriptions are checked without silently enabling the daily balance', async () => {

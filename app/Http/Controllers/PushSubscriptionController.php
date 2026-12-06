@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\DailyBalancePushService;
 use App\Support\PushEndpoint;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class PushSubscriptionController extends Controller
 {
@@ -76,4 +79,36 @@ class PushSubscriptionController extends Controller
         return response()->json(['enabled' => false]);
     }
 
+    public function sendDaily(Request $request, DailyBalancePushService $service)
+    {
+        $validated = $request->validate(['endpoint' => ['required', 'string', 'max:500']]);
+        $subscription = $request->user()->pushSubscriptions()
+            ->where('endpoint', $validated['endpoint'])
+            ->where('daily_balance_enabled', true)
+            ->firstOrFail();
+
+        if (! PushEndpoint::isSupported($subscription->endpoint)) {
+            abort(422, 'O serviço de notificações deste dispositivo não é suportado.');
+        }
+        if (! config('webpush.vapid.public_key') || ! config('webpush.vapid.private_key')) {
+            abort(503, 'As notificações push ainda não estão configuradas no servidor.');
+        }
+
+        try {
+            $accepted = $service->sendToDevice($request->user(), $subscription, now('Europe/Lisbon'));
+        } catch (Throwable $exception) {
+            Log::error('Immediate daily balance notification failed.', [
+                'user_id' => $request->user()->id,
+                'exception' => get_class($exception),
+            ]);
+
+            abort(500, 'Não foi possível enviar o balanço. Verifica os dados e tenta novamente.');
+        }
+
+        if (! $accepted) {
+            abort(502, 'O serviço de notificações não aceitou o envio. Tenta novamente.');
+        }
+
+        return response()->json(['success' => true]);
+    }
 }

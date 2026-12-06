@@ -2,6 +2,7 @@ const card = document.querySelector('[data-daily-push]');
 
 if (card) {
     const button = card.querySelector('[data-daily-push-toggle]');
+    const sendButton = card.querySelector('[data-daily-push-send]');
     const status = card.querySelector('[data-daily-push-status]');
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
     let registration;
@@ -11,6 +12,7 @@ if (card) {
     const showState = (message) => {
         button.textContent = enabled ? 'Desativar' : 'Ativar';
         button.disabled = false;
+        sendButton.disabled = !enabled;
         status.textContent = message;
     };
 
@@ -50,6 +52,7 @@ if (card) {
     button.addEventListener('click', async () => {
         if (button.disabled) return;
         button.disabled = true;
+        sendButton.disabled = true;
         try {
             if (enabled) {
                 status.textContent = 'A desativar a notificação…';
@@ -76,6 +79,19 @@ if (card) {
             await post(card.dataset.storeUrl, { ...subscription.toJSON(), content_encoding: 'aes128gcm', daily_balance: true });
             enabled = true;
             showState('Ativada neste telemóvel para as 18h de Lisboa.');
+        } catch (error) {
+            showError(error);
+        }
+    });
+
+    sendButton.addEventListener('click', async () => {
+        if (sendButton.disabled || !enabled || !subscription) return;
+        button.disabled = true;
+        sendButton.disabled = true;
+        status.textContent = 'A enviar o balanço…';
+        try {
+            await post(card.dataset.sendUrl, { endpoint: subscription.endpoint });
+            showState('Pedido aceite pelo serviço de notificações.');
         } catch (error) {
             showError(error);
         }

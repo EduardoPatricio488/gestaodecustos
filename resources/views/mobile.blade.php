@@ -168,6 +168,21 @@
                     <div id="mobile-account" x-cloak x-show="open" class="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2.5rem)] rounded-2xl border border-zinc-200 bg-white p-2 text-zinc-900 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
                         <p class="break-words px-3 py-2 text-sm font-semibold">{{ $user->name }}</p>
                         <button type="button" x-on:click="window.FinanceProTheme.toggleTheme()" class="min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800" x-text="dark ? 'Mudar para tema claro' : 'Mudar para tema escuro'"></button>
+                        <section data-daily-push data-public-key="{{ config('webpush.vapid.public_key') }}"
+                            data-configured="{{ config('webpush.vapid.public_key') && config('webpush.vapid.private_key') ? '1' : '0' }}"
+                            data-store-url="{{ route('push-subscriptions.store') }}"
+                            data-status-url="{{ route('push-subscriptions.daily-status') }}"
+                            data-disable-url="{{ route('push-subscriptions.disable-daily') }}"
+                            data-send-url="{{ route('push-subscriptions.send-daily') }}"
+                            class="border-t border-zinc-200 px-3 py-2 dark:border-zinc-700">
+                            <p class="text-sm font-semibold">Balanço diário · 18h</p>
+                            <div class="mt-1 flex flex-wrap gap-2">
+                                <button type="button" data-daily-push-toggle disabled class="min-h-11 rounded-lg px-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-zinc-800">A preparar…</button>
+                                <button type="button" data-daily-push-send disabled class="min-h-11 rounded-lg px-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-zinc-800">Enviar agora</button>
+                            </div>
+                            <p data-daily-push-status role="status" class="text-xs text-zinc-600 dark:text-zinc-300">A verificar as notificações…</p>
+                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Não inclui pagamentos salariais guardados separadamente.</p>
+                        </section>
                         <form method="POST" action="{{ route('device.mode') }}">
                             @csrf
                             <input type="hidden" name="mode" value="full">
@@ -219,22 +234,6 @@
             <button type="button" x-on:click="tab = 'quick'" x-bind:aria-current="tab === 'quick' ? 'page' : null" x-bind:class="tab === 'quick' ? 'bg-emerald-700 text-white shadow-sm dark:bg-emerald-600' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'" class="flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm"><flux:icon name="bolt" class="size-4 shrink-0" /> Registo rápido</button>
             <button type="button" x-on:click="tab = 'summary'; $dispatch('mobile-summary-requested')" x-bind:aria-current="tab === 'summary' ? 'page' : null" x-bind:class="tab === 'summary' ? 'bg-emerald-700 text-white shadow-sm dark:bg-emerald-600' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'" class="flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm"><flux:icon name="chart-bar-square" class="size-4 shrink-0" /> Resumo da conta</button>
         </nav>
-
-        <section data-daily-push data-public-key="{{ config('webpush.vapid.public_key') }}"
-            data-configured="{{ config('webpush.vapid.public_key') && config('webpush.vapid.private_key') ? '1' : '0' }}"
-            data-store-url="{{ route('push-subscriptions.store') }}"
-            data-status-url="{{ route('push-subscriptions.daily-status') }}"
-            data-disable-url="{{ route('push-subscriptions.disable-daily') }}"
-            class="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="min-w-0 flex-1">
-                    <h2 class="text-sm font-bold">Balanço diário às 18h</h2>
-                    <p class="mt-1 text-xs text-zinc-600 dark:text-zinc-300">Receitas e despesas registadas no espaço atual aparecem na notificação. Pagamentos salariais separados não estão incluídos.</p>
-                </div>
-                <button type="button" data-daily-push-toggle disabled class="min-h-11 rounded-xl bg-emerald-700 px-3 text-xs font-bold text-white disabled:opacity-60 dark:bg-emerald-600">A preparar…</button>
-            </div>
-            <p data-daily-push-status role="status" class="mt-2 text-xs text-zinc-600 dark:text-zinc-300">A verificar as notificações…</p>
-        </section>
 
         <div x-show="tab === 'quick'" class="space-y-5">
         <section class="space-y-3" aria-labelledby="mobile-shortcuts-title">

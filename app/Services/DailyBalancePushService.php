@@ -7,6 +7,13 @@ use App\Notifications\DailyBalancePushNotification;
 use App\Support\PushEndpoint;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Log;
+use Minishlink\WebPush\MessageSentReport;
+use NotificationChannels\WebPush\PushSubscription;
+use NotificationChannels\WebPush\ReportHandler;
+use NotificationChannels\WebPush\ReportHandlerInterface;
+use NotificationChannels\WebPush\WebPushChannel;
+use NotificationChannels\WebPush\WebPushMessageInterface;
+use RuntimeException;
 use Throwable;
 
 class DailyBalancePushService
@@ -42,27 +49,9 @@ class DailyBalancePushService
 
                             continue;
                         }
-                        if (! $user->workspaces()->where('workspaces.id', $user->current_workspace_id)->exists()) {
-                            Log::warning('Daily balance notification skipped: current workspace is inaccessible.', ['user_id' => $user->id]);
-
-                            continue;
-                        }
-
-                        $currency = strtoupper((string) $user->currentWorkspace->currency);
-                        if (! preg_match('/^[A-Z]{3}$/', $currency)) {
-                            Log::warning('Daily balance notification skipped: invalid workspace currency.', ['user_id' => $user->id]);
-
-                            continue;
-                        }
-                        $data = $this->reports->buildDailyBalance($user, $date, $currency);
+                        $notification = $this->notificationFor($user, $date);
                         $user->setRelation('pushSubscriptions', $subscriptions);
-                        $user->notify(new DailyBalancePushNotification(
-                            $date->format('d/m/Y'),
-                            $data['earned'],
-                            $data['spent'],
-                            $data['balance'],
-                            $currency,
-                        ));
+                        $user->notify($notification);
                     } catch (Throwable $exception) {
                         Log::error('Daily balance notification failed.', [
                             'user_id' => $user->id,
@@ -71,5 +60,56 @@ class DailyBalancePushService
                     }
                 }
             });
+    }
+
+    public function sendToDevice(User $user, PushSubscription $subscription, CarbonInterface $date): bool
+    {
+        $notification = $this->notificationFor($user, $date);
+        $user->setRelation('pushSubscriptions', $user->pushSubscriptions()->whereKey($subscription->getKey())->get());
+
+        $handler = new class(app(ReportHandler::class)) implements ReportHandlerInterface
+        {
+            public ?bool $accepted = null;
+
+            public function __construct(private ReportHandler $delegate)
+            {
+            }
+
+            public function handleReport(MessageSentReport $report, PushSubscription $subscription, WebPushMessageInterface $message): void
+            {
+                $this->delegate->handleReport($report, $subscription, $message);
+                $this->accepted = $report->isSuccess();
+            }
+        };
+        $channel = app()->makeWith(WebPushChannel::class, ['reportHandler' => $handler]);
+        $channel->send($user, $notification);
+
+        if ($handler->accepted === null) {
+            Log::warning('Daily balance push returned no delivery report.', ['user_id' => $user->id]);
+        }
+
+        return $handler->accepted === true;
+    }
+
+    private function notificationFor(User $user, CarbonInterface $date): DailyBalancePushNotification
+    {
+        if (! $user->current_workspace_id || ! $user->workspaces()->where('workspaces.id', $user->current_workspace_id)->exists()) {
+            throw new RuntimeException('Current workspace is inaccessible.');
+        }
+
+        $currency = strtoupper((string) $user->currentWorkspace->currency);
+        if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+            throw new RuntimeException('Invalid workspace currency.');
+        }
+
+        $data = $this->reports->buildDailyBalance($user, $date, $currency);
+
+        return new DailyBalancePushNotification(
+            $date->format('d/m/Y'),
+            $data['earned'],
+            $data['spent'],
+            $data['balance'],
+            $currency,
+        );
     }
 }

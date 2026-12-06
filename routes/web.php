@@ -573,6 +573,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/push-subscriptions', [PushSubscriptionController::class, 'update'])->middleware('throttle:api')->name('push-subscriptions.store');
     Route::post('/push-subscriptions/daily-status', [PushSubscriptionController::class, 'dailyStatus'])->middleware('throttle:api')->name('push-subscriptions.daily-status');
     Route::post('/push-subscriptions/disable-daily', [PushSubscriptionController::class, 'disableDaily'])->middleware('throttle:api')->name('push-subscriptions.disable-daily');
+    Route::post('/push-subscriptions/send-daily', [PushSubscriptionController::class, 'sendDaily'])->middleware('throttle:6,1')->name('push-subscriptions.send-daily');
 });
 
 // ══════════════════════════════════════════════════════════════════
