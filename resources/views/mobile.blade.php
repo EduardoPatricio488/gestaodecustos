@@ -204,7 +204,7 @@
                     @if(in_array($key, $disabledShortcuts, true))
                         <button type="button" data-shortcut="{{ $key }}" disabled class="{{ $cardClass }} cursor-not-allowed opacity-60">
                     @elseif(isset($detail['route']))
-                        <a href="{{ route($detail['route']) }}" class="{{ $cardClass }}">
+                        <a href="{{ route($detail['route']) }}" @if($key === 'calendar') x-data="{ openingCalendar: false }" x-on:click="openingCalendar = true" @endif class="{{ $cardClass }}">
                     @else
                         <button
                             type="button"
@@ -228,6 +228,9 @@
                         <span class="mt-4 min-w-0 break-words">
                             <span class="block text-sm font-bold leading-snug">{{ $shortcut['label'] }}</span>
                             <span class="mt-1 block text-xs leading-snug text-zinc-600 dark:text-zinc-400">{{ in_array($key, $disabledShortcuts, true) ? 'Indisponível no acesso móvel' : $detail['detail'] }}</span>
+                            @if($key === 'calendar')
+                                <span x-cloak x-show="openingCalendar" role="status" class="mt-2 block text-xs font-bold text-emerald-700 dark:text-emerald-400">A abrir calendário…</span>
+                            @endif
                         </span>
                     @if(isset($detail['route']) && ! in_array($key, $disabledShortcuts, true))
                         </a>

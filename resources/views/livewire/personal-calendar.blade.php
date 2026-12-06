@@ -90,7 +90,21 @@
     </div>
 
     {{-- ── RESUMO POR DATA ── --}}
-    <div x-data="{ summaryDateOpen: false }" class="calendar-summary space-y-3">
+    <div x-data="{ summaryDateOpen: false, summaryOpen: false }" class="calendar-summary space-y-3">
+        @if($mobileCalendar)
+            <button type="button" aria-controls="mobile-calendar-summary" :aria-expanded="summaryOpen.toString()" @click="summaryOpen = !summaryOpen" class="flex w-full items-center gap-3 rounded-2xl border border-indigo-100 bg-white p-4 text-left shadow-sm transition hover:border-indigo-300 dark:border-indigo-900/50 dark:bg-zinc-900">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-400">
+                    <flux:icon name="chart-bar" class="size-5" />
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-black text-zinc-900 dark:text-white">Resumo financeiro</span>
+                    <span class="block text-xs text-zinc-500 dark:text-zinc-400">Totais, previsões e balanço anual</span>
+                </span>
+                <flux:icon name="chevron-down" class="size-5 shrink-0 text-indigo-500 transition-transform" x-bind:class="{ 'rotate-180': summaryOpen }" />
+            </button>
+            <div id="mobile-calendar-summary" x-show="summaryOpen" x-collapse x-cloak class="space-y-4">
+                <h2 class="text-sm font-bold text-zinc-600 dark:text-zinc-300">Totais até à data</h2>
+        @endif
         <button type="button" aria-label="Escolher data dos totais: {{ \Carbon\Carbon::parse($monthSummary['cutoff'])->format('d/m/Y') }}" aria-controls="calendar-summary-date" :aria-expanded="summaryDateOpen.toString()" @click="summaryDateOpen = !summaryDateOpen" class="calendar-date-selector group inline-flex max-w-full items-center gap-3 rounded-2xl border border-indigo-100 bg-white px-3 py-2 text-left shadow-sm transition hover:border-indigo-300 hover:shadow-md dark:border-indigo-900/50 dark:bg-zinc-900 dark:hover:border-indigo-700">
             <span class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-400">
                 <flux:icon name="calendar-days" class="size-5" />
@@ -164,6 +178,10 @@
                     <p class="mt-1 text-xs text-zinc-600 dark:text-zinc-400">Sem dias decorridos neste mês.</p>
                 @endif
             </div>
+            @if($mobileCalendar)
+                    @include('livewire.personal-calendar-financial-insights')
+                </div>
+            @endif
         </div>
     </div>
 
@@ -329,7 +347,7 @@
                         </div>
                     @endif
 
-                    {{-- Quick Add (+) --}}
+                    @unless($mobileCalendar)
                     <button
                         type="button"
                         aria-label="Agendar registo para {{ sprintf('%02d', $day) }} de {{ $currentMonthName }}"
@@ -342,6 +360,7 @@
                     >
                         <flux:icon name="plus" variant="micro" class="size-4" />
                     </button>
+                    @endunless
                 </div>
             @endfor
 
@@ -354,67 +373,9 @@
     </div>
 
     {{-- ── 4. INDICADORES FINANCEIROS DO MÊS ── --}}
-    <p class="text-sm font-bold text-zinc-500 sm:text-base dark:text-zinc-400">Previsão para todo o mês de {{ $currentMonthName }} e balanço anual</p>
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 !mb-0">
-        <div class="rounded-3xl border border-emerald-100 bg-white p-5 shadow-sm dark:border-emerald-900/50 dark:bg-zinc-900">
-            <div class="flex items-center gap-3">
-                <div class="rounded-2xl bg-emerald-500/10 p-3 text-emerald-600 dark:text-emerald-400">
-                    <flux:icon name="arrow-down-left" class="size-5" />
-                </div>
-                <div>
-                    <h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-400">Entradas previstas no mês</h4>
-                    <p class="mt-1 text-xl font-black tabular-nums text-emerald-600 dark:text-emerald-400">{{ number_format($monthlyFinanceInsights['received'], 2, ',', '.') }} €</p>
-                </div>
-            </div>
-            <p class="mt-3 text-[10px] font-semibold text-zinc-400">Receitas, salários, subsídio e valores a receber no mês</p>
-        </div>
-
-        <div class="rounded-3xl border border-red-100 bg-white p-5 shadow-sm dark:border-red-900/50 dark:bg-zinc-900">
-            <div class="flex items-center gap-3">
-                <div class="rounded-2xl bg-red-500/10 p-3 text-red-500">
-                    <flux:icon name="arrow-up-right" class="size-5" />
-                </div>
-                <div>
-                    <h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-400">Saídas previstas no mês</h4>
-                    <p class="mt-1 text-xl font-black tabular-nums text-red-500">{{ number_format($monthlyFinanceInsights['spent'], 2, ',', '.') }} €</p>
-                </div>
-            </div>
-            <p class="mt-3 text-[10px] font-semibold text-zinc-400">Despesas, assinaturas e parcelas do mês</p>
-            @if($monthlyFinanceInsights['has_unknown_subscriptions'])
-                <p class="mt-1 text-[10px] font-semibold text-amber-700 dark:text-amber-400">Assinaturas sem ciclo ou data definidos não entram na previsão.</p>
-            @endif
-            <p class="mt-1 text-[10px] font-semibold text-zinc-500 dark:text-zinc-400">
-                Despesas registadas:
-                @if($this->expenseComparison['difference'] > 0)
-                    +{{ number_format($this->expenseComparison['difference'], 2, ',', '.') }} € face ao mês anterior
-                @elseif($this->expenseComparison['difference'] < 0)
-                    −{{ number_format(abs($this->expenseComparison['difference']), 2, ',', '.') }} € face ao mês anterior
-                @else
-                    Igual ao mês anterior
-                @endif
-                ({{ number_format($this->expenseComparison['previous'], 2, ',', '.') }} €)
-            </p>
-        </div>
-
-        <div class="rounded-3xl border border-indigo-100 bg-white p-5 shadow-sm dark:border-indigo-900/50 dark:bg-zinc-900">
-            <div class="flex items-center gap-3">
-                <div class="rounded-2xl bg-indigo-500/10 p-3 text-indigo-600 dark:text-indigo-400">
-                    <flux:icon name="scale" class="size-5" />
-                </div>
-                <div>
-                    <h4 class="text-[10px] font-black uppercase tracking-widest text-zinc-400">Saldo previsto do mês</h4>
-                    <p class="mt-1 text-xl font-black tabular-nums {{ $monthlyFinanceInsights['balance'] > 0 ? 'text-emerald-600 dark:text-emerald-400' : ($monthlyFinanceInsights['balance'] < 0 ? 'text-red-500' : 'text-zinc-400') }}">{{ number_format($monthlyFinanceInsights['balance'], 2, ',', '.') }} €</p>
-                </div>
-            </div>
-            <p class="mt-3 text-[10px] font-semibold text-zinc-400">Entradas previstas menos saídas previstas</p>
-        </div>
-
-        @if($mobileCalendar)
-            <livewire:personal-calendar :annual-only="true" :year="$year" lazy :key="'mobile-calendar-annual-'.$year" />
-        @else
-            @include('livewire.personal-calendar-annual-card')
-        @endif
-    </div>
+    @unless($mobileCalendar)
+        @include('livewire.personal-calendar-financial-insights')
+    @endunless
     <div x-cloak x-show="calendarActionLoading" class="fixed inset-0 z-[100000] flex items-center justify-center bg-zinc-950/45 p-4" role="status">
         <div class="rounded-2xl bg-white px-5 py-4 text-sm font-semibold text-zinc-900 shadow-xl dark:bg-zinc-900 dark:text-white">A abrir formulário…</div>
     </div>

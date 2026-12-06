@@ -1,9 +1,19 @@
-<div id="fp-account-loading" class="fixed inset-0 z-[999999] min-h-screen h-[100dvh] w-screen flex-col items-center justify-center overflow-hidden bg-[#070b13] px-6 text-center text-white" role="status" aria-live="polite" @if ($livewire ?? false) wire:loading.flex wire:target="login" @endif>
+<div id="fp-account-loading" class="fixed inset-0 z-[999999] flex-col items-center justify-center overflow-hidden bg-[#070b13] px-6 text-center text-white" role="status" aria-live="polite" @if ($livewire ?? false) wire:loading.flex wire:target="login" @endif>
     <style>
         @keyframes fp-account-progress { 0% { transform: translateX(-110%); } 100% { transform: translateX(410%); } }
         @keyframes fp-account-spin { to { transform: rotate(360deg); } }
         #fp-account-loading { display:none; }
         #fp-account-loading.is-visible { display:flex; }
+        html:has(#fp-account-loading.is-visible),
+        html:has(#fp-account-loading[style*="display: flex"]) { overflow:hidden; background:#070b13; }
+        html:has(#fp-account-loading.is-visible) body,
+        html:has(#fp-account-loading[style*="display: flex"]) body { overflow:hidden; background:#070b13; }
+        html:has(#fp-account-loading.is-visible) body > :not(#fp-account-loading),
+        html:has(#fp-account-loading[style*="display: flex"]) body > :not(#fp-account-loading) { visibility:hidden; }
+        html[data-theme="light"]:has(#fp-account-loading.is-visible),
+        html[data-theme="light"]:has(#fp-account-loading[style*="display: flex"]),
+        html[data-theme="light"]:has(#fp-account-loading.is-visible) body,
+        html[data-theme="light"]:has(#fp-account-loading[style*="display: flex"]) body { background:#f4f7fb; }
         #fp-account-loading .fp-spinner { animation:fp-account-spin 1.2s linear infinite; }
         #fp-account-loading .fp-progress { animation:fp-account-progress 1.2s ease-in-out infinite; }
         html[data-theme="light"] #fp-account-loading { background:#f4f7fb; color:#18181b; }

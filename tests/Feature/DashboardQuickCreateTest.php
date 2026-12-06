@@ -857,16 +857,17 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee('wire:name="personal-calendar"', false)
             ->assertSee('Roda o telemóvel para veres melhor o calendário.')
             ->assertSee('href="'.route('mobile.home').'"', false)
-            ->assertSee('calendar-quick-add')
+            ->assertDontSee('calendar-quick-add')
             ->assertDontSee('wire:name="dashboard"', false);
 
         $this->get(route('dashboard'))->assertRedirect(route('mobile.home'));
+        Livewire::test(PersonalCalendar::class)->assertSee('calendar-quick-add');
     }
 
     public function test_mobile_calendar_opens_day_details_through_livewire(): void
     {
         $this->signInWithWorkspace();
-        $initial = Livewire::test(PersonalCalendar::class);
+        $initial = Livewire::test(PersonalCalendar::class, ['mobileCalendar' => true]);
         preg_match('/wire:snapshot="([^"]+)"/', $initial->html(), $matches);
         $snapshot = html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8');
 
@@ -878,6 +879,110 @@ class DashboardQuickCreateTest extends TestCase
             ]]], ['X-Livewire' => 'true'])
             ->assertOk()
             ->assertSee('registo(s) neste dia');
+    }
+
+    public function test_mobile_calendar_groups_financial_indicators_in_a_collapsed_summary(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-10 12:00:00'));
+        $this->signInWithWorkspace();
+
+        $html = Livewire::test(PersonalCalendar::class, ['mobileCalendar' => true])->html();
+        $document = new \DOMDocument();
+        $document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $summary = $xpath->query('//*[@id="mobile-calendar-summary"]')->item(0);
+
+        $this->assertNotNull($summary);
+        $this->assertSame('summaryOpen', $summary->getAttribute('x-show'));
+        $this->assertTrue($summary->hasAttribute('x-cloak'));
+        $this->assertStringContainsString('summaryOpen: false', $html);
+        $toggle = $xpath->query('//button[@aria-controls="mobile-calendar-summary"]')->item(0);
+        $this->assertNotNull($toggle);
+        $this->assertSame('summaryOpen.toString()', $toggle->getAttribute(':aria-expanded'));
+        $this->assertStringContainsString('@click="summaryOpen = !summaryOpen"', $html);
+        foreach (['Entradas até hoje', 'Saídas até hoje', 'Total até hoje', 'Média diária do balanço', 'Entradas previstas no mês', 'Saídas previstas no mês', 'Saldo previsto do mês', 'A carregar o balanço anual'] as $label) {
+            $this->assertStringContainsString($label, $summary->textContent);
+        }
+        $this->assertSame(1, $xpath->query('.//*[@id="calendar-summary-date"]', $summary)->length);
+        $this->assertSame(0, $xpath->query('.//*[contains(concat(" ", normalize-space(@class), " "), " calendar-grid ")]', $summary)->length);
+
+        Livewire::test(PersonalCalendar::class)
+            ->assertDontSee('id="mobile-calendar-summary"', false)
+            ->assertSee('Balanço do ano 2026');
+    }
+
+    public function test_mobile_calendar_defers_annual_balance_and_forms_until_needed(): void
+    {
+        $this->signInWithWorkspace();
+        $queries = 0;
+        DB::listen(function () use (&$queries) {
+            $queries++;
+        });
+
+        $calendar = Livewire::test(PersonalCalendar::class, ['mobileCalendar' => true])
+            ->assertSee('A carregar o balanço anual')
+            ->assertDontSee('wire:name="income-hub"', false)
+            ->assertDontSee('wire:name="expenses"', false);
+
+        $this->assertLessThanOrEqual(60, $queries);
+
+        $calendar->call('loadCalendarAction', 'expense', '2026-12-24')
+            ->assertDispatched('calendar-expense-create', date: '2026-12-24')
+            ->assertSee('wire:name="expenses"', false)
+            ->assertSee('wire:name="expense-form"', false)
+            ->assertDontSee('wire:name="income-hub"', false);
+
+        $calendar->call('loadCalendarAction', 'bonus', '2026-12-24')
+            ->assertDispatched('calendar-bonus-create', date: '2026-12-24')
+            ->assertSee('wire:name="income-hub"', false);
+
+        $calendar->call('loadCalendarAction', 'transfer', '2026-12-24')
+            ->assertDispatched('calendar-bank-transfer-create', date: '2026-12-24')
+            ->assertSee('wire:name="bank-transactions-hub"', false);
+        $calendar->call('loadCalendarAction', 'reminder', 'data inválida')->assertHasErrors('date');
+        $calendar->call('loadCalendarAction', 'inexistente', '2026-12-24')->assertNotFound();
+    }
+
+    public function test_mobile_annual_calendar_balance_refreshes_after_a_record_changes(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $income = Income::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'amount' => 100, 'description' => 'Receita', 'received_at' => '2026-05-01',
+        ]);
+
+        $annual = Livewire::test(PersonalCalendar::class, ['annualOnly' => true, 'year' => 2026])
+            ->assertSee('Balanço do ano 2026')
+            ->assertSee('100,00');
+
+        $income->update(['amount' => 150]);
+        $annual->dispatch('dashboard-record-created')->assertSee('150,00');
+
+        Livewire::test(PersonalCalendar::class, ['mobileCalendar' => true])
+            ->call('openVacationModal')
+            ->set('vacationForm.start_date', '2026-12-24')
+            ->set('vacationForm.end_date', '2026-12-24')
+            ->call('saveVacationPeriod')
+            ->assertDispatched('calendar-annual-refresh');
+    }
+
+    public function test_mobile_annual_calendar_balance_loads_through_livewire(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-10'));
+        $this->signInWithWorkspace();
+        $html = Livewire::test(PersonalCalendar::class, ['mobileCalendar' => true])->html();
+        $matched = preg_match('/wire:snapshot="([^"]+)"[^>]*x-intersect="\$wire\.__lazyLoad\(&#039;([^&]+)&#039;\)"/', $html, $matches);
+        $this->assertSame(1, $matched);
+
+        $response = $this->withSession(['mobile_access_mode' => 'mobile'])
+            ->postJson(route('default-livewire.update'), ['components' => [[
+                'snapshot' => html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8'),
+                'updates' => [],
+                'calls' => [['path' => '', 'method' => '__lazyLoad', 'params' => [$matches[2]]]],
+            ]]], ['X-Livewire' => 'true'])
+            ->assertOk();
+
+        $this->assertStringContainsString('Balanço do ano 2026', $response->json('components.0.effects.html'));
     }
 
     public function test_mobile_summary_loads_on_request_and_excludes_forecasts_and_other_users(): void
