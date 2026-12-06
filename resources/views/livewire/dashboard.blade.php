@@ -662,8 +662,14 @@
                     }
 
                     const rect = this.$refs.quickCreateTrigger.getBoundingClientRect();
-                    this.menuStyle = `position: fixed; top: ${rect.bottom + 8}px; right: ${Math.max(16, window.innerWidth - rect.right)}px;`;
                     this.openQuickCreate = true;
+                    this.$nextTick(() => {
+                        const height = this.$refs.quickCreateMenu.scrollHeight;
+                        const top = rect.bottom + 8 + height <= window.innerHeight - 8
+                            ? rect.bottom + 8
+                            : Math.max(8, rect.top - height - 8);
+                        this.menuStyle = `position: fixed; top: ${top}px; right: ${Math.max(16, window.innerWidth - rect.right)}px; max-height: calc(100vh - 16px); overflow-y: auto;`;
+                    });
                 },
                 async openQuickCreateAction(action, event) {
                     this.openQuickCreate = false;
@@ -693,7 +699,7 @@
             </button>
 
             <template x-teleport="body">
-                <div x-cloak x-show="openQuickCreate" x-transition.origin.top.right x-on:click.outside="openQuickCreate = false"
+                <div x-ref="quickCreateMenu" x-cloak x-show="openQuickCreate" x-transition.origin.top.right x-on:click.outside="openQuickCreate = false"
                     x-bind:style="menuStyle"
                     class="z-[9999] w-64 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-zinc-200 bg-white p-2 shadow-2xl dark:border-zinc-700 dark:bg-zinc-900">
                 <p class="px-3 pb-2 pt-1 text-[9px] font-black uppercase tracking-[0.18em] text-zinc-400">Criar novo registo</p>

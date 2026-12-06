@@ -5,7 +5,7 @@
     window.__financeProModalControlsLoaded = true;
 
     const CLOSE_TEXT = /^(fechar|close|close modal|dismiss|descartar|discard)$/i;
-    const CLOSE_LABEL = /^(fechar|close|close modal|dismiss)$/i;
+    const CLOSE_LABEL = /^(fechar|fechar modal|fechar janela|close|close modal|dismiss)$/i;
     const MODAL_SELECTOR = '[role="dialog"]:not([aria-labelledby="cookie-consent-title"]):not([aria-labelledby="cookie-prefs-title"]), dialog:not([aria-labelledby="cookie-consent-title"]):not([aria-labelledby="cookie-prefs-title"]), [data-flux-modal]:not([aria-labelledby="cookie-consent-title"]):not([aria-labelledby="cookie-prefs-title"])';
 
     // app.js historically registered a generic capture listener that treated
@@ -84,7 +84,7 @@
             }
 
             if (window.Alpine) {
-                modal.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+                window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' }));
             }
         });
         return button;

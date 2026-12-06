@@ -1,7 +1,7 @@
 // Finance Pro AI — global modal behaviour.
 // Keeps Flux, Livewire and Alpine dialogs consistent without replacing their state management.
 (() => {
-    const CLOSE_LABELS = /^(fechar|close|close modal|cancelar|descartar|cancel|discard)$/i;
+    const CLOSE_LABELS = /^(fechar|fechar modal|fechar janela|close|close modal|cancelar|descartar|cancel|discard)$/i;
     const VISIBLE = (el) => {
         if (!el || !el.isConnected) return false;
         const style = window.getComputedStyle(el);
@@ -11,11 +11,13 @@
     const dialogs = () => Array.from(document.querySelectorAll('[role="dialog"]:not([aria-labelledby="cookie-consent-title"]):not([aria-labelledby="cookie-prefs-title"]), dialog[open]:not([aria-labelledby="cookie-consent-title"]):not([aria-labelledby="cookie-prefs-title"])')).filter(VISIBLE);
     const topDialog = () => dialogs().at(-1) || null;
     const closeButtons = (dialog) => Array.from(dialog.querySelectorAll('button, [role="button"]')).filter((button) => {
-        const label = (button.getAttribute('aria-label') || button.textContent || '').replace(/\\s+/g, ' ').trim();
+        if (button.dataset.financeModalInjected === '1') return false;
+        const label = (button.getAttribute('aria-label') || button.textContent || '').replace(/\s+/g, ' ').trim();
         return CLOSE_LABELS.test(label) || button.dataset.modalClose === 'true' || button.classList.contains('finance-pro-modal-close');
     });
     const findExistingTopClose = (dialog) => {
-        const rect = dialog.getBoundingClientRect();
+        const panel = dialog.querySelector('[data-flux-modal-content], .relative') || dialog;
+        const rect = panel.getBoundingClientRect();
         return Array.from(dialog.querySelectorAll('button')).find((button) => {
             if (button.dataset.financeModalInjected === '1') return false;
             const buttonRect = button.getBoundingClientRect();
@@ -30,8 +32,9 @@
         const existing = findExistingTopClose(dialog) || closeButtons(dialog)[0];
         if (existing) { existing.click(); return; }
         const name = dialog.getAttribute('data-modal') || dialog.getAttribute('data-name') || dialog.getAttribute('data-modal-name') || dialog.id || '';
-        if (name) window.dispatchEvent(new CustomEvent('modal-close', { detail: { name } }));
-        if (dialog instanceof HTMLDialogElement && dialog.open) dialog.close();
+        if (name) { window.dispatchEvent(new CustomEvent('modal-close', { detail: { name } })); return; }
+        if (dialog instanceof HTMLDialogElement && dialog.open) { dialog.close(); return; }
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' }));
     };
     const ensureDialog = (dialog) => {
         if (!dialog.hasAttribute('role')) dialog.setAttribute('role', 'dialog');
@@ -46,7 +49,7 @@
             return;
         }
 
-        let button = findExistingTopClose(dialog);
+        let button = findExistingTopClose(dialog) || dialog.querySelector('[data-finance-modal-injected="1"]');
         if (!button) {
             button = document.createElement('button');
             button.type = 'button';

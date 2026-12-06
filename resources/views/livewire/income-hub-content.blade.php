@@ -2431,7 +2431,7 @@
                         <h2 class="text-xl font-black uppercase italic text-zinc-900 dark:text-white leading-none">Receita Extra</h2>
                         <p class="text-[10px] text-zinc-400 font-bold uppercase tracking-widest mt-1">Regista uma entrada ou serviço extra</p>
                     </div>
-                    <button type="button" wire:click="closeExtraModal" class="text-zinc-400 hover:text-zinc-600"><flux:icon name="x-mark" /></button>
+                    <button type="button" wire:click="closeExtraModal" aria-label="Fechar" class="text-zinc-400 hover:text-zinc-600"><flux:icon name="x-mark" /></button>
                 </div>
 
                 {{-- BODY --}}
