@@ -129,8 +129,8 @@
                     <span class="size-1.5 shrink-0 rounded-full bg-emerald-300"></span>
                     <span class="truncate">{{ config('app.name', 'Finance Pro AI') }}</span>
                 </p>
-                <h1 class="mt-4 text-2xl font-black tracking-tight sm:text-3xl">Registo rápido</h1>
-                <p class="mt-1 max-w-xs text-sm leading-relaxed text-emerald-50/80">As tuas finanças, sempre à mão.</p>
+                <h1 x-text="tab === 'summary' ? 'Resumo da conta' : 'Registo rápido'" class="mt-4 text-2xl font-black tracking-tight sm:text-3xl">Registo rápido</h1>
+                <p x-text="tab === 'summary' ? 'O essencial das tuas finanças, num só lugar.' : 'As tuas finanças, sempre à mão.'" class="mt-1 max-w-xs text-sm leading-relaxed text-emerald-50/80">As tuas finanças, sempre à mão.</p>
                 <p class="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
                     <flux:icon name="sparkles" class="size-4" /> O teu espaço financeiro
                 </p>

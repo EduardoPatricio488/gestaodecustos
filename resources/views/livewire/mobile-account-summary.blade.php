@@ -58,7 +58,7 @@
                                     <p class="break-words font-semibold">{{ $account['name'] }}</p>
                                     <p class="text-xs text-zinc-500">{{ $account['bank'] ?: 'Banco não indicado' }}@if ($account['status'] === 'archived') · Arquivada @elseif (! $account['included']) · Fora do total @endif</p>
                                 </div>
-                                <p class="shrink-0 text-sm font-bold">{{ number_format($account['balance'], 2, ',', ' ') }} {{ $account['currency'] }}</p>
+                                <p class="min-w-0 break-words text-right text-sm font-bold">{{ number_format($account['balance'], 2, ',', ' ') }} {{ $account['currency'] }}</p>
                             </button>
                         @empty
                             <p class="text-sm text-zinc-500">Ainda não tens contas bancárias registadas.</p>
@@ -103,12 +103,12 @@
                 <section class="{{ $summarySectionClass }}">
                     <h3 class="flex items-center gap-2 text-base font-black"><span class="flex size-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"><flux:icon name="chart-bar-square" class="size-4" /></span> Poupança e compromissos</h3>
                     <div class="mt-3 space-y-2 text-sm">
-                        <button type="button" wire:click="openDetails('investment')" class="{{ $summaryRowClass }}"><span>Investimentos ({{ $summary['investment_count'] }}) · capital registado</span><span class="shrink-0 font-semibold">{{ $summary['workspace']->money($summary['invested']) }} ›</span></button>
-                        <button type="button" wire:click="openDetails('goal')" class="{{ $summaryRowClass }}"><span>Objetivos ({{ $summary['goal_count'] }}) · poupado / meta</span><span class="shrink-0 font-semibold">{{ $summary['workspace']->money($summary['goal_saved']) }} / {{ $summary['workspace']->money($summary['goal_target']) }} ›</span></button>
-                        <button type="button" wire:click="openDetails('debt_owe')" class="{{ $summaryRowClass }}"><span>Dívidas por pagar ({{ $summary['debt_count'] }} pendentes no total)</span><span class="shrink-0 font-semibold">{{ $summary['workspace']->money($summary['debt_pay']) }} ›</span></button>
-                        <button type="button" wire:click="openDetails('debt_owed')" class="{{ $summaryRowClass }}"><span>Valores a receber</span><span class="shrink-0 font-semibold">{{ $summary['workspace']->money($summary['debt_receive']) }} ›</span></button>
-                        <button type="button" wire:click="openDetails('subscription_personal')" class="{{ $summaryRowClass }}"><span>Assinaturas ativas ({{ $summary['subscription_count'] }}) · pessoal / mês</span><span class="shrink-0 font-semibold">{{ $summary['workspace']->money($summary['subscription_personal']) }} ›</span></button>
-                        <button type="button" wire:click="openDetails('subscription_company')" class="{{ $summaryRowClass }}"><span>Assinaturas pagas pela empresa / mês</span><span class="shrink-0 font-semibold">{{ $summary['workspace']->money($summary['subscription_company']) }} ›</span></button>
+                        <button type="button" wire:click="openDetails('investment')" class="{{ $summaryRowClass }}"><span>Investimentos ({{ $summary['investment_count'] }}) · capital registado</span><span class="min-w-0 break-words text-right font-semibold">{{ $summary['workspace']->money($summary['invested']) }} ›</span></button>
+                        <button type="button" wire:click="openDetails('goal')" class="{{ $summaryRowClass }}"><span>Objetivos ({{ $summary['goal_count'] }}) · poupado / meta</span><span class="min-w-0 break-words text-right font-semibold">{{ $summary['workspace']->money($summary['goal_saved']) }} / {{ $summary['workspace']->money($summary['goal_target']) }} ›</span></button>
+                        <button type="button" wire:click="openDetails('debt_owe')" class="{{ $summaryRowClass }}"><span>Dívidas por pagar ({{ $summary['debt_count'] }} pendentes no total)</span><span class="min-w-0 break-words text-right font-semibold">{{ $summary['workspace']->money($summary['debt_pay']) }} ›</span></button>
+                        <button type="button" wire:click="openDetails('debt_owed')" class="{{ $summaryRowClass }}"><span>Valores a receber</span><span class="min-w-0 break-words text-right font-semibold">{{ $summary['workspace']->money($summary['debt_receive']) }} ›</span></button>
+                        <button type="button" wire:click="openDetails('subscription_personal')" class="{{ $summaryRowClass }}"><span>Assinaturas ativas ({{ $summary['subscription_count'] }}) · pessoal / mês</span><span class="min-w-0 break-words text-right font-semibold">{{ $summary['workspace']->money($summary['subscription_personal']) }} ›</span></button>
+                        <button type="button" wire:click="openDetails('subscription_company')" class="{{ $summaryRowClass }}"><span>Assinaturas pagas pela empresa / mês</span><span class="min-w-0 break-words text-right font-semibold">{{ $summary['workspace']->money($summary['subscription_company']) }} ›</span></button>
                     </div>
                 </section>
 
