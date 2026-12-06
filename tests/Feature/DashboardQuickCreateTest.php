@@ -419,6 +419,71 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee("recent-record-subscription-{$subscription->id}");
     }
 
+    public function test_mobile_shortcut_opens_and_saves_a_subscription_without_navigation(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $category = $this->createCategory($user, $workspace, 'Streaming');
+        $account = BankAccount::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'name' => 'Conta móvel', 'type' => 'corrente', 'balance' => 100, 'currency' => 'EUR',
+        ]);
+
+        Livewire::test(MobileQuickActions::class)
+            ->call('loadAction', 'subscription')
+            ->assertSet('loaded.subscription', true)
+            ->assertDispatched('open-mobile-subscription-create');
+
+        $hub = Livewire::test(SubscriptionHub::class, ['dashboardMode' => true, 'mobileMode' => true])
+            ->dispatch('open-mobile-subscription-create')
+            ->assertSet('showExtraModal', true)
+            ->assertDispatched('modal-show-subscription')
+            ->set('name', 'Assinatura móvel')
+            ->set('amount', 9.99)
+            ->set('category_id', $category->id)
+            ->set('billing_day', 12)
+            ->set('bank_account_id', $account->id)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSet('showExtraModal', false)
+            ->assertDispatched('dashboard-record-created')
+            ->assertDispatched('modal-close-subscription')
+            ->assertNoRedirect();
+
+        $this->assertDatabaseHas('subscriptions', [
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'name' => 'Assinatura móvel', 'bank_account_id' => $account->id,
+        ]);
+
+        $hub->dispatch('open-mobile-subscription-create')
+            ->assertSet('showExtraModal', true)
+            ->assertSet('name', null)
+            ->assertSet('editingId', null);
+    }
+
+    public function test_mobile_shortcut_can_create_a_transport_pass_and_blocks_viewers(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        Livewire::test(SubscriptionHub::class, ['dashboardMode' => true, 'mobileMode' => true])
+            ->dispatch('open-mobile-subscription-create')
+            ->set('transportPassMode', true)
+            ->set('transportPassName', 'Passe móvel')
+            ->set('transportPassAmount', 40)
+            ->set('transportPassStartedAt', '2026-12-01')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertDispatched('dashboard-record-created')
+            ->assertNoRedirect();
+        $this->assertDatabaseHas('subscriptions', [
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'name' => 'Passe móvel',
+        ]);
+
+        $user->workspaces()->syncWithoutDetaching([$workspace->id => ['role' => 'viewer']]);
+        $user->unsetRelation('workspaces');
+        Livewire::test(MobileQuickActions::class)->call('loadAction', 'subscription')->assertForbidden();
+        Livewire::test(SubscriptionHub::class, ['dashboardMode' => true, 'mobileMode' => true])
+            ->call('save')->assertForbidden();
+    }
+
     public function test_mobile_recent_records_refresh_after_quick_entries_without_being_clickable(): void
     {
         [$user, $workspace] = $this->signInWithWorkspace();
@@ -858,7 +923,8 @@ class DashboardQuickCreateTest extends TestCase
             ->assertDontSee('data-shortcut="bank" disabled', false)
             ->assertSeeHtml('data-shortcut="fitness" disabled')
             ->assertSeeHtml('data-shortcut="connect" disabled')
-            ->assertSeeHtml('data-shortcut="subscription" disabled')
+            ->assertSee('Registar custo recorrente')
+            ->assertDontSee('data-shortcut="subscription" disabled', false)
             ->assertSee('Indisponível no acesso móvel')
             ->assertDontSee('href="'.route('hub.banco').'"', false)
             ->assertDontSee('href="'.route('hub.fitness').'"', false)

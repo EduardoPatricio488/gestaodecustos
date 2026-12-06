@@ -122,8 +122,6 @@ class SubscriptionHub extends Component
             return;
         }
 
-        abort_if($this->mobileMode, 403);
-
         if (auth()->user()->isViewer()) {
             $this->dispatch('toast', variant: 'error', text: 'Apenas utilizadores com permissões de edição podem criar assinaturas.');
 
@@ -507,7 +505,6 @@ class SubscriptionHub extends Component
     public function save()
     {
         abort_if(auth()->user()->isViewer(), 403);
-        abort_if($this->mobileMode && ! $this->editingId, 403);
         if ($this->transportPassMode) {
             $this->saveTransportPass();
             return;
@@ -666,7 +663,7 @@ class SubscriptionHub extends Component
                 : 'Passe mensal adicionado às assinaturas.';
         }
 
-        Illuminate\Support\Facades\Cache::forget("dashboard:subscriptions-monthly:{$workspaceId}:{$user->id}");
+        \Illuminate\Support\Facades\Cache::forget("dashboard:subscriptions-monthly:{$workspaceId}:{$user->id}");
         $this->reset(['transportPassName', 'transportPassAmount', 'transportPassStartedAt', 'transportPassPaymentMethod', 'transportPassPaidByCompany', 'editingId']);
         $this->transportPassMode = false;
         $this->closeExtraModal();
