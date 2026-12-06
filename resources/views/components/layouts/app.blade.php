@@ -226,20 +226,16 @@
                 ->where('workspace_id', $workspaceId)
                 ->when($currentWs?->type === 'personal', fn ($q) => $q->where('user_id', $user->id));
 
-            $movementCount = $movementScope(\App\Models\Expense::query())->count()
-                + $movementScope(\App\Models\Income::query())
-                    ->where(fn ($q) => $q->whereNull('added_to_salary')->orWhere('added_to_salary', false))
-                    ->count()
-                + $movementScope(\App\Models\BankTransfer::query())->count()
-                + $movementScope(\App\Models\Subscription::query())->count()
-                + $movementScope(\App\Models\SubscriptionPayment::query())->count();
-
-            return [
-                'expenses'      => \App\Models\Expense::where('workspace_id', $workspaceId)
+            $countQueries = [
+                'movement_expenses' => $movementScope(\App\Models\Expense::query()),
+                'movement_incomes' => $movementScope(\App\Models\Income::query())
+                    ->where(fn ($q) => $q->whereNull('added_to_salary')->orWhere('added_to_salary', false)),
+                'movement_transfers' => $movementScope(\App\Models\BankTransfer::query()),
+                'movement_subscriptions' => $movementScope(\App\Models\Subscription::query()),
+                'movement_subscription_payments' => $movementScope(\App\Models\SubscriptionPayment::query()),
+                'expenses' => \App\Models\Expense::where('workspace_id', $workspaceId)
                     ->where('user_id', $user->id)
-                    ->where('is_company', false)
-                    ->count(),
-                'movements'     => $movementCount,
+                    ->where('is_company', false),
                 'incomes'       => \App\Models\RecurringIncome::where('workspace_id', $workspaceId)
                     ->where('user_id', $user->id)
                     ->where('source', 'emprego')
@@ -253,29 +249,43 @@
                                 $fallback->whereNull('metadata->contract_status')
                                     ->where('is_active', true);
                             });
-                    })
-                    ->count(),
-                'investments'   => \App\Models\Investment::where('workspace_id', $workspaceId)->count(),
-                'transfers'     => \App\Models\BankTransfer::where('workspace_id', $workspaceId)->count(),
-                'budget'        => \App\Models\Category::where('workspace_id', $workspaceId)->where('budget', '>', 0)->count(),
-                'anomalies'     => \App\Livewire\AnomalyHub::detectedCountForSidebar($workspaceId, $user->id),
-                'expense_forecast' => $forecastCategoryCount,
-                'subscriptions' => \App\Models\Subscription::where('workspace_id', $workspaceId)->count(),
-                'networth'      => \App\Models\BankPatrimony::where('workspace_id', $workspaceId)->count(),
-                'retirement'    => 0,
-                'inflation'     => 0,
-                'activity'      => \App\Models\ActivityLog::where('workspace_id', $workspaceId)->count(),
-                'goals'         => \App\Models\Goal::where('workspace_id', $workspaceId)->count(),
-                'debts'         => \App\Models\Debt::where('workspace_id', $workspaceId)->count(),
-                'reminders'     => \App\Models\Reminder::where('workspace_id', $workspaceId)->where('is_completed', false)->count(),
-                'members'       => $currentWs?->users()->count() ?? 0,
-                'ranking'       => $currentWs?->users()->count() ?? 0,
-                'support'       => \App\Models\SupportTicket::where('status', 'open')->count(),
-                'splits'        => \App\Models\ExpenseSplit::where('workspace_id', $workspaceId)->count(),
-                'bank_accounts' => \App\Models\BankAccount::where('workspace_id', $workspaceId)->count(),
-                'fitness'       => \App\Models\FitnessActivity::where('workspace_id', $workspaceId)->count(),
-                'imports'       => \App\Models\BankStatementImport::where('workspace_id', $workspaceId)->count(),
+                    }),
+                'investments'   => \App\Models\Investment::where('workspace_id', $workspaceId),
+                'transfers'     => \App\Models\BankTransfer::where('workspace_id', $workspaceId),
+                'budget'        => \App\Models\Category::where('workspace_id', $workspaceId)->where('budget', '>', 0),
+                'subscriptions' => \App\Models\Subscription::where('workspace_id', $workspaceId),
+                'networth'      => \App\Models\BankPatrimony::where('workspace_id', $workspaceId),
+                'activity'      => \App\Models\ActivityLog::where('workspace_id', $workspaceId),
+                'goals'         => \App\Models\Goal::where('workspace_id', $workspaceId),
+                'debts'         => \App\Models\Debt::where('workspace_id', $workspaceId),
+                'reminders'     => \App\Models\Reminder::where('workspace_id', $workspaceId)->where('is_completed', false),
+                'support'       => \App\Models\SupportTicket::where('status', 'open'),
+                'splits'        => \App\Models\ExpenseSplit::where('workspace_id', $workspaceId),
+                'bank_accounts' => \App\Models\BankAccount::where('workspace_id', $workspaceId),
+                'fitness'       => \App\Models\FitnessActivity::where('workspace_id', $workspaceId),
+                'imports'       => \App\Models\BankStatementImport::where('workspace_id', $workspaceId),
             ];
+            if ($currentWs) {
+                $countQueries['members'] = $currentWs->users()->getQuery();
+            }
+
+            $countsQuery = \Illuminate\Support\Facades\DB::query();
+            foreach ($countQueries as $name => $query) {
+                $countsQuery->selectSub($query->selectRaw('count(*)'), $name);
+            }
+            $counts = (array) $countsQuery->first();
+            $counts = array_map('intval', $counts);
+            $counts['movements'] = $counts['movement_expenses'] + $counts['movement_incomes']
+                + $counts['movement_transfers'] + $counts['movement_subscriptions']
+                + $counts['movement_subscription_payments'];
+            $counts['members'] = $counts['members'] ?? 0;
+            $counts['ranking'] = $counts['members'];
+            $counts['anomalies'] = \App\Livewire\AnomalyHub::detectedCountForSidebar($workspaceId, $user->id);
+            $counts['expense_forecast'] = $forecastCategoryCount;
+            $counts['retirement'] = 0;
+            $counts['inflation'] = 0;
+
+            return $counts;
         }
     ) : [];
     $sidebarCountsDurationMs = (int) round((microtime(true) - $sidebarCountsStartedAt) * 1000);
