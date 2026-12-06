@@ -1,3 +1,4 @@
+@php($dashboardLayoutStartedAt = microtime(true))
 <!DOCTYPE html>
 <html lang="pt">
 <head>
@@ -2113,3 +2114,12 @@ $hasStoreAccess = $hasLockInAccess;
 @include('partials.action-toast')
 </body>
 </html>
+@php
+    $dashboardLayoutDurationMs = (int) round((microtime(true) - $dashboardLayoutStartedAt) * 1000);
+    if (request()->routeIs('dashboard') && $dashboardLayoutDurationMs >= 3000) {
+        \Illuminate\Support\Facades\Log::warning('Dashboard slow stage', [
+            'stage' => 'layout_view',
+            'duration_ms' => $dashboardLayoutDurationMs,
+        ]);
+    }
+@endphp
