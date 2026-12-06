@@ -59,7 +59,7 @@
             if (getComputedStyle(dialog).position === 'static') dialog.style.position = 'relative';
             dialog.prepend(button);
         } else {
-            button.classList.add('finance-pro-modal-close');
+            if (!button.classList.contains('finance-pro-modal-close')) button.classList.add('finance-pro-modal-close');
             if (!button.getAttribute('aria-label')) button.setAttribute('aria-label', 'Fechar');
         }
     };
@@ -100,7 +100,16 @@
         else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }, true);
 
-    const observer = new MutationObserver(() => requestAnimationFrame(sync));
+    let syncScheduled = false;
+    const scheduleSync = () => {
+        if (syncScheduled) return;
+        syncScheduled = true;
+        requestAnimationFrame(() => {
+            syncScheduled = false;
+            sync();
+        });
+    };
+    const observer = new MutationObserver(scheduleSync);
     const start = () => {
         observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'open', 'aria-hidden'] });
         sync();
