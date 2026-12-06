@@ -35,12 +35,41 @@ use App\Services\Investments\AforroNetSeriesEUpdater;
 use App\Services\SalaryPaymentAutomationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Defer\DeferredCallbackCollection;
 use Livewire\Livewire;
 use Tests\TestCase;
 
 class DashboardQuickCreateTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_dashboard_checks_notifications_after_rendering(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $category = $this->createCategory($user, $workspace, 'Teste');
+        Subscription::create([
+            'user_id' => $user->id,
+            'workspace_id' => $workspace->id,
+            'category_id' => $category->id,
+            'name' => 'Assinatura teste',
+            'amount' => 10,
+            'billing_day' => now()->day,
+            'cycle' => 'monthly',
+            'is_active' => true,
+        ]);
+
+        Livewire::test(Dashboard::class);
+        $this->assertDatabaseMissing('app_notifications', [
+            'user_id' => $user->id,
+            'title' => 'Pagamento Hoje: Assinatura teste',
+        ]);
+
+        app(DeferredCallbackCollection::class)->invoke();
+        $this->assertDatabaseHas('app_notifications', [
+            'user_id' => $user->id,
+            'title' => 'Pagamento Hoje: Assinatura teste',
+        ]);
+    }
 
     public function test_dashboard_quick_create_opens_subscription_modal_without_navigation(): void
     {

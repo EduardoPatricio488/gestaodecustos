@@ -307,7 +307,6 @@ class Dashboard extends Component
 
     public function mount()
     {
-        $notificationStartedAt = microtime(true);
         $user = Auth::user();
         if (request()->query('checkout') === 'success') {
             $user->refresh();
@@ -336,12 +335,15 @@ class Dashboard extends Component
         }
 
         $this->privacyMode = session('privacy_mode', false);
-        Cache::flexible("dashboard:notifications-checked:{$user->id}:".now()->toDateString(), [3600, 86400], function () use ($user) {
-            NotificationService::checkAll($user);
+        defer(function () use ($user) {
+            $notificationStartedAt = microtime(true);
+            Cache::flexible("dashboard:notifications-checked:{$user->id}:".now()->toDateString(), [3600, 86400], function () use ($user) {
+                NotificationService::checkAll($user);
 
-            return true;
+                return true;
+            });
+            $this->logSlowDashboardStage('deferred_notifications', $notificationStartedAt);
         });
-        $this->logSlowDashboardStage('initialization_and_notifications', $notificationStartedAt);
 
         if (in_array($user->role, ['admin', 'moderator', 'analyst']) && $user->email_verified_at && ! session()->has('admin_impersonation')) {
             return redirect()->route('admin.dashboard');
