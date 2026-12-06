@@ -22,9 +22,11 @@ use App\Livewire\Hub\RemindersHub;
 use App\Models\Category;
 use App\Models\BankAccount;
 use App\Models\BankTransfer;
+use App\Models\CalendarVacation;
 use App\Models\DailyMealAllowance;
 use App\Models\Debt;
 use App\Models\Expense;
+use App\Models\FitnessActivity;
 use App\Models\Goal;
 use App\Models\Income;
 use App\Models\Investment;
@@ -1024,17 +1026,149 @@ class DashboardQuickCreateTest extends TestCase
             'metadata' => json_encode(['payment_source' => 'meal_card']),
         ]);
 
-        $summary = Livewire::test(MobileAccountSummary::class)->call('loadSummary')
+        $component = Livewire::test(MobileAccountSummary::class)->call('loadSummary')
             ->assertSee('Saldo bancário')
             ->assertSee('365,00 EUR')
             ->assertSee('42,00 USD')
             ->assertSee('Cartão-refeição')
             ->assertSee('130,00 €')
-            ->assertSee('não é consultado junto do emissor do cartão')
-            ->viewData('summary');
+            ->assertSee('não é consultado junto do emissor do cartão');
+        $summary = $component->viewData('summary');
         $this->assertSame(365.0, $summary['bank_totals']['EUR']);
         $this->assertSame(42.0, $summary['bank_totals']['USD']);
         $this->assertSame(130.0, $summary['meal_card_balance']);
+        $paymentCount = SalaryPayment::count();
+        $accountBalance = $account->fresh()->balance;
+        $component->call('openDetails', 'meal_history')->assertSee('Histórico do cartão-refeição');
+        $mealRows = $component->viewData('detailsData')['records'];
+        $this->assertCount(4, $mealRows);
+        $this->assertSame(3, $mealRows->where('type', 'salary_payment')->count());
+        $this->assertSame(1, $mealRows->where('type', 'expense')->count());
+        $this->assertTrue($mealRows->where('type', 'salary_payment')->every(fn ($row) => ! $row['editable']));
+        $component->call('openReadOnlyRecord', 'salary_payment', $mealRows->firstWhere('type', 'salary_payment')['id'])
+            ->assertSee('Detalhes do registo')->assertSee('Alimentação:')->call('closeReadOnlyRecord');
+        $component->call('openDetails', 'bank_history')->assertSee('Histórico bancário');
+        $bankRows = $component->viewData('detailsData')['records'];
+        $this->assertCount(2, $bankRows);
+        $this->assertEqualsCanonicalizing(['Receita', 'Despesa bancária'], $bankRows->pluck('label')->all());
+        $this->assertSame($paymentCount, SalaryPayment::count());
+        $this->assertSame($accountBalance, $account->fresh()->balance);
+    }
+
+    public function test_mobile_summary_cards_open_related_lists(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $category = $this->createCategory($user, $workspace, 'Categoria pessoal');
+        CalendarVacation::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id,
+            'start_date' => '2026-12-24', 'end_date' => '2026-12-24', 'notes' => 'Dia de folga',
+        ]);
+        FitnessActivity::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id,
+            'type' => 'corrida', 'activity_date' => '2026-12-01', 'duration_minutes' => 30,
+        ]);
+        RecurringIncome::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id,
+            'description' => 'Contrato ativo', 'amount' => 800, 'day_of_month' => 5,
+            'is_active' => true, 'source' => 'emprego', 'frequency' => 'mensal',
+        ]);
+
+        $component = Livewire::test(MobileAccountSummary::class)->call('loadSummary');
+        foreach (['bank_history', 'meal_history', 'income', 'expense', 'recurring', 'investment', 'goal', 'debt_owe', 'debt_owed', 'subscription_personal', 'subscription_company', 'reminder', 'category', 'vacation', 'activity'] as $type) {
+            $component->assertSee("wire:click=\"openDetails('{$type}')\"", false);
+        }
+        $component->call('openDetails', 'category');
+        $this->assertTrue($component->viewData('detailsData')['records']->contains('id', $category->id));
+        $component->call('openReadOnlyRecord', 'category', $category->id)
+            ->assertSee('Detalhes do registo')->assertSee('Apenas consulta')
+            ->call('closeReadOnlyRecord')->assertSee('Categorias');
+        $component->call('openDetails', 'vacation')->assertSee('Dia de folga');
+        $component->call('openReadOnlyRecord', 'vacation', $component->viewData('detailsData')['records']->first()['id'])
+            ->assertSee('24/12/2026')->call('closeReadOnlyRecord');
+        $component->call('openDetails', 'activity')->assertSee('Corrida')->assertSee('30 min');
+        $component->call('openReadOnlyRecord', 'activity', $component->viewData('detailsData')['records']->first()['id'])
+            ->assertSee('Duração: 30 min')->call('closeReadOnlyRecord');
+        $component->call('openDetails', 'recurring');
+        $this->assertSame('contract', $component->viewData('detailsData')['records']->first()['type']);
+        $this->assertTrue($component->viewData('detailsData')['records']->first()['editable']);
+    }
+
+    public function test_mobile_bank_history_only_shows_completed_movements_for_included_accounts(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-10 12:00:00'));
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $workspace->update(['type' => 'personal']);
+        $user->unsetRelation('currentWorkspace');
+        $included = BankAccount::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'name' => 'Incluída',
+            'type' => 'corrente', 'currency' => 'EUR', 'include_in_total' => true,
+        ]);
+        $excluded = BankAccount::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'name' => 'Excluída',
+            'type' => 'corrente', 'currency' => 'EUR', 'include_in_total' => false,
+        ]);
+        foreach ([
+            ['Transferência válida', 'completed', '2026-12-09'],
+            ['Transferência futura', 'completed', '2026-12-11'],
+            ['Transferência pendente', 'pending', '2026-12-09'],
+        ] as [$description, $status, $date]) {
+            BankTransfer::create([
+                'workspace_id' => $workspace->id, 'user_id' => $user->id, 'from_account_id' => $included->id,
+                'to_account_id' => $excluded->id, 'amount' => 15, 'description' => $description,
+                'status' => $status, 'transferred_at' => $date,
+            ]);
+        }
+        SalaryPayment::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $included->id,
+            'payment_month' => 12, 'payment_year' => 2026, 'net_received' => 800,
+            'status' => 'paid', 'paid_at' => '2026-12-09',
+        ]);
+        $other = User::factory()->create(['current_workspace_id' => $workspace->id]);
+        SalaryPayment::create([
+            'workspace_id' => $workspace->id, 'user_id' => $other->id, 'bank_account_id' => $included->id,
+            'contract_description' => 'Contrato de outra pessoa',
+            'payment_month' => 12, 'payment_year' => 2026, 'net_received' => 999,
+            'status' => 'paid', 'paid_at' => '2026-12-09',
+        ]);
+        $component = Livewire::test(MobileAccountSummary::class)->call('loadSummary')->call('openDetails', 'bank_history');
+        $rows = $component->viewData('detailsData')['records'];
+        $this->assertCount(2, $rows);
+        $this->assertSame(1, $rows->where('type', 'transfer')->count());
+        $this->assertStringContainsString('Lançamento no saldo não confirmado', $rows->firstWhere('type', 'salary_payment')['detail']);
+        $this->assertFalse($rows->firstWhere('type', 'salary_payment')['editable']);
+        $component->assertDontSee('Transferência futura')->assertDontSee('Transferência pendente')->assertDontSee('Contrato de outra pessoa');
+    }
+
+    public function test_mobile_bank_history_paginates_combined_movements(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-10 12:00:00'));
+        \Illuminate\Support\Facades\Queue::fake();
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $account = BankAccount::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'name' => 'Conta',
+            'type' => 'corrente', 'currency' => 'EUR', 'include_in_total' => true,
+        ]);
+        for ($i = 1; $i <= 22; $i++) {
+            Income::create([
+                'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+                'description' => 'Receita '.$i, 'amount' => 1, 'received_at' => '2026-12-08',
+            ]);
+        }
+        Expense::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+            'description' => 'Despesa recente', 'amount' => 1, 'spent_at' => '2026-12-09',
+        ]);
+        $component = Livewire::test(MobileAccountSummary::class)->call('loadSummary')->call('openDetails', 'bank_history');
+        $firstPage = $component->viewData('detailsData');
+        $this->assertCount(20, $firstPage['records']);
+        $this->assertTrue($firstPage['has_more']);
+        $this->assertSame('Despesa recente', $firstPage['records']->first()['label']);
+        $component->call('changeDetailsPage', 1);
+        $secondPage = $component->viewData('detailsData');
+        $this->assertCount(3, $secondPage['records']);
+        $this->assertFalse($secondPage['has_more']);
+        $keys = fn ($records) => $records->map(fn ($row) => $row['type'].'-'.$row['id']);
+        $this->assertEmpty($keys($firstPage['records'])->intersect($keys($secondPage['records'])));
     }
 
     public function test_mobile_summary_opens_and_updates_bank_account_and_contract(): void
@@ -1174,6 +1308,27 @@ class DashboardQuickCreateTest extends TestCase
         Livewire::test(DebtHub::class, ['mobileMode' => true])->call('openMobileDebt', $debt->id)->assertForbidden();
     }
 
+    public function test_mobile_summary_subscription_lists_match_their_totals(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $category = $this->createCategory($user, $workspace, 'Assinaturas');
+        foreach ([
+            ['name' => 'Pessoal ativa', 'paid_by_company' => false, 'status' => 'active'],
+            ['name' => 'Empresa ativa', 'paid_by_company' => true, 'status' => 'active'],
+            ['name' => 'Pessoal pausada', 'paid_by_company' => false, 'status' => 'paused'],
+        ] as $subscription) {
+            Subscription::create($subscription + [
+                'workspace_id' => $workspace->id, 'user_id' => $user->id,
+                'category_id' => $category->id, 'amount' => 10, 'billing_day' => 1, 'cycle' => 'monthly',
+            ]);
+        }
+        Livewire::test(MobileAccountSummary::class)->call('loadSummary')
+            ->call('openDetails', 'subscription_personal')->assertSee('Pessoal ativa')
+            ->assertDontSee('Empresa ativa')->assertDontSee('Pessoal pausada')
+            ->call('openDetails', 'subscription_company')->assertSee('Empresa ativa')
+            ->assertDontSee('Pessoal ativa')->assertDontSee('Pessoal pausada');
+    }
+
     public function test_mobile_summary_editors_reject_foreign_records_and_viewers(): void
     {
         [$user, $workspace] = $this->signInWithWorkspace();
@@ -1191,6 +1346,14 @@ class DashboardQuickCreateTest extends TestCase
         $user->workspaces()->syncWithoutDetaching([$workspace->id => ['role' => 'viewer']]);
         Livewire::test(BancoHub::class, ['mobileMode' => true])
             ->call('openMobileAccount', $ownAccount->id)->assertForbidden();
+        Livewire::test(MobileAccountSummary::class)->call('loadSummary')
+            ->assertSee('Consultar conta Minha conta')
+            ->call('openReadOnlyRecord', 'bank_account', $ownAccount->id)
+            ->assertSee('Saldo registado: 100,00 EUR')
+            ->assertSee('Apenas consulta')
+            ->call('closeReadOnlyRecord')->assertSet('details', null);
+        Livewire::test(MobileAccountSummary::class)->call('loadSummary')
+            ->call('openReadOnlyRecord', 'bank_account', $foreignAccount->id)->assertNotFound();
     }
 
     public function test_mobile_mode_accepts_a_real_livewire_update(): void

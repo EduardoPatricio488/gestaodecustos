@@ -49,6 +49,32 @@
         .mobile-page dialog::backdrop { background: rgb(0 0 0 / .58); }
         .mobile-page:has(dialog[open]) { overflow: hidden; }
 
+        .mobile-page {
+            background-image: radial-gradient(ellipse at 12% 0%, rgb(167 243 208 / .24), transparent 32rem);
+            background-attachment: fixed;
+        }
+
+        .dark .mobile-page {
+            background-image: radial-gradient(ellipse at 12% 0%, rgb(6 78 59 / .24), transparent 32rem);
+        }
+
+        .mobile-hero {
+            background: linear-gradient(120deg, #072c26 0%, #0b4537 54%, #102b30 100%);
+            box-shadow: 0 16px 36px -22px rgb(6 78 59 / .7);
+        }
+
+        .mobile-hero-decoration {
+            background: radial-gradient(circle at 85% 20%, rgb(110 231 183 / .22), transparent 45%);
+        }
+
+        .mobile-shortcut {
+            box-shadow: 0 4px 18px -12px rgb(15 23 42 / .3);
+        }
+
+        .mobile-shortcut:not(:disabled):hover {
+            box-shadow: 0 12px 25px -16px rgb(5 150 105 / .5);
+        }
+
         @media (max-width: 40rem) {
             .mobile-page :is(input:not([type=checkbox], [type=radio], [type=file]), select, textarea) {
                 font-size: 1rem;
@@ -92,25 +118,34 @@
             $visibleShortcuts->put('_divider', ['order' => $dividerOrder]);
             $visibleShortcuts = $visibleShortcuts->sortBy('order');
         }
-        $cardClass = 'flex min-h-24 min-w-0 flex-col items-start gap-2 rounded-2xl border border-zinc-200 bg-white p-3 text-left shadow-sm transition active:scale-[.98] hover:border-emerald-500 dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-center sm:gap-3 sm:p-4';
+        $cardClass = 'mobile-shortcut group relative flex min-h-36 min-w-0 flex-col items-start rounded-3xl border border-zinc-200/80 bg-white p-4 text-left transition duration-200 enabled:active:scale-[.98] enabled:hover:border-emerald-400 dark:border-zinc-800 dark:bg-zinc-900 sm:min-h-32';
     @endphp
 
     <main class="mobile-main mx-auto w-full max-w-2xl space-y-5" x-data="{ tab: 'quick' }">
-        <header class="relative flex min-w-0 items-center justify-between gap-3 rounded-3xl bg-zinc-950 px-4 py-4 text-white dark:border dark:border-zinc-800 sm:px-6">
-            <div class="min-w-0">
-                <p class="text-sm font-semibold text-emerald-300">{{ config('app.name', 'Finance Pro AI') }}</p>
-                <h1 class="mt-1 text-2xl font-bold tracking-tight">Registo rápido</h1>
+        <header class="mobile-hero relative flex min-w-0 items-start justify-between gap-3 rounded-[1.75rem] border border-emerald-700/40 px-5 py-5 text-white sm:px-6 sm:py-6">
+            <div class="mobile-hero-decoration pointer-events-none absolute inset-0 rounded-[inherit]" aria-hidden="true"></div>
+            <div class="relative min-w-0">
+                <p class="inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-100">
+                    <span class="size-1.5 shrink-0 rounded-full bg-emerald-300"></span>
+                    <span class="truncate">{{ config('app.name', 'Finance Pro AI') }}</span>
+                </p>
+                <h1 class="mt-4 text-2xl font-black tracking-tight sm:text-3xl">Registo rápido</h1>
+                <p class="mt-1 max-w-xs text-sm leading-relaxed text-emerald-50/80">As tuas finanças, sempre à mão.</p>
+                <p class="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
+                    <flux:icon name="sparkles" class="size-4" /> O teu espaço financeiro
+                </p>
             </div>
             <div
+                class="relative shrink-0"
                 x-data="{ open: false, dark: document.documentElement.classList.contains('dark') }"
                 x-on:finance-pro-theme-changed.window="dark = $event.detail.dark"
                 x-on:click.outside="open = false"
                 x-on:keydown.escape.stop="if (open) { open = false; $refs.account.focus() }"
             >
-                <button type="button" x-ref="account" x-on:click="open = !open" x-bind:aria-expanded="open" aria-controls="mobile-account" aria-label="Conta e apresentação" class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-white/10 hover:bg-white/20">
+                <button type="button" x-ref="account" x-on:click="open = !open" x-bind:aria-expanded="open" aria-controls="mobile-account" aria-label="Conta e apresentação" class="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 transition hover:bg-white/20 active:scale-95">
                     <flux:icon name="user-circle" class="size-6" />
                 </button>
-                <div id="mobile-account" x-cloak x-show="open" class="absolute inset-x-3 top-full z-50 mt-2 rounded-2xl border border-zinc-200 bg-white p-2 text-zinc-900 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 dark:text-white sm:left-auto sm:right-4 sm:w-64">
+                <div id="mobile-account" x-cloak x-show="open" class="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2.5rem)] rounded-2xl border border-zinc-200 bg-white p-2 text-zinc-900 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
                     <p class="break-words px-3 py-2 text-sm font-semibold">{{ $user->name }}</p>
                     <button type="button" x-on:click="window.FinanceProTheme.toggleTheme()" class="min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800" x-text="dark ? 'Mudar para tema claro' : 'Mudar para tema escuro'"></button>
                     <form method="POST" action="{{ route('device.mode') }}">
@@ -126,22 +161,26 @@
             </div>
         </header>
 
-        <nav class="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-200 p-1 dark:bg-zinc-800" aria-label="Navegação móvel">
-            <button type="button" x-on:click="tab = 'quick'" x-bind:aria-current="tab === 'quick' ? 'page' : null" x-bind:class="tab === 'quick' ? 'bg-white shadow-sm dark:bg-zinc-700' : ''" class="min-h-11 rounded-xl px-3 py-2 text-sm font-bold">Registo rápido</button>
-            <button type="button" x-on:click="tab = 'summary'; $dispatch('mobile-summary-requested')" x-bind:aria-current="tab === 'summary' ? 'page' : null" x-bind:class="tab === 'summary' ? 'bg-white shadow-sm dark:bg-zinc-700' : ''" class="min-h-11 rounded-xl px-3 py-2 text-sm font-bold">Resumo da conta</button>
+        <nav class="grid grid-cols-2 gap-1 rounded-2xl border border-zinc-200/70 bg-white/75 p-1 shadow-sm dark:border-zinc-800 dark:bg-zinc-900" aria-label="Navegação móvel">
+            <button type="button" x-on:click="tab = 'quick'" x-bind:aria-current="tab === 'quick' ? 'page' : null" x-bind:class="tab === 'quick' ? 'bg-emerald-700 text-white shadow-sm dark:bg-emerald-600' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'" class="flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm"><flux:icon name="bolt" class="size-4 shrink-0" /> Registo rápido</button>
+            <button type="button" x-on:click="tab = 'summary'; $dispatch('mobile-summary-requested')" x-bind:aria-current="tab === 'summary' ? 'page' : null" x-bind:class="tab === 'summary' ? 'bg-emerald-700 text-white shadow-sm dark:bg-emerald-600' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'" class="flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm"><flux:icon name="chart-bar-square" class="size-4 shrink-0" /> Resumo da conta</button>
         </nav>
 
         <div x-show="tab === 'quick'" class="space-y-5">
-        <section class="space-y-2" aria-labelledby="mobile-shortcuts-title">
-            <div class="flex flex-wrap items-center justify-between gap-1">
-                <h2 id="mobile-shortcuts-title" class="text-lg font-bold">Atalhos</h2>
+        <section class="space-y-3" aria-labelledby="mobile-shortcuts-title">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-400">Começa aqui</p>
+                    <h2 id="mobile-shortcuts-title" class="mt-0.5 text-xl font-black tracking-tight">Atalhos</h2>
+                    <p class="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">O que precisas, a um toque.</p>
+                </div>
                 <livewire:mobile-shortcut-settings />
             </div>
 
             <div class="grid grid-cols-2 gap-2 sm:gap-3" x-data>
                 @forelse($visibleShortcuts as $key => $shortcut)
                     @if($key === '_divider')
-                        <hr class="col-span-2 my-1 border-zinc-200 dark:border-zinc-800">
+                        <hr class="col-span-2 my-2 border-zinc-200 dark:border-zinc-800">
                         @continue
                     @endif
                     @php($detail = $shortcutDetails[$key])
@@ -161,12 +200,17 @@
                             class="{{ $cardClass }}"
                         >
                     @endif
-                        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl {{ $detail['color'] }}" aria-hidden="true">
-                            <flux:icon :name="$detail['icon']" class="size-5" />
+                        <span class="flex w-full items-start justify-between gap-2" aria-hidden="true">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl {{ $detail['color'] }}">
+                                <flux:icon :name="$detail['icon']" class="size-5" />
+                            </span>
+                            @unless(in_array($key, $disabledShortcuts, true))
+                                <flux:icon name="arrow-up-right" class="size-4 text-zinc-400 transition group-hover:-translate-y-0.5 group-hover:translate-x-0.5 dark:text-zinc-500" />
+                            @endunless
                         </span>
-                        <span class="min-w-0 break-words">
+                        <span class="mt-4 min-w-0 break-words">
                             <span class="block text-sm font-bold leading-snug">{{ $shortcut['label'] }}</span>
-                            <span class="mt-0.5 block text-xs leading-snug text-zinc-600 dark:text-zinc-300">{{ in_array($key, $disabledShortcuts, true) ? 'Indisponível no acesso móvel' : $detail['detail'] }}</span>
+                            <span class="mt-1 block text-xs leading-snug text-zinc-600 dark:text-zinc-400">{{ in_array($key, $disabledShortcuts, true) ? 'Indisponível no acesso móvel' : $detail['detail'] }}</span>
                         </span>
                     @if(isset($detail['route']) && ! in_array($key, $disabledShortcuts, true))
                         </a>

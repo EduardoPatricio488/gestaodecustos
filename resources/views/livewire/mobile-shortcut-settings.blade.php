@@ -1,5 +1,5 @@
 <div>
-    <button type="button" wire:click="openSettings" wire:loading.attr="disabled" wire:target="openSettings" aria-haspopup="dialog" class="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 dark:text-emerald-300 dark:hover:bg-emerald-950">
+    <button type="button" wire:click="openSettings" wire:loading.attr="disabled" wire:target="openSettings" aria-haspopup="dialog" class="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-emerald-200 bg-white px-3 text-sm font-bold text-emerald-800 shadow-sm transition hover:border-emerald-400 hover:bg-emerald-50 active:scale-[.98] disabled:opacity-60 dark:border-emerald-900 dark:bg-zinc-900 dark:text-emerald-300 dark:hover:bg-emerald-950">
         <flux:icon name="adjustments-horizontal" class="size-4" />
         <span wire:loading.remove wire:target="openSettings">Personalizar</span>
         <span wire:loading wire:target="openSettings">A abrir…</span>

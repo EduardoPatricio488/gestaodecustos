@@ -1,13 +1,13 @@
 <div class="space-y-4">
     @if($this->records->isNotEmpty())
-        <section class="relative overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-white via-white to-emerald-50/70 p-4 shadow-sm dark:border-emerald-900/50 dark:from-zinc-900 dark:via-zinc-900 dark:to-emerald-950/30 sm:p-5">
+        <section class="relative overflow-hidden rounded-3xl border border-emerald-100 bg-gradient-to-br from-white via-white to-emerald-50/70 p-5 shadow-sm dark:border-emerald-900/50 dark:from-zinc-900 dark:via-zinc-900 dark:to-emerald-950/30">
             <div class="pointer-events-none absolute -right-10 -top-12 size-36 rounded-full bg-emerald-200/20 blur-2xl dark:bg-emerald-400/10"></div>
 
             <div class="relative mb-4 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
-                    <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-xl text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300" aria-hidden="true">↻</span>
+                    <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300" aria-hidden="true"><flux:icon name="clock" class="size-5" /></span>
                     <div>
-                        <h2 class="text-base font-black text-zinc-900 dark:text-white">Registos recentes</h2>
+                        <h2 class="text-base font-black tracking-tight text-zinc-900 dark:text-white">Registos recentes</h2>
                         <p class="mt-0.5 text-xs text-zinc-500">Tudo o que adicionaste nas últimas 48 horas.</p>
                     </div>
                 </div>
@@ -27,7 +27,7 @@
                         $remainingPercent = max(0, min(100, (1 - ($ageSeconds / 172800)) * 100));
                         $isNew = $ageSeconds < 3600;
                     @endphp
-                    <div wire:key="recent-record-{{ $record['id'] }}" class="flex w-full items-center gap-3 rounded-2xl border border-zinc-100 bg-white/70 p-3 text-left shadow-sm dark:border-zinc-800 dark:bg-zinc-950/50">
+                    <div wire:key="recent-record-{{ $record['id'] }}" class="flex w-full items-center gap-3 rounded-2xl border border-zinc-100 bg-white/90 p-3 text-left shadow-sm dark:border-zinc-800 dark:bg-zinc-950/50">
                         <div @class([
                             'flex size-11 shrink-0 items-center justify-center rounded-2xl text-lg font-black',
                             'bg-rose-50 text-rose-600 dark:bg-rose-950/70 dark:text-rose-300' => $record['tone'] === 'rose',
@@ -63,9 +63,14 @@
             <p class="mt-3 text-center text-[10px] text-zinc-400">A barra indica o tempo que falta até o registo sair desta lista.</p>
         </section>
     @else
-        <section class="rounded-3xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-5" aria-labelledby="mobile-recent-records-title">
-            <h2 id="mobile-recent-records-title" class="text-base font-black text-zinc-900 dark:text-white">Registos recentes</h2>
-            <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">Sem registos recentes nas últimas 48 horas.</p>
+        <section class="rounded-3xl border border-zinc-200/80 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby="mobile-recent-records-title">
+            <div class="flex items-start gap-3">
+                <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400" aria-hidden="true"><flux:icon name="clock" class="size-5" /></span>
+                <div>
+                    <h2 id="mobile-recent-records-title" class="text-base font-black tracking-tight text-zinc-900 dark:text-white">Registos recentes</h2>
+                    <p class="mt-1 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">Sem registos recentes nas últimas 48 horas.</p>
+                </div>
+            </div>
         </section>
     @endif
 </div>
