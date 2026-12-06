@@ -259,13 +259,13 @@
                         @if(!empty($news['summary']))
                             <span class="text-zinc-400 normal-case tracking-normal font-medium">— {{ $news['summary'] }}</span>
                         @endif
-                        @else
-                            <span class="mono-empty italic uppercase">A obter notícias recentes de Portugal e do mundo...</span>
-                        @endif
                         <span class="text-[10px] text-zinc-500 font-semibold">{{ $news['source'] }} · {{ $news['published_label'] }}</span>
                         <span class="mono-separator">/</span>
                     </div>
                 @endforeach
+            @endif
+            @else
+                <span class="mono-empty italic uppercase">A obter notícias recentes de Portugal e do mundo...</span>
             @endif
         </div>
     </div>

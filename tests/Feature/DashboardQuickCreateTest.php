@@ -20,6 +20,7 @@ use App\Models\Category;
 use App\Models\BankAccount;
 use App\Models\BankTransfer;
 use App\Models\DailyMealAllowance;
+use App\Models\Debt;
 use App\Models\Expense;
 use App\Models\Goal;
 use App\Models\Income;
@@ -43,6 +44,64 @@ use Tests\TestCase;
 class DashboardQuickCreateTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_dashboard_loads_news_after_initial_render(): void
+    {
+        $this->signInWithWorkspace();
+        $published = now()->toRfc2822String();
+        Http::fake(['news.google.com/*' => Http::response(
+            "<rss><channel><item><title>Notícia de teste</title><link>https://example.test/news</link><pubDate>{$published}</pubDate></item></channel></rss>"
+        )]);
+
+        $dashboard = Livewire::test(Dashboard::class)
+            ->assertSee('A obter notícias recentes')
+            ->assertDontSee('Notícia de teste');
+        Http::assertNothingSent();
+
+        $dashboard->call('loadNews')->assertSee('Notícia de teste');
+        Http::assertSentCount(2);
+    }
+
+    public function test_account_overview_aggregates_preserve_counts_and_totals(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $category = $this->createCategory($user, $workspace, 'Teste');
+        Expense::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'category_id' => $category->id,
+            'description' => 'Despesa', 'amount' => 15, 'spent_at' => today(),
+        ]);
+        Income::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'description' => 'Receita', 'amount' => 40, 'currency' => 'EUR',
+            'received_at' => today(), 'type' => 'Extra', 'source' => 'outro', 'frequency' => 'pontual',
+        ]);
+        Goal::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'name' => 'Objetivo', 'target_amount' => 500, 'current_amount' => 100,
+        ]);
+        foreach ([['owe', 20, false], ['owed', 30, false], ['owe', 90, true]] as [$type, $amount, $paid]) {
+            Debt::create([
+                'user_id' => $user->id, 'workspace_id' => $workspace->id,
+                'person_name' => 'Pessoa', 'type' => $type, 'amount' => $amount, 'is_paid' => $paid,
+            ]);
+        }
+        foreach ([false, true] as $completed) {
+            Reminder::create([
+                'user_id' => $user->id, 'workspace_id' => $workspace->id, 'title' => 'Lembrete',
+                'remind_at' => now()->addDay(), 'priority' => 'medium', 'frequency' => 'once',
+                'category' => 'personal', 'is_completed' => $completed,
+            ]);
+        }
+
+        Livewire::test(Dashboard::class)->assertViewHas('accountOverview', function ($overview) {
+            return $overview['income_count'] === 1 && $overview['income_total'] === 40.0
+                && $overview['expense_count'] === 1 && $overview['expense_total'] === 15.0
+                && $overview['goal_count'] === 1 && $overview['goal_target'] === 500.0 && $overview['goal_saved'] === 100.0
+                && $overview['debt_count'] === 2 && $overview['debt_pay'] === 20.0 && $overview['debt_receive'] === 30.0
+                && $overview['reminder_open'] === 1 && $overview['reminder_done'] === 1
+                && $overview['activity_count'] === 0 && $overview['activity_km'] === 0.0;
+        });
+    }
 
     public function test_dashboard_sidebar_counts_remain_correct_when_loaded_together(): void
     {
