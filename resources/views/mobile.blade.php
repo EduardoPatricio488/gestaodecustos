@@ -59,12 +59,24 @@
         }
 
         .mobile-hero {
-            background: linear-gradient(120deg, #072c26 0%, #0b4537 54%, #102b30 100%);
-            box-shadow: 0 16px 36px -22px rgb(6 78 59 / .7);
+            background: linear-gradient(125deg, #062a25 0%, #0b493a 55%, #123a3b 100%);
+            box-shadow: 0 20px 38px -22px rgb(6 78 59 / .75);
         }
 
         .mobile-hero-decoration {
-            background: radial-gradient(circle at 85% 20%, rgb(110 231 183 / .22), transparent 45%);
+            background: radial-gradient(circle at 90% 5%, rgb(110 231 183 / .25), transparent 48%);
+        }
+
+        .mobile-hero-decoration::after {
+            content: '';
+            position: absolute;
+            right: -3rem;
+            bottom: -7rem;
+            width: 15rem;
+            height: 15rem;
+            border: 1px solid rgb(167 243 208 / .12);
+            border-radius: 50%;
+            box-shadow: 0 0 0 2rem rgb(167 243 208 / .035), 0 0 0 4rem rgb(167 243 208 / .025);
         }
 
         .mobile-shortcut {
@@ -122,41 +134,48 @@
     @endphp
 
     <main class="mobile-main mx-auto w-full max-w-2xl space-y-5" x-data="{ tab: 'quick' }">
-        <header class="mobile-hero relative flex min-w-0 items-start justify-between gap-3 rounded-[1.75rem] border border-emerald-700/40 px-5 py-5 text-white sm:px-6 sm:py-6">
-            <div class="mobile-hero-decoration pointer-events-none absolute inset-0 rounded-[inherit]" aria-hidden="true"></div>
-            <div class="relative min-w-0">
-                <p class="inline-flex max-w-full items-center gap-2 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-100">
-                    <span class="size-1.5 shrink-0 rounded-full bg-emerald-300"></span>
+        <header class="mobile-hero relative min-w-0 rounded-[1.75rem] border border-emerald-700/40 p-5 text-white sm:p-6">
+            <div class="mobile-hero-decoration pointer-events-none absolute inset-0 overflow-hidden rounded-[inherit]" aria-hidden="true"></div>
+            <div class="relative flex items-center justify-between gap-3">
+                <p class="inline-flex min-w-0 items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-100">
+                    <flux:icon name="sparkles" class="size-3.5 shrink-0 text-emerald-300" />
                     <span class="truncate">{{ config('app.name', 'Finance Pro AI') }}</span>
                 </p>
-                <h1 x-text="tab === 'summary' ? 'Resumo da conta' : 'Registo rápido'" class="mt-4 text-2xl font-black tracking-tight sm:text-3xl">Registo rápido</h1>
-                <p x-text="tab === 'summary' ? 'O essencial das tuas finanças, num só lugar.' : 'As tuas finanças, sempre à mão.'" class="mt-1 max-w-xs text-sm leading-relaxed text-emerald-50/80">As tuas finanças, sempre à mão.</p>
-                <p class="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-200">
-                    <flux:icon name="sparkles" class="size-4" /> O teu espaço financeiro
-                </p>
+                <div
+                    class="relative shrink-0"
+                    x-data="{ open: false, dark: document.documentElement.classList.contains('dark') }"
+                    x-on:finance-pro-theme-changed.window="dark = $event.detail.dark"
+                    x-on:click.outside="open = false"
+                    x-on:keydown.escape.stop="if (open) { open = false; $refs.account.focus() }"
+                >
+                    <button type="button" x-ref="account" x-on:click="open = !open" x-bind:aria-expanded="open" aria-controls="mobile-account" aria-label="Conta e apresentação" class="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/10 transition hover:bg-white/20 active:scale-95">
+                        <flux:icon name="user-circle" class="size-6" />
+                    </button>
+                    <div id="mobile-account" x-cloak x-show="open" class="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2.5rem)] rounded-2xl border border-zinc-200 bg-white p-2 text-zinc-900 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
+                        <p class="break-words px-3 py-2 text-sm font-semibold">{{ $user->name }}</p>
+                        <button type="button" x-on:click="window.FinanceProTheme.toggleTheme()" class="min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800" x-text="dark ? 'Mudar para tema claro' : 'Mudar para tema escuro'"></button>
+                        <form method="POST" action="{{ route('device.mode') }}">
+                            @csrf
+                            <input type="hidden" name="mode" value="full">
+                            <button type="submit" class="min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800">Entrar no site completo</button>
+                        </form>
+                        <form method="POST" action="{{ route('logout') }}" onsubmit="return confirm('Tens a certeza de que pretendes terminar a sessão?')">
+                            @csrf
+                            <button type="submit" class="min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">Terminar sessão</button>
+                        </form>
+                    </div>
+                </div>
             </div>
-            <div
-                class="relative shrink-0"
-                x-data="{ open: false, dark: document.documentElement.classList.contains('dark') }"
-                x-on:finance-pro-theme-changed.window="dark = $event.detail.dark"
-                x-on:click.outside="open = false"
-                x-on:keydown.escape.stop="if (open) { open = false; $refs.account.focus() }"
-            >
-                <button type="button" x-ref="account" x-on:click="open = !open" x-bind:aria-expanded="open" aria-controls="mobile-account" aria-label="Conta e apresentação" class="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 transition hover:bg-white/20 active:scale-95">
-                    <flux:icon name="user-circle" class="size-6" />
-                </button>
-                <div id="mobile-account" x-cloak x-show="open" class="absolute right-0 top-full z-50 mt-2 w-64 max-w-[calc(100vw-2.5rem)] rounded-2xl border border-zinc-200 bg-white p-2 text-zinc-900 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
-                    <p class="break-words px-3 py-2 text-sm font-semibold">{{ $user->name }}</p>
-                    <button type="button" x-on:click="window.FinanceProTheme.toggleTheme()" class="min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800" x-text="dark ? 'Mudar para tema claro' : 'Mudar para tema escuro'"></button>
-                    <form method="POST" action="{{ route('device.mode') }}">
-                        @csrf
-                        <input type="hidden" name="mode" value="full">
-                        <button type="submit" class="min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800">Entrar no site completo</button>
-                    </form>
-                    <form method="POST" action="{{ route('logout') }}" onsubmit="return confirm('Tens a certeza de que pretendes terminar a sessão?')">
-                        @csrf
-                        <button type="submit" class="min-h-11 w-full rounded-xl px-3 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:text-rose-300 dark:hover:bg-rose-950">Terminar sessão</button>
-                    </form>
+            <div class="relative mt-5">
+                <p class="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-200">O teu espaço financeiro</p>
+                <p class="mt-2 break-words text-2xl font-black tracking-tight sm:text-3xl">Olá, {{ $user->name }}!</p>
+                <p class="mt-1 text-sm leading-relaxed text-emerald-50/80">As tuas finanças, sempre à mão.</p>
+            </div>
+            <div class="relative mt-5 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/10 px-3 py-3">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-300/15 text-emerald-200"><flux:icon name="sparkles" class="size-5" /></span>
+                <div class="min-w-0">
+                    <h1 x-text="tab === 'summary' ? 'Resumo da conta' : 'Registo rápido'" class="text-sm font-bold">Registo rápido</h1>
+                    <p x-text="tab === 'summary' ? 'O essencial das tuas finanças, num só lugar.' : 'Tudo o que precisas, a um toque.'" class="mt-0.5 text-xs leading-relaxed text-emerald-50/75">Tudo o que precisas, a um toque.</p>
                 </div>
             </div>
         </header>

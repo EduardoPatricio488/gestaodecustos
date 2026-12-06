@@ -810,6 +810,19 @@ class DashboardQuickCreateTest extends TestCase
             ->assertDispatched('dashboard-record-created');
     }
 
+    public function test_mobile_page_greets_the_signed_in_user(): void
+    {
+        [$user] = $this->signInWithWorkspace();
+        $user->update(['name' => 'Eduardo <Teste>']);
+
+        $this->withSession(['mobile_access_mode' => 'mobile'])
+            ->withHeaders(['User-Agent' => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148 Safari/604.1'])
+            ->get(route('mobile.home'))
+            ->assertOk()
+            ->assertSee('Olá, Eduardo <Teste>!')
+            ->assertDontSee('Olá, Eduardo <Teste>!', false);
+    }
+
     public function test_mobile_page_disables_the_requested_navigation_shortcuts(): void
     {
         $this->signInWithWorkspace();
