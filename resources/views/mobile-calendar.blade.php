@@ -22,9 +22,10 @@
         .mobile-calendar .calendar-content { display: flex; flex-direction: column; }
         .mobile-calendar .calendar-content > * { order: 4; }
         .mobile-calendar .calendar-header { order: 0; }
-        .mobile-calendar .calendar-filters { order: 1; }
-        .mobile-calendar .calendar-grid { order: 2; overflow-x: auto; overscroll-behavior-x: contain; }
-        .mobile-calendar .calendar-summary { order: 3; }
+        .mobile-calendar .calendar-navigation { order: 1; }
+        .mobile-calendar .calendar-filters { order: 2; }
+        .mobile-calendar .calendar-grid { order: 3; overflow-x: auto; overscroll-behavior-x: contain; }
+        .mobile-calendar .calendar-summary { order: 4; }
         .mobile-calendar .calendar-grid > .grid { min-width: 700px; }
         .mobile-calendar .calendar-month-label { display: inline; }
         .orientation-tip { display: none; }

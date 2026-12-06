@@ -89,6 +89,40 @@
         </div>
     </div>
 
+    @if($mobileCalendar)
+        <form wire:submit="applyCalendarMonth" class="calendar-navigation flex w-fit max-w-full flex-wrap items-end gap-2 self-start rounded-2xl border border-indigo-100 bg-white p-3 shadow-sm dark:border-indigo-900/50 dark:bg-zinc-900">
+            <span class="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 sm:flex dark:bg-indigo-500/10 dark:text-indigo-400" aria-hidden="true">
+                <flux:icon name="calendar-days" class="size-5" />
+            </span>
+            <div class="flex items-end gap-2">
+                <div>
+                    <label for="calendar-month" class="mb-1 block text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Mês</label>
+                    <select id="calendar-month" wire:model="calendarMonthInput" class="h-11 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
+                        @foreach(['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'] as $index => $monthName)
+                            <option value="{{ $index + 1 }}">{{ $monthName }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="calendar-year" class="mb-1 block text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">Ano</label>
+                    <input id="calendar-year" type="number" min="1" max="9999" step="1" wire:model="calendarYearInput" class="h-11 w-24 rounded-xl border border-zinc-200 bg-zinc-50 px-3 text-sm font-semibold text-zinc-800 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
+                </div>
+            </div>
+            <div class="flex gap-2">
+                <button type="submit" wire:loading.attr="disabled" wire:target="applyCalendarMonth" class="h-11 rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-indigo-500 disabled:opacity-50">
+                    <span wire:loading.remove wire:target="applyCalendarMonth">Ver mês</span>
+                    <span wire:loading wire:target="applyCalendarMonth" role="status">A carregar…</span>
+                </button>
+                <button type="button" wire:click="resetSummaryDate" class="h-11 rounded-xl border border-zinc-200 px-4 text-xs font-bold text-indigo-600 transition hover:bg-indigo-50 dark:border-zinc-700 dark:text-indigo-400 dark:hover:bg-zinc-800">Hoje</button>
+            </div>
+            @foreach(['calendarMonthInput', 'calendarYearInput'] as $field)
+                @error($field)
+                    <p role="alert" class="w-full text-xs text-red-600 dark:text-red-400">{{ $message }}</p>
+                @enderror
+            @endforeach
+        </form>
+    @endif
+
     {{-- ── RESUMO POR DATA ── --}}
     <div x-data="{ summaryDateOpen: false, summaryOpen: false }" class="calendar-summary space-y-3">
         @if($mobileCalendar)
@@ -178,11 +212,11 @@
                     <p class="mt-1 text-xs text-zinc-600 dark:text-zinc-400">Sem dias decorridos neste mês.</p>
                 @endif
             </div>
-            @if($mobileCalendar)
-                    @include('livewire.personal-calendar-financial-insights')
-                </div>
-            @endif
         </div>
+        @if($mobileCalendar)
+                @include('livewire.personal-calendar-financial-insights')
+            </div>
+        @endif
     </div>
 
     @php

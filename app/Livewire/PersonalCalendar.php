@@ -75,6 +75,10 @@ class PersonalCalendar extends Component
 
     public $summaryYearInput;
 
+    public $calendarMonthInput;
+
+    public $calendarYearInput;
+
     public const CALENDAR_FILTERS = [
         'incomes' => ['label' => 'Receita ou salário', 'icon' => 'banknotes', 'color' => 'emerald'],
         'debts' => ['label' => 'Parcela', 'icon' => 'banknotes', 'color' => 'amber'],
@@ -107,6 +111,8 @@ class PersonalCalendar extends Component
         $this->annualOnly = $annualOnly;
         $this->month = now()->month;
         $this->year = $annualOnly && $year !== null ? $year : now()->year;
+        $this->calendarMonthInput = $this->month;
+        $this->calendarYearInput = $this->year;
         $this->setSummaryDateInputs(now());
     }
 
@@ -881,10 +887,26 @@ class PersonalCalendar extends Component
         $this->showMonth(now());
     }
 
+    public function applyCalendarMonth(): void
+    {
+        $this->validate([
+            'calendarMonthInput' => ['required', 'integer', 'between:1,12'],
+            'calendarYearInput' => ['required', 'integer', 'between:1,9999'],
+        ], [
+            'calendarMonthInput.*' => 'Seleciona um mês válido.',
+            'calendarYearInput.*' => 'Indica um ano entre 1 e 9999.',
+        ]);
+
+        $this->showMonth(Carbon::create((int) $this->calendarYearInput, (int) $this->calendarMonthInput, 1)->startOfDay());
+    }
+
     private function showMonth(CarbonInterface $date): void
     {
         $this->month = $date->month;
         $this->year = $date->year;
+        $this->calendarMonthInput = $date->month;
+        $this->calendarYearInput = $date->year;
+        $this->resetValidation(['calendarMonthInput', 'calendarYearInput']);
 
         if ($this->summaryDate !== null) {
             $day = Carbon::parse($this->summaryDate)->day;
@@ -924,6 +946,8 @@ class PersonalCalendar extends Component
         $date = Carbon::create($year, $month, $day)->startOfDay();
         $this->month = $date->month;
         $this->year = $date->year;
+        $this->calendarMonthInput = $date->month;
+        $this->calendarYearInput = $date->year;
         $this->summaryDate = $date->isSameDay(now()) ? null : $date->toDateString();
     }
 

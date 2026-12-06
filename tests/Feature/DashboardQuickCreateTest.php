@@ -881,6 +881,48 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee('registo(s) neste dia');
     }
 
+    public function test_mobile_calendar_selects_month_and_year_without_opening_the_summary(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-10 12:00:00'));
+        $this->signInWithWorkspace();
+
+        Livewire::test(PersonalCalendar::class, ['mobileCalendar' => true])
+            ->assertSeeHtml('wire:submit="applyCalendarMonth"')
+            ->assertSeeHtml('id="calendar-month"')
+            ->assertSeeHtml('id="calendar-year"')
+            ->set('calendarMonthInput', 7)
+            ->set('calendarYearInput', 2027)
+            ->call('applyCalendarMonth')
+            ->assertSet('month', 7)
+            ->assertSet('year', 2027)
+            ->assertSeeHtml("wire:click=\"openDayDetail('2027-07-01')\"")
+            ->assertDontSeeHtml("wire:click=\"openDayDetail('2026-12-01')\"")
+            ->set('summaryDayInput', 31)
+            ->set('summaryMonthInput', 1)
+            ->set('summaryYearInput', 2028)
+            ->call('applySummaryDate')
+            ->assertSet('calendarMonthInput', 1)
+            ->assertSet('calendarYearInput', 2028)
+            ->set('calendarMonthInput', 2)
+            ->call('applyCalendarMonth')
+            ->assertSet('month', 2)
+            ->assertSet('year', 2028)
+            ->assertSet('summaryDate', '2028-02-29')
+            ->assertSee('fevereiro 2028')
+            ->call('nextMonth')
+            ->assertSet('calendarMonthInput', 3)
+            ->set('calendarYearInput', 10000)
+            ->call('applyCalendarMonth')
+            ->assertHasErrors('calendarYearInput')
+            ->assertSet('year', 2028)
+            ->call('resetSummaryDate')
+            ->assertHasNoErrors()
+            ->assertSet('calendarMonthInput', 12)
+            ->assertSet('calendarYearInput', 2026);
+
+        Livewire::test(PersonalCalendar::class)->assertDontSee('id="calendar-month"', false);
+    }
+
     public function test_mobile_calendar_groups_financial_indicators_in_a_collapsed_summary(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-12-10 12:00:00'));
@@ -905,6 +947,10 @@ class DashboardQuickCreateTest extends TestCase
         }
         $this->assertSame(1, $xpath->query('.//*[@id="calendar-summary-date"]', $summary)->length);
         $this->assertSame(0, $xpath->query('.//*[contains(concat(" ", normalize-space(@class), " "), " calendar-grid ")]', $summary)->length);
+        $grids = $xpath->query('./div[contains(concat(" ", normalize-space(@class), " "), " grid ")]', $summary);
+        $this->assertSame(2, $grids->length);
+        $this->assertSame(4, $xpath->query('./div', $grids->item(0))->length);
+        $this->assertSame(4, $xpath->query('./div', $grids->item(1))->length);
 
         Livewire::test(PersonalCalendar::class)
             ->assertDontSee('id="mobile-calendar-summary"', false)
