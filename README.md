@@ -74,6 +74,10 @@ As versões e dependências exactas estão em `composer.json` e `package.json`.
 No ecrã móvel, uma nova compilação disponibiliza um aviso de atualização. O `npm run build` gera um identificador em `public/build/version.txt`; o ficheiro tem de ser servido sem cache e fazer parte da publicação.
 Após confirmar a atualização, a aplicação apresenta as novidades sem voltar a carregar o ecrã móvel. Atualiza `resources/views/partials/mobile-updates-content.blade.php` com as alterações relevantes antes de cada publicação; as descrições não são geradas automaticamente.
 
+O balanço diário móvel é opcional por dispositivo e inclui receitas e despesas registadas do utilizador no espaço atual, com valores convertidos para a moeda desse espaço; não inclui pagamentos salariais guardados separadamente. É enviado às 18h de `Europe/Lisbon`, incluindo dias sem movimentos, e mostra os valores na notificação.
+
+Para disponibilizar o envio, configura no Render um par VAPID persistente em `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY` e um `VAPID_SUBJECT` válido (por exemplo, um URL HTTPS da aplicação). Se ainda não existir um par, `php artisan webpush:vapid --show` gera-o: guarda a chave privada apenas nos segredos do host e não mudes as chaves entre deploys, pois isso invalida subscrições existentes. O scheduler tem de permanecer ativo às 18h; numa instância que adormeça, a entrega não é garantida. Usa cache partilhada entre instâncias para os bloqueios do agendamento. No iPhone, a aplicação tem de estar adicionada ao ecrã principal e as notificações autorizadas; a entrega também depende da ligação e do sistema do telemóvel.
+
 ## Arquitectura
 
 ```text

@@ -6,9 +6,33 @@ use App\Mail\DailyReportMail;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Mail;
+use RuntimeException;
 
 class DailyReportService
 {
+    public function buildDailyBalance(User $user, CarbonInterface $date, string $currency): array
+    {
+        $totals = [];
+        foreach ([
+            'spent' => $user->expenses()->withoutGlobalScope('workspace')->whereDate('spent_at', $date),
+            'earned' => $user->incomes()->withoutGlobalScope('workspace')->whereDate('received_at', $date),
+        ] as $key => $query) {
+            $query->where('workspace_id', $user->current_workspace_id);
+            $missingConversion = (clone $query)->whereNotNull('currency')
+                ->where('currency', '!=', $currency)->whereNull('amount_converted')->exists();
+            if ($missingConversion) {
+                throw new RuntimeException('Daily balance has transactions without a currency conversion.');
+            }
+            $totals[$key] = (float) $query->selectRaw('SUM(COALESCE(amount_converted, amount)) as total')->value('total');
+        }
+
+        return [
+            'earned' => $totals['earned'],
+            'spent' => $totals['spent'],
+            'balance' => $totals['earned'] - $totals['spent'],
+        ];
+    }
+
     public function buildDailyData(User $user, CarbonInterface $date): array
     {
         $workspaceId = $user->current_workspace_id;

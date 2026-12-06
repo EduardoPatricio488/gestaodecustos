@@ -14,6 +14,7 @@ export default defineConfig({
                 'resources/js/modal-controls.js',
                 'resources/js/modal-loading.js',
                 'resources/js/mobile-update.js',
+                'resources/js/mobile-daily-push.js',
             ],
             refresh: true,
             fonts: [

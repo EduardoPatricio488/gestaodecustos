@@ -8,6 +8,11 @@
     <section class="mt-6 space-y-3" aria-labelledby="updates-title">
         <h2 id="updates-title" class="px-1 text-lg font-bold">Novidades recentes</h2>
         <article class="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+            <p class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Notificações</p>
+            <h3 class="mt-1 font-bold">Balanço diário no telemóvel</h3>
+            <p class="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">Ativa o aviso para receberes, às 18h de Lisboa, as receitas, despesas e balanço do dia.</p>
+        </article>
+        <article class="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <p class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Mobile</p>
             <h3 class="mt-1 font-bold">Regresso mais rápido à aplicação</h3>
             <p class="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">Depois de veres as novidades, continua para a aplicação sem voltar a carregar a página.</p>

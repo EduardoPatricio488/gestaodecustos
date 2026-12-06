@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Cashier\Events\WebhookReceived;
+use NotificationChannels\WebPush\Events\NotificationFailed;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -36,6 +37,13 @@ class AppServiceProvider extends ServiceProvider
         $this->registerViewNamespaces();
         Event::listen(Login::class, UpdateLastLogin::class);
         Event::listen(WebhookReceived::class, StripeWebhookListener::class);
+        Event::listen(NotificationFailed::class, function (NotificationFailed $event): void {
+            \Illuminate\Support\Facades\Log::warning('Web push delivery failed.', [
+                'subscription_id' => $event->subscription->getKey(),
+                'expired' => $event->report->isSubscriptionExpired(),
+                'status' => $event->report->getResponse()?->getStatusCode(),
+            ]);
+        });
         App::setLocale('pt');
         Carbon::setLocale('pt');
         if (str_contains(request()->getHost(), 'ngrok-free.app') || str_contains(request()->getHost(), 'ngrok-free.dev')) {

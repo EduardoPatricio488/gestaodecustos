@@ -102,7 +102,8 @@ self.addEventListener('push', event => {
         icon: '/icon-192x192.png',
         badge: '/icon-192x192.png',
         vibrate: [100, 50, 100],
-        data: { url: data.action_url || '/' },
+        tag: data.tag,
+        data: { url: data.data?.url || data.action_url || '/' },
     }));
 });
 

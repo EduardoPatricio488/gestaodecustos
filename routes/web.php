@@ -306,6 +306,11 @@ Route::middleware('auth')->group(function () {
     })->middleware('throttle:10,1')->name('verification.verify-code');
 
     Route::post('/logout', function (Request $request) {
+        $endpoint = $request->session()->get('daily_push_endpoint');
+        if (is_string($endpoint)) {
+            $request->user()->pushSubscriptions()->where('endpoint', $endpoint)
+                ->update(['daily_balance_enabled' => false]);
+        }
         Auth::logout();
 
         $request->session()->invalidate();
@@ -565,7 +570,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/api/smartwatch-info', [SmartwatchController::class, 'info'])->middleware('throttle:ai');
     Route::post('/api/mifitness/import', [MiFitnessImportController::class, 'import'])->middleware('throttle:api')->name('mifitness.import');
     Route::post('/api/offline/expenses/sync', [OfflineExpenseController::class, 'sync'])->middleware('throttle:api')->name('api.offline.sync');
-    Route::post('/push-subscriptions', [PushSubscriptionController::class, 'update'])->middleware('throttle:api');
+    Route::post('/push-subscriptions', [PushSubscriptionController::class, 'update'])->middleware('throttle:api')->name('push-subscriptions.store');
+    Route::post('/push-subscriptions/daily-status', [PushSubscriptionController::class, 'dailyStatus'])->middleware('throttle:api')->name('push-subscriptions.daily-status');
+    Route::post('/push-subscriptions/disable-daily', [PushSubscriptionController::class, 'disableDaily'])->middleware('throttle:api')->name('push-subscriptions.disable-daily');
 });
 
 // ══════════════════════════════════════════════════════════════════

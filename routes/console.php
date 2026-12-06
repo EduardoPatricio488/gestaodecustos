@@ -5,6 +5,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\AI\AiReviewService;
 use App\Services\DailyReportService;
+use App\Services\DailyBalancePushService;
 use App\Services\MonthlyReportService;
 use App\Services\NotificationService;
 use App\Services\Investments\AforroNetSeriesEUpdater;
@@ -35,6 +36,10 @@ Schedule::call(function () {
         ->where('daily_report_enabled', true)
         ->each(fn (User $user) => $service->sendDailyReport($user, $reportDate));
 })->dailyAt('00:00');
+
+Schedule::call(function () {
+    app(DailyBalancePushService::class)->sendForDate(now('Europe/Lisbon'));
+})->name('daily-balance-push')->dailyAt('18:00')->timezone('Europe/Lisbon')->onOneServer()->withoutOverlapping(60);
 
 Schedule::call(function () {
     User::query()

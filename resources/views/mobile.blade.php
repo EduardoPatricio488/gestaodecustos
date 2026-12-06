@@ -23,7 +23,7 @@
     </script>
     <title>{{ config('app.name', 'Finance Pro AI') }} — Registo rápido</title>
     <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=20261114-5">
-    @vite(['resources/css/app.css', 'resources/js/modal-loading.js', 'resources/js/mobile-update.js'])
+    @vite(['resources/css/app.css', 'resources/js/modal-loading.js', 'resources/js/mobile-update.js', 'resources/js/mobile-daily-push.js'])
     <link rel="stylesheet" href="/flux/flux.css">
     @livewireStyles
     <style>
@@ -219,6 +219,22 @@
             <button type="button" x-on:click="tab = 'quick'" x-bind:aria-current="tab === 'quick' ? 'page' : null" x-bind:class="tab === 'quick' ? 'bg-emerald-700 text-white shadow-sm dark:bg-emerald-600' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'" class="flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm"><flux:icon name="bolt" class="size-4 shrink-0" /> Registo rápido</button>
             <button type="button" x-on:click="tab = 'summary'; $dispatch('mobile-summary-requested')" x-bind:aria-current="tab === 'summary' ? 'page' : null" x-bind:class="tab === 'summary' ? 'bg-emerald-700 text-white shadow-sm dark:bg-emerald-600' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800'" class="flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 py-2 text-xs font-bold transition sm:text-sm"><flux:icon name="chart-bar-square" class="size-4 shrink-0" /> Resumo da conta</button>
         </nav>
+
+        <section data-daily-push data-public-key="{{ config('webpush.vapid.public_key') }}"
+            data-configured="{{ config('webpush.vapid.public_key') && config('webpush.vapid.private_key') ? '1' : '0' }}"
+            data-store-url="{{ route('push-subscriptions.store') }}"
+            data-status-url="{{ route('push-subscriptions.daily-status') }}"
+            data-disable-url="{{ route('push-subscriptions.disable-daily') }}"
+            class="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <h2 class="text-sm font-bold">Balanço diário às 18h</h2>
+                    <p class="mt-1 text-xs text-zinc-600 dark:text-zinc-300">Receitas e despesas registadas no espaço atual aparecem na notificação. Pagamentos salariais separados não estão incluídos.</p>
+                </div>
+                <button type="button" data-daily-push-toggle disabled class="min-h-11 rounded-xl bg-emerald-700 px-3 text-xs font-bold text-white disabled:opacity-60 dark:bg-emerald-600">A preparar…</button>
+            </div>
+            <p data-daily-push-status role="status" class="mt-2 text-xs text-zinc-600 dark:text-zinc-300">A verificar as notificações…</p>
+        </section>
 
         <div x-show="tab === 'quick'" class="space-y-5">
         <section class="space-y-3" aria-labelledby="mobile-shortcuts-title">
