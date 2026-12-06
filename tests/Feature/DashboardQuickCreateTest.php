@@ -32,6 +32,7 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Investments\AforroNetSeriesEUpdater;
+use App\Services\SalaryPaymentAutomationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -168,6 +169,7 @@ class DashboardQuickCreateTest extends TestCase
         Livewire::test(IncomeHub::class, ['dashboardMode' => true])
             ->dispatch('dashboard-income-create', date: $date)
             ->assertSet('received_at', $date)
+            ->assertSet('manualAllowanceDate', $date)
             ->assertSet('showExtraModal', true);
 
         Livewire::test(SubscriptionHub::class, ['dashboardMode' => true])
@@ -232,7 +234,7 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee("recent-record-subscription-{$subscription->id}");
     }
 
-    public function test_mobile_recent_records_refresh_after_quick_entries_and_open_them(): void
+    public function test_mobile_recent_records_refresh_after_quick_entries_without_being_clickable(): void
     {
         [$user, $workspace] = $this->signInWithWorkspace();
         $category = $this->createCategory($user, $workspace, 'Transportes');
@@ -265,7 +267,9 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee("recent-record-expense-{$expense->id}")
             ->assertSee('Plano mobile')
             ->assertSee("recent-record-subscription-{$subscription->id}")
-            ->assertSee('mobile-request-record')
+            ->assertDontSee('mobile-request-record')
+            ->assertDontSeeHtml('<button')
+            ->assertDontSeeHtml('aria-haspopup="dialog"')
             ->assertDontSee('Sem registos recentes')
             ->assertDontSee('Em breve');
     }
@@ -857,6 +861,164 @@ class DashboardQuickCreateTest extends TestCase
         $this->assertSame('Extra', $income->type);
         $this->assertSame(15.0, (float) $income->tax_estimate);
         $this->assertNull($income->bank_account_id);
+    }
+
+    public function test_mobile_extra_income_tabs_open_existing_bonus_and_service_flows(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $salary = RecurringIncome::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'description' => 'Empresa', 'amount' => 1000, 'day_of_month' => 25,
+            'is_active' => true, 'source' => 'emprego', 'frequency' => 'mensal',
+            'metadata' => ['salary_gross' => 1500, 'service_unit_price' => 25],
+        ]);
+        $hub = Livewire::test(IncomeHub::class, ['dashboardMode' => true, 'mobileMode' => true])
+            ->dispatch('dashboard-income-create')
+            ->assertSee('Prémios')->assertSee('Serviços extra')->assertSee('Subsídios')
+            ->call('selectExtraTab', 'service')
+            ->assertSee('Contrato do serviço extra')
+            ->call('saveExtra')->assertHasErrors(['extraSalaryId' => 'required'])
+            ->set('extraSalaryId', $salary->id)
+            ->assertSet('serviceUnitAmount', 25)
+            ->set('description', 'Turnos extra')
+            ->set('serviceQuantity', 2)
+            ->call('saveExtra')->assertHasNoErrors();
+        $this->assertDatabaseHas('incomes', [
+            'salary_recurring_income_id' => $salary->id, 'salary_income_type' => 'service',
+            'description' => 'Turnos extra', 'amount' => 50, 'added_to_salary' => true,
+        ]);
+
+        $hub->dispatch('dashboard-income-create')
+            ->call('selectExtraTab', 'bonus')
+            ->assertSet('showExtraModal', false)
+            ->assertDispatched('modal-close-receita-extra')
+            ->assertSet('showCalendarBonusContractPicker', true)
+            ->call('openCalendarBonusForContract', $salary->id)
+            ->assertSet('showSalaryBonusModal', true);
+    }
+
+    public function test_mobile_manual_allowance_is_recorded_once_and_prevents_automatic_duplicate(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-26 12:00:00'));
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $account = BankAccount::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'name' => 'Conta', 'type' => 'corrente', 'balance' => 100, 'currency' => 'EUR',
+        ]);
+        $salary = RecurringIncome::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'description' => 'Empresa', 'amount' => 1000, 'day_of_month' => 25,
+            'is_active' => true, 'source' => 'emprego', 'frequency' => 'mensal',
+            'metadata' => ['salary_gross' => 1500, 'annual_payments' => 14, 'christmas_allowance_payment_month_day' => '12-25',
+                'annual_allowance_deleted' => ['2026' => ['christmas_allowance' => true]]],
+        ]);
+        $hub = Livewire::test(IncomeHub::class, ['dashboardMode' => true, 'mobileMode' => true])
+            ->dispatch('dashboard-income-create')
+            ->call('selectExtraTab', 'allowance')
+            ->assertSee('Tipo de subsídio')
+            ->set('manualAllowanceSalaryId', $salary->id)
+            ->set('manualAllowanceType', 'christmas_allowance')
+            ->set('manualAllowanceAmount', '250.50')
+            ->set('manualAllowanceDate', '2026-12-20')
+            ->set('manualAllowanceDestination', 'bank:'.$account->id)
+            ->call('saveManualAllowance')
+            ->assertHasNoErrors()
+            ->assertSet('showExtraModal', false)
+            ->assertDispatched('dashboard-record-created');
+        $income = Income::where('salary_recurring_income_id', $salary->id)->firstOrFail();
+        $this->assertSame('christmas_allowance', $income->salary_income_type);
+        $this->assertFalse($income->bank_balance_posted);
+        $this->assertSame(350.5, (float) $account->fresh()->current_balance);
+        $this->assertSame($income->id, $salary->fresh()->metadata['annual_allowance_records']['2026']['christmas_allowance']);
+        $this->assertArrayNotHasKey('christmas_allowance', $salary->fresh()->metadata['annual_allowance_deleted']['2026']);
+        $this->assertSame(0, app(SalaryPaymentAutomationService::class)->processAnnualAllowances($salary));
+
+        $hub->dispatch('dashboard-income-create')
+            ->call('selectExtraTab', 'allowance')
+            ->set('manualAllowanceSalaryId', $salary->id)
+            ->set('manualAllowanceType', 'christmas_allowance')
+            ->set('manualAllowanceAmount', '250.50')
+            ->set('manualAllowanceDate', '2026-12-21')
+            ->call('saveManualAllowance')
+            ->assertHasErrors(['manualAllowanceType'])
+            ->assertSee('Já existe um subsídio deste tipo');
+        $this->assertSame(1, Income::where('salary_recurring_income_id', $salary->id)->count());
+        $this->assertSame(350.5, (float) $account->fresh()->current_balance);
+
+        $metadata = $salary->fresh()->metadata;
+        unset($metadata['annual_allowance_records']['2026']['christmas_allowance']);
+        $salary->update(['metadata' => $metadata]);
+        $hub->call('saveManualAllowance')->assertHasErrors(['manualAllowanceType']);
+        $this->assertSame(1, Income::where('salary_recurring_income_id', $salary->id)->count());
+
+        $hub->call('openSalaryIncomeHistory', $salary->id, 'allowances')
+            ->call('editAnnualAllowance', $income->id)
+            ->set('annualAllowanceAmount', '300')
+            ->call('saveAnnualAllowance')->assertHasNoErrors();
+        $this->assertSame(400.0, (float) $account->fresh()->current_balance);
+        $hub->call('deleteAnnualAllowance', $income->id);
+        $this->assertSame(100.0, (float) $account->fresh()->current_balance);
+        $this->assertSame(0, app(SalaryPaymentAutomationService::class)->processAnnualAllowances($salary));
+    }
+
+    public function test_mobile_extra_tabs_require_contract_and_reject_invalid_allowances(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $hub = Livewire::test(IncomeHub::class, ['dashboardMode' => true, 'mobileMode' => true])
+            ->dispatch('dashboard-income-create')
+            ->call('selectExtraTab', 'bonus')
+            ->assertSet('showExtraModal', true)
+            ->assertDispatched('toast')
+            ->call('selectExtraTab', 'allowance')
+            ->assertSee('Regista primeiro um contrato de emprego.')
+            ->set('manualAllowanceAmount', '10')
+            ->set('manualAllowanceDate', now()->addDay()->toDateString())
+            ->call('saveManualAllowance')
+            ->assertHasErrors(['manualAllowanceSalaryId', 'manualAllowanceDate']);
+        $user->workspaces()->syncWithoutDetaching([$workspace->id => ['role' => 'viewer']]);
+        $hub->call('saveManualAllowance')->assertForbidden();
+    }
+
+    public function test_mobile_manual_allowance_respects_statement_balance_and_account_ownership(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-26 12:00:00'));
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $account = BankAccount::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'name' => 'Conta', 'type' => 'corrente', 'balance' => 100, 'currency' => 'EUR',
+            'statement_available_balance' => 500, 'statement_base_balance' => 100,
+            'statement_balance_date' => '2026-12-20', 'statement_balance_recorded_at' => '2026-12-20 12:00:00',
+            'statement_income_watermark' => 0, 'statement_expense_watermark' => 0,
+        ]);
+        $otherAccount = BankAccount::create([
+            'user_id' => User::factory()->create()->id, 'workspace_id' => $workspace->id,
+            'name' => 'Outra conta', 'type' => 'corrente', 'balance' => 0, 'currency' => 'EUR',
+        ]);
+        $salary = RecurringIncome::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'description' => 'Empresa', 'amount' => 1000, 'day_of_month' => 25,
+            'is_active' => true, 'source' => 'emprego', 'frequency' => 'mensal',
+            'metadata' => ['salary_gross' => 1500],
+        ]);
+        $hub = Livewire::test(IncomeHub::class, ['dashboardMode' => true, 'mobileMode' => true])
+            ->dispatch('dashboard-income-create')->call('selectExtraTab', 'allowance')
+            ->set('manualAllowanceSalaryId', $salary->id)
+            ->set('manualAllowanceAmount', '250')
+            ->set('manualAllowanceDate', '2026-12-15')
+            ->set('manualAllowanceDestination', 'bank:'.$otherAccount->id)
+            ->call('saveManualAllowance')->assertHasErrors(['manualAllowanceDestination'])
+            ->set('manualAllowanceDestination', 'bank:'.$account->id)
+            ->call('saveManualAllowance')->assertHasNoErrors();
+        $this->assertSame(500.0, (float) $account->fresh()->current_balance);
+
+        $hub->dispatch('dashboard-income-create')->call('selectExtraTab', 'allowance')
+            ->set('manualAllowanceSalaryId', $salary->id)
+            ->set('manualAllowanceType', 'christmas_allowance')
+            ->set('manualAllowanceAmount', '125')
+            ->set('manualAllowanceDate', '2026-12-21')
+            ->set('manualAllowanceDestination', 'bank:'.$account->id)
+            ->call('saveManualAllowance')->assertHasNoErrors();
+        $this->assertSame(625.0, (float) $account->fresh()->current_balance);
     }
 
     public function test_dashboard_expense_modal_stays_on_dashboard_and_offers_category_page(): void

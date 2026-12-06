@@ -42,6 +42,8 @@ class IncomeHub extends Component
 
     public bool $dashboardMode = false;
 
+    public bool $mobileMode = false;
+
     // Receita Extra
     public $description = '';
 
@@ -50,6 +52,18 @@ class IncomeHub extends Component
     public string $currency = 'EUR';
 
     public bool $showExtraModal = false;
+
+    public string $extraTab = 'general';
+
+    public string $manualAllowanceType = 'holiday_allowance';
+
+    public $manualAllowanceSalaryId = '';
+
+    public $manualAllowanceAmount = '';
+
+    public string $manualAllowanceDate = '';
+
+    public string $manualAllowanceDestination = 'cash';
 
     public $received_at = '';
 
@@ -1299,6 +1313,7 @@ class IncomeHub extends Component
 
         $this->openExtraModal();
         $this->received_at = $date ?: now()->format('Y-m-d');
+        $this->manualAllowanceDate = $this->received_at;
     }
 
     #[On('calendar-bonus-create')]
@@ -1320,10 +1335,11 @@ class IncomeHub extends Component
             ->where('source', 'emprego')
             ->whereNull('metadata->income_type')
             ->orderBy('description')
-            ->get(['id', 'description'])
+            ->get(['id', 'description', 'metadata'])
             ->map(fn (RecurringIncome $salary): array => [
                 'id' => $salary->id,
                 'description' => $salary->description,
+                'has_bonus' => ! empty($salary->metadata['bonus']['income_id']),
             ])
             ->all();
 
@@ -1354,10 +1370,126 @@ class IncomeHub extends Component
         $this->calendarBonusDate = '';
     }
 
+    public function selectExtraTab(string $tab): void
+    {
+        abort_unless($this->dashboardMode && $this->mobileMode && $this->showExtraModal, 404);
+        abort_if(auth()->user()->isViewer(), 403);
+        abort_unless(in_array($tab, ['general', 'service', 'allowance', 'bonus'], true), 422);
+
+        if ($tab === 'bonus') {
+            $this->openCalendarBonusPicker($this->received_at);
+            if ($this->showCalendarBonusContractPicker) {
+                $this->closeExtraModal();
+            }
+
+            return;
+        }
+
+        if ($this->extraTab === $tab) {
+            return;
+        }
+
+        $this->extraTab = $tab;
+        $this->resetValidation();
+        $this->extraSalaryId = '';
+        $this->serviceUnitAmount = '';
+        $this->serviceQuantity = 1;
+        $this->amount = '';
+        $this->extraDestination = 'cash';
+    }
+
+    public function saveManualAllowance(): void
+    {
+        abort_unless($this->dashboardMode && $this->mobileMode && $this->showExtraModal && $this->extraTab === 'allowance', 404);
+        $user = auth()->user();
+        abort_if($user->isViewer(), 403);
+
+        $data = $this->validate([
+            'manualAllowanceSalaryId' => 'required|integer',
+            'manualAllowanceType' => ['required', Rule::in(['holiday_allowance', 'christmas_allowance'])],
+            'manualAllowanceAmount' => 'required|numeric|min:0.01|max:999999999|decimal:0,2',
+            'manualAllowanceDate' => 'required|date|before_or_equal:today',
+            'manualAllowanceDestination' => ['required', Rule::in(array_merge(
+                ['cash'],
+                $this->bankAccounts->where('user_id', $user->id)
+                    ->filter(fn ($account) => strtoupper((string) $account->currency) === strtoupper((string) ($user->currentWorkspace?->currency ?? 'EUR')))
+                    ->map(fn ($account) => 'bank:'.$account->id)->all(),
+            ))],
+        ]);
+
+        DB::transaction(function () use ($data, $user): void {
+            $salary = RecurringIncome::where('workspace_id', $user->current_workspace_id)
+                ->where('user_id', $user->id)
+                ->where('source', 'emprego')
+                ->whereNull('metadata->income_type')
+                ->lockForUpdate()
+                ->findOrFail($data['manualAllowanceSalaryId']);
+            $year = (string) Carbon::parse($data['manualAllowanceDate'])->year;
+            $type = $data['manualAllowanceType'];
+            $metadata = $salary->metadata ?? [];
+            $exists = ! empty($metadata['annual_allowance_records'][$year][$type])
+                || Income::where('workspace_id', $salary->workspace_id)
+                    ->where('user_id', $user->id)
+                    ->where('salary_recurring_income_id', $salary->id)
+                    ->where('salary_income_type', $type)
+                    ->whereYear('received_at', $year)
+                    ->exists();
+            if ($exists) {
+                throw ValidationException::withMessages([
+                    'manualAllowanceType' => 'Já existe um subsídio deste tipo para este contrato e ano.',
+                ]);
+            }
+
+            $accountId = $data['manualAllowanceDestination'] === 'cash'
+                ? null : (int) substr($data['manualAllowanceDestination'], 5);
+            if ($accountId) {
+                BankAccount::where('workspace_id', $salary->workspace_id)
+                    ->where('user_id', $user->id)
+                    ->whereKey($accountId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+            }
+
+            $income = new Income([
+                'user_id' => $user->id,
+                'workspace_id' => $salary->workspace_id,
+                'salary_recurring_income_id' => $salary->id,
+                'salary_income_type' => $type,
+                'bank_account_id' => $accountId,
+                'description' => mb_substr(($type === 'holiday_allowance' ? 'Subsídio de férias — ' : 'Subsídio de Natal — ').$salary->description, 0, 255),
+                'amount' => $data['manualAllowanceAmount'],
+                'currency' => strtoupper((string) ($user->currentWorkspace?->currency ?? 'EUR')),
+                'received_at' => $data['manualAllowanceDate'],
+                'type' => 'Extra',
+                'source' => 'emprego',
+                'frequency' => 'pontual',
+                'notes' => 'Valor líquido registado manualmente.',
+            ]);
+            $income->save();
+            $metadata['annual_allowance_records'][$year][$type] = $income->id;
+            unset($metadata['annual_allowance_deleted'][$year][$type], $metadata['annual_allowance_pending_amounts'][$year][$type]);
+            $salary->metadata = $metadata;
+            $salary->save();
+        });
+
+        Cache::forget('dashboard:top-accounts:'.$user->current_workspace_id.':'.$user->id);
+        Cache::forget('dashboard:account-overview:v1:'.$user->current_workspace_id.':'.$user->id);
+        $this->closeExtraModal();
+        $this->dispatch('dashboard-record-created');
+        $this->dispatch('dashboard-quick-create-saved');
+        $this->dispatch('toast', variant: 'success', text: 'Subsídio registado.');
+    }
+
     public function saveExtra()
     {
         $user = auth()->user();
         abort_if($user->isViewer(), 403);
+        abort_if($this->mobileMode && $this->extraTab === 'allowance', 422);
+        if ($this->mobileMode && $this->extraTab === 'service') {
+            $this->validate(['extraSalaryId' => 'required|integer'], [
+                'extraSalaryId.required' => 'Escolhe um contrato para o serviço extra.',
+            ]);
+        }
         $salary = null;
         if ($this->extraSalaryId) {
             $salary = RecurringIncome::where('workspace_id', $user->current_workspace_id)
@@ -1369,10 +1501,6 @@ class IncomeHub extends Component
 
         if ($salary) {
             $this->amount = round((float) $this->serviceUnitAmount * $this->serviceQuantity, 2);
-            $metadata = $salary->metadata ?? [];
-            $metadata['service_unit_price'] = round((float) $this->serviceUnitAmount, 2);
-            $salary->metadata = $metadata;
-            $salary->save();
         }
 
         $extra = $this->editingSalaryExtraIncomeId
@@ -1415,6 +1543,13 @@ class IncomeHub extends Component
                 ->where('user_id', auth()->id())
                 ->whereKey($bankAccountId)
                 ->exists(), 422, 'Conta bancária inválida.');
+        }
+
+        if ($salary) {
+            $metadata = $salary->metadata ?? [];
+            $metadata['service_unit_price'] = round((float) $this->serviceUnitAmount, 2);
+            $salary->metadata = $metadata;
+            $salary->save();
         }
 
         $incomeData = [
@@ -1683,6 +1818,13 @@ class IncomeHub extends Component
 
     public function openExtraModal(?int $salaryId = null, ?int $quantity = null)
     {
+        $this->extraTab = 'general';
+        $this->manualAllowanceType = 'holiday_allowance';
+        $this->manualAllowanceSalaryId = '';
+        $this->manualAllowanceAmount = '';
+        $this->manualAllowanceDate = now()->format('Y-m-d');
+        $this->manualAllowanceDestination = 'cash';
+        $this->resetValidation();
         $this->reset(['description', 'amount', 'tax_estimate', 'notes', 'bankAccountId', 'extraSalaryId', 'serviceUnitAmount', 'editingSalaryExtraIncomeId']);
         $this->serviceQuantity = 1;
         $this->extraDestination = 'cash';
@@ -1726,6 +1868,7 @@ class IncomeHub extends Component
             ->whereNull('salary_recurring_income_id')
             ->findOrFail($incomeId);
 
+        $this->extraTab = 'general';
         $this->reset(['description', 'amount', 'tax_estimate', 'notes', 'bankAccountId', 'extraSalaryId', 'serviceUnitAmount', 'editingSalaryExtraIncomeId']);
         $this->serviceQuantity = 1;
         $this->editingSalaryExtraIncomeId = $income->id;
@@ -1753,6 +1896,7 @@ class IncomeHub extends Component
             })
             ->findOrFail($incomeId);
 
+        $this->extraTab = 'general';
         $this->salaryIncomeHistoryId = null;
         $this->editingSalaryExtraIncomeId = $income->id;
         $this->extraSalaryId = (string) $salary->id;
@@ -2774,6 +2918,13 @@ class IncomeHub extends Component
             $this->serviceUnitAmount = '';
             $this->serviceQuantity = 1;
             $this->amount = '';
+        } elseif ($propertyName === 'extraSalaryId' && $this->mobileMode && $this->extraTab === 'service') {
+            $salary = RecurringIncome::where('workspace_id', auth()->user()->current_workspace_id)
+                ->where('user_id', auth()->id())->where('source', 'emprego')
+                ->whereNull('metadata->income_type')->findOrFail($this->extraSalaryId);
+            $this->serviceUnitAmount = $salary->metadata['service_unit_price'] ?? '';
+            $this->extraDestination = 'salary';
+            $this->amount = round((float) $this->serviceUnitAmount * $this->serviceQuantity, 2);
         }
 
         if (in_array($propertyName, ['serviceUnitAmount', 'serviceQuantity'], true)) {
@@ -3751,7 +3902,9 @@ class IncomeHub extends Component
 
         if ($this->dashboardMode) {
             return view('livewire.income-hub', [
-                'salaryContractOptions' => $allSalaryContracts,
+                'salaryContractOptions' => $allSalaryContracts->filter(
+                    fn (RecurringIncome $income) => ($income->metadata['income_type'] ?? null) === null
+                ),
             ]);
         }
 

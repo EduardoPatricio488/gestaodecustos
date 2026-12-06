@@ -22,6 +22,33 @@ class SecurityHardeningTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_production_preserves_authentication_and_validation_responses(): void
+    {
+        $environment = app()['env'];
+        app()['env'] = 'production';
+
+        try {
+            $this->get('/dashboard')->assertRedirect(route('login'));
+            $this->getJson('/dashboard')->assertUnauthorized();
+
+            Route::post('/test-production-validation', function () {
+                request()->validate(['name' => 'required']);
+            });
+            $this->postJson('/test-production-validation')->assertUnprocessable()
+                ->assertJsonValidationErrors('name');
+
+            Route::get('/test-production-error', fn () => throw new \RuntimeException('private details'));
+            $this->getJson('/test-production-error')->assertStatus(500)
+                ->assertJson(['message' => 'Ocorreu um erro interno. Tenta novamente mais tarde.'])
+                ->assertDontSee('private details');
+            $this->get('/test-production-error')->assertStatus(500)
+                ->assertSee('Erro de sistema')
+                ->assertDontSee('private details');
+        } finally {
+            app()['env'] = $environment;
+        }
+    }
+
     public function test_sensitive_admin_routes_require_full_admin_role(): void
     {
         foreach ([

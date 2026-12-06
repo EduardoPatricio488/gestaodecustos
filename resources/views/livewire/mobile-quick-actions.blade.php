@@ -71,7 +71,7 @@
     @endif
 
     @if($loaded['income'] ?? false)
-        <livewire:income-hub :dashboard-mode="true" :key="'mobile-income'" />
+        <livewire:income-hub :dashboard-mode="true" :mobile-mode="true" :key="'mobile-income'" />
     @endif
 
     @if($loaded['investment'] ?? false)

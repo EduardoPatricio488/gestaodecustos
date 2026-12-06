@@ -1401,7 +1401,7 @@
             <div class="space-y-2">
                 @foreach($calendarBonusContracts as $salary)
                     <button type="button" wire:click="openCalendarBonusForContract({{ $salary['id'] }})" class="flex w-full items-center justify-between rounded-2xl border border-zinc-200 px-4 py-3 text-left transition hover:border-amber-400 hover:bg-amber-50 dark:border-zinc-700 dark:hover:bg-amber-500/10">
-                        <span class="font-bold text-zinc-800 dark:text-white">{{ $salary['description'] }}</span>
+                        <span class="font-bold text-zinc-800 dark:text-white">{{ $salary['description'] }} @if($salary['has_bonus'])<span class="block text-xs font-medium text-amber-700 dark:text-amber-400">Já tem um prémio; será aberto para edição.</span>@endif</span>
                         <flux:icon name="chevron-right" class="size-4 text-zinc-400" />
                     </button>
                 @endforeach
@@ -2421,7 +2421,7 @@
         <div class="absolute inset-0 bg-zinc-950/80 backdrop-blur-sm" wire:click="closeExtraModal"></div>
         <div class="relative z-10 flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-[2rem] border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
 
-            <form wire:submit.prevent="saveExtra" class="flex min-h-0 flex-1 flex-col" autocomplete="off">
+            <form wire:submit.prevent="{{ $mobileMode && $extraTab === 'allowance' ? 'saveManualAllowance' : 'saveExtra' }}" class="flex min-h-0 flex-1 flex-col" autocomplete="off">
                 {{-- HEADER --}}
                 <div class="shrink-0 px-6 py-5 border-b border-zinc-100 dark:border-zinc-800 flex items-center gap-4">
                     <div class="p-3 bg-emerald-600 rounded-2xl text-white shadow-lg">
@@ -2436,10 +2436,75 @@
 
                 {{-- BODY --}}
                 <div class="min-h-0 flex-1 overscroll-contain p-4 sm:p-6 space-y-6 overflow-y-auto custom-scrollbar text-left">
+                    @if($mobileMode && ! $editingSalaryExtraIncomeId)
+                        <nav aria-label="Tipo de receita extra" class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                            @foreach(['general' => 'Outra receita', 'bonus' => 'Prémios', 'service' => 'Serviços extra', 'allowance' => 'Subsídios'] as $tab => $label)
+                                <button type="button" wire:click="selectExtraTab('{{ $tab }}')" @if($extraTab === $tab) aria-current="true" @endif class="rounded-xl px-3 py-3 text-xs font-bold {{ $extraTab === $tab ? 'bg-emerald-600 text-white' : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200' }}">{{ $label }}</button>
+                            @endforeach
+                        </nav>
+                    @endif
                     @if($dashboardMode && $editingSalaryExtraIncomeId)
                         @include('partials.mobile-record-site-link', ['type' => 'income', 'id' => $editingSalaryExtraIncomeId])
                     @endif
 
+                    @if($mobileMode && $extraTab === 'allowance')
+                        <p class="text-sm text-zinc-500">Regista um subsídio de férias ou de Natal já recebido. Só é permitido um registo de cada tipo por contrato e ano.</p>
+                        <div>
+                            <label for="manual-allowance-contract" class="mb-1 block text-sm font-bold">Contrato</label>
+                            <select id="manual-allowance-contract" wire:model="manualAllowanceSalaryId" class="h-14 w-full rounded-2xl border-2 border-zinc-100 bg-zinc-50 px-5 text-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-white">
+                                <option value="">Escolhe um contrato</option>
+                                @foreach($salaryContractOptions as $salaryContract)
+                                    <option value="{{ $salaryContract->id }}">{{ $salaryContract->description }}</option>
+                                @endforeach
+                            </select>
+                            @if($salaryContractOptions->isEmpty())<p class="mt-1 text-xs text-amber-600">Regista primeiro um contrato de emprego.</p>@endif
+                            @error('manualAllowanceSalaryId')<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="manual-allowance-type" class="mb-1 block text-sm font-bold">Tipo de subsídio</label>
+                            <select id="manual-allowance-type" wire:model="manualAllowanceType" class="h-14 w-full rounded-2xl border-2 border-zinc-100 bg-zinc-50 px-5 text-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-white">
+                                <option value="holiday_allowance">Subsídio de férias</option>
+                                <option value="christmas_allowance">Subsídio de Natal</option>
+                            </select>
+                            @error('manualAllowanceType')<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="manual-allowance-amount" class="mb-1 block text-sm font-bold">Valor líquido recebido ({{ strtoupper($currency) }})</label>
+                            <input id="manual-allowance-amount" type="number" min="0.01" step="0.01" wire:model="manualAllowanceAmount" class="h-14 w-full rounded-2xl border-2 border-zinc-100 bg-zinc-50 px-5 text-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-white">
+                            @error('manualAllowanceAmount')<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="manual-allowance-date" class="mb-1 block text-sm font-bold">Data de recebimento</label>
+                            <input id="manual-allowance-date" type="date" max="{{ now()->toDateString() }}" wire:model="manualAllowanceDate" class="h-14 w-full rounded-2xl border-2 border-zinc-100 bg-zinc-50 px-5 text-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-white">
+                            @error('manualAllowanceDate')<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="manual-allowance-destination" class="mb-1 block text-sm font-bold">Onde entrou este valor?</label>
+                            <select id="manual-allowance-destination" wire:model="manualAllowanceDestination" class="h-14 w-full rounded-2xl border-2 border-zinc-100 bg-zinc-50 px-5 text-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-white">
+                                <option value="cash">Dinheiro físico</option>
+                                @foreach($this->bankAccounts as $acc)
+                                    @if((int) $acc->user_id === (int) auth()->id() && strtoupper((string) $acc->currency) === strtoupper((string) (auth()->user()->currentWorkspace?->currency ?? 'EUR')))
+                                        <option value="bank:{{ $acc->id }}">{{ $acc->name }}</option>
+                                    @endif
+                                @endforeach
+                            </select>
+                            <p class="mt-1 text-xs text-zinc-500">O saldo do extrato continua a ser a referência para datas anteriores ao extrato.</p>
+                            @error('manualAllowanceDestination')<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                    @else
+                    @if($mobileMode && $extraTab === 'service')
+                        <div>
+                            <label for="extra-service-contract" class="mb-1 block text-sm font-bold">Contrato do serviço extra</label>
+                            <select id="extra-service-contract" wire:model.live="extraSalaryId" class="h-14 w-full rounded-2xl border-2 border-zinc-100 bg-zinc-50 px-5 text-sm dark:border-zinc-800 dark:bg-zinc-950 dark:text-white">
+                                <option value="">Escolhe um contrato</option>
+                                @foreach($salaryContractOptions as $salaryContract)
+                                    <option value="{{ $salaryContract->id }}">{{ $salaryContract->description }}</option>
+                                @endforeach
+                            </select>
+                            @if($salaryContractOptions->isEmpty())<p class="mt-1 text-xs text-amber-600">Regista primeiro um contrato de emprego.</p>@endif
+                            @error('extraSalaryId')<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                    @endif
                     {{-- DESCRIÇÃO --}}
                     <div class="relative">
                         <label class="absolute left-4 -top-2.5 px-2 bg-white dark:bg-zinc-900 text-[10px] font-black uppercase tracking-widest text-emerald-600 z-10">{{ $extraSalaryId ? 'Serviço extra realizado' : 'Descrição' }}</label>
@@ -2480,7 +2545,7 @@
                         <input type="date" wire:model="received_at" class="w-full h-14 bg-zinc-50 dark:bg-zinc-950 border-2 border-zinc-100 dark:border-zinc-800 rounded-2xl px-5 text-sm font-bold text-zinc-900 dark:text-white outline-none">
                     </div>
 
-                    @if(! $extraSalaryId)
+                    @if(! $extraSalaryId && (! $mobileMode || $extraTab !== 'service'))
                         <div class="relative">
                             <label class="absolute left-4 -top-2.5 px-2 bg-white dark:bg-zinc-900 text-[10px] font-black uppercase tracking-widest text-emerald-600 z-10">Associar ao contrato</label>
                             <select wire:model.live="extraSalaryId" class="w-full h-14 bg-zinc-50 dark:bg-zinc-950 border-2 border-zinc-100 dark:border-zinc-800 rounded-2xl px-5 text-sm font-bold dark:text-white outline-none">
@@ -2532,6 +2597,7 @@
                             <p class="mt-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">O total calculado (valor por serviço × número de serviços) será somado ao próximo salário na data prevista, sem alterar o salário base do contrato.</p>
                         @endif
                     </div>
+                    @endif
                 </div>
 
                 {{-- FOOTER --}}
@@ -2540,9 +2606,9 @@
                     <button
                         type="submit"
                         wire:loading.attr="disabled"
-                        wire:target="saveExtra"
+                        wire:target="saveExtra,saveManualAllowance"
                         class="flex-[2] h-12 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black uppercase text-xs tracking-widest shadow-xl shadow-emerald-500/20 transition-all disabled:opacity-60">
-                        Confirmar Ganho ✨
+                        {{ $mobileMode && $extraTab === 'allowance' ? 'Registar subsídio' : 'Confirmar Ganho ✨' }}
                     </button>
                 </div>
             </form>

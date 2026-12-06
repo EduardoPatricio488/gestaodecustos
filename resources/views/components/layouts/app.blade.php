@@ -143,6 +143,7 @@
     $workspaceId = $currentWs?->id ?? 0;
 
     // 4. CACHE DE CONTAGENS DA SIDEBAR
+    $sidebarCountsStartedAt = microtime(true);
     $counts = $user ? \Illuminate\Support\Facades\Cache::remember(
         "layout:sidebar-counts:v8:{$user?->id}:{$workspaceId}:{$isAdminMode}:{$isBusinessMode}",
         60,
@@ -274,6 +275,13 @@
             ];
         }
     ) : [];
+    $sidebarCountsDurationMs = (int) round((microtime(true) - $sidebarCountsStartedAt) * 1000);
+    if (request()->routeIs('dashboard') && $sidebarCountsDurationMs >= 3000) {
+        \Illuminate\Support\Facades\Log::warning('Dashboard slow stage', [
+            'stage' => 'sidebar_counts',
+            'duration_ms' => $sidebarCountsDurationMs,
+        ]);
+    }
 
     // 5. CACHE DE CATEGORIAS
     $catCounts = \Illuminate\Support\Facades\Cache::remember(

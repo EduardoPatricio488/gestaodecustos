@@ -1,22 +1,23 @@
-<x-layouts.app>
-<div class="flex flex-col items-center justify-center min-h-[600px] text-center space-y-8 animate-in fade-in zoom-in-95 duration-700">
-    <div class="relative">
-        <div class="absolute inset-0 bg-red-500/20 blur-[100px] rounded-full"></div>
-        <h1 class="relative text-[150px] font-black italic leading-none tracking-tighter text-zinc-200 dark:text-zinc-800">500</h1>
-        <div class="absolute inset-0 flex items-center justify-center">
-            <flux:icon name="exclamation-triangle" variant="outline" class="size-24 text-red-500 opacity-80" />
-        </div>
-    </div>
-
-    <div class="space-y-2">
-        <h2 class="text-3xl font-black dark:text-white uppercase tracking-tighter italic leading-none">Erro de Sistema</h2>
-        <p class="text-zinc-500 font-medium max-w-md mx-auto">O motor financeiro teve um solucio técnico. A nossa equipa já foi notificada. Tenta atualizar a página.</p>
-    </div>
-
-    <div class="flex gap-4">
-        <flux:button onclick="window.location.reload()" variant="primary" icon="arrow-path" class="rounded-2xl px-8 h-14 font-black uppercase tracking-widest shadow-xl shadow-brand-500/20">
-            Atualizar Página
-        </flux:button>
-    </div>
-</div>
-</x-layouts.app>
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Erro de sistema</title>
+    <style>
+        body { margin: 0; font-family: system-ui, sans-serif; background: #f4f4f5; color: #18181b; }
+        main { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1.5rem; box-sizing: border-box; text-align: center; }
+        h1 { margin: 0; font-size: 4rem; }
+        p { max-width: 32rem; line-height: 1.5; }
+        a { margin-top: 1rem; padding: .8rem 1.2rem; background: #059669; color: white; border-radius: .75rem; text-decoration: none; font-weight: 700; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>500</h1>
+        <h2>Erro de sistema</h2>
+        <p>Ocorreu um erro interno. Tenta novamente mais tarde.</p>
+        <a href="/">Voltar ao início</a>
+    </main>
+</body>
+</html>

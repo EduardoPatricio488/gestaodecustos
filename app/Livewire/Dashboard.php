@@ -307,6 +307,7 @@ class Dashboard extends Component
 
     public function mount()
     {
+        $notificationStartedAt = microtime(true);
         $user = Auth::user();
         if (request()->query('checkout') === 'success') {
             $user->refresh();
@@ -340,6 +341,7 @@ class Dashboard extends Component
 
             return true;
         });
+        $this->logSlowDashboardStage('initialization_and_notifications', $notificationStartedAt);
 
         if (in_array($user->role, ['admin', 'moderator', 'analyst']) && $user->email_verified_at && ! session()->has('admin_impersonation')) {
             return redirect()->route('admin.dashboard');
@@ -764,6 +766,7 @@ class Dashboard extends Component
 
     public function render()
     {
+        $stageStartedAt = microtime(true);
         $user = Auth::user();
         $user->loadMissing(['currentWorkspace.users:id,name', 'workspaces:id,name,type,currency', 'badges:id,name,color,icon']);
         $currentWs = $user->currentWorkspace;
@@ -1114,6 +1117,8 @@ class Dashboard extends Component
         $totalPatrimony = $totalBankBalance + $portfolioValue + $totalSaved;
 
         // Inventário completo dos registos introduzidos nesta conta.
+        $this->logSlowDashboardStage('financial_summary', $stageStartedAt);
+        $stageStartedAt = microtime(true);
         $accountOverview = Cache::remember("dashboard:account-overview:v1:{$currentWs->id}:{$user->id}", 60, function () use ($currentWs, $user, $myInvestments, $dashboardInvestmentsTotalInvested, $portfolioValue, $dashboardInvestmentsProfit): array {
             $scope = fn ($query) => $query->where('workspace_id', $currentWs->id)
                 ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id));
@@ -1285,6 +1290,8 @@ class Dashboard extends Component
                 return (float) ($metadata['calculated_sa'] ?? 0) * $projectedMonths;
             }), 2);
 
+        $this->logSlowDashboardStage('account_overview_and_salary', $stageStartedAt);
+        $stageStartedAt = microtime(true);
         $dashboardBankCardAccount = BankAccount::where('workspace_id', $currentWs->id)
             ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
             ->where('include_in_total', true)
@@ -1521,6 +1528,8 @@ class Dashboard extends Component
         $movementScope = fn ($query) => $query->where('workspace_id', $currentWs->id)
             ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id));
 
+        $this->logSlowDashboardStage('bank_and_meal_card', $stageStartedAt);
+        $stageStartedAt = microtime(true);
         $recentMovements = collect();
 
         $recentMovements = $recentMovements->concat($movementScope(Expense::query()->with('category'))
@@ -1594,6 +1603,8 @@ class Dashboard extends Component
         $recentMovements = $recentMovements
             ->sortByDesc(fn ($item) => $item['date'] ? Carbon::parse($item['date'])->getTimestamp() : 0)
             ->values();
+
+        $this->logSlowDashboardStage('recent_movements', $stageStartedAt);
 
         return view('livewire.dashboard', [
             'currentWs' => $currentWs,
@@ -1669,6 +1680,14 @@ class Dashboard extends Component
             'byCategory' => $byCategory,
             'recentMovements' => $recentMovements,
         ]);
+    }
+
+    private function logSlowDashboardStage(string $stage, float $startedAt): void
+    {
+        $durationMs = (int) round((microtime(true) - $startedAt) * 1000);
+        if ($durationMs >= 3000) {
+            Log::warning('Dashboard slow stage', ['stage' => $stage, 'duration_ms' => $durationMs]);
+        }
     }
 
     private function buildSixMonthSeries(int $workspaceId, $start, $end, float $fixedIncome): Collection

@@ -210,7 +210,7 @@
                                 @if($openRouterQuota['remaining'] <= 0)
                                     <p class="mt-2 text-xs leading-relaxed font-semibold text-red-600 dark:text-red-400">A quota diária de pedidos gratuitos está esgotada. A reposição ocorre às 00:00 UTC.</p>
                                 @else
-                                    <p class="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">Pedidos gratuitos partilhados com outras funções. Uma análise pode consumir mais de um pedido.</p>
+                                    <p class="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">Pedidos gratuitos partilhados com outras funções. Uma análise pode consumir mais de um pedido. Ter quota disponível não garante que os fornecedores gratuitos tenham capacidade.</p>
                                 @endif
                             @elseif(!empty($openRouterQuota['error']))
                                 <p role="alert" class="mt-3 text-xs leading-relaxed text-amber-700 dark:text-amber-400">{{ $openRouterQuota['error'] }}</p>

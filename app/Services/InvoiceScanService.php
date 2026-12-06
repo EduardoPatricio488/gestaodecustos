@@ -103,15 +103,23 @@ PROMPT;
         // O limite de preço zero impede a utilização de fornecedores/modelos pagos.
         $configuredModel = (string) config('services.openrouter.model', 'google/gemma-4-26b-a4b-it:free');
         $models = array_values(array_unique(array_filter([
+            'nvidia/nemotron-3.5-super-vl:free',
             'google/gemma-4-31b-it:free',
-            'inclusionai/ling-3.2-flash:free',
-            'dots-studio/dots-3-note-preview:free',
-            $configuredModel,
             'google/gemma-4-26b-a4b-it:free',
+            'particle-ai/particle-1:free',
+            'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free',
+            $configuredModel,
             self::MODEL,
         ], static fn ($model) => $model === self::MODEL || str_ends_with($model, ':free'))));
 
+        $deadline = microtime(true) + 125;
         foreach ($models as $model) {
+            $remainingSeconds = (int) floor($deadline - microtime(true));
+            if ($remainingSeconds < 1) {
+                Log::warning('Invoice scanner: free model fallback time budget exhausted.');
+                break;
+            }
+
             $payload = [
                 'model' => $model,
                 'temperature' => 0,
@@ -138,7 +146,7 @@ PROMPT;
                         'X-Title' => 'Finance Pro AI',
                     ])
                     ->connectTimeout(min(8, (int) config('services.openrouter.connect_timeout', 6)))
-                    ->timeout(min(25, (int) config('services.openrouter.request_timeout', 25)))
+                    ->timeout(min(25, $remainingSeconds, (int) config('services.openrouter.request_timeout', 25)))
                     ->post('https://openrouter.ai/api/v1/chat/completions', $payload);
             } catch (ConnectionException $exception) {
                 $response = null;
