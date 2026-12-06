@@ -1656,6 +1656,45 @@ class PersonalCalendarMealAllowanceTest extends TestCase
         $this->assertMatchesRegularExpression($holiday, $calendar->html());
     }
 
+    public function test_removing_vacation_does_not_recreate_today_when_saving_an_empty_form(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-06 17:00:00'));
+        $user = User::factory()->create();
+        $workspace = Workspace::factory()->create(['owner_id' => $user->id]);
+        $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+        $this->actingAs($user);
+        $vacation = CalendarVacation::create([
+            'workspace_id' => $workspace->id,
+            'user_id' => $user->id,
+            'start_date' => '2026-12-06',
+            'end_date' => '2026-12-06',
+        ]);
+
+        $calendar = Livewire::test(PersonalCalendar::class, ['mobileCalendar' => true])
+            ->call('openVacationModal')
+            ->assertSet('vacationForm.start_date', '')
+            ->assertSet('vacationForm.end_date', '')
+            ->call('deleteVacationPeriod', $vacation->id)
+            ->call('saveVacationPeriod')
+            ->assertHasErrors(['vacationForm.start_date', 'vacationForm.end_date'])
+            ->assertSee('Seleciona o primeiro dia das férias.')
+            ->assertSee('Seleciona o último dia das férias.');
+
+        $this->assertDatabaseMissing('calendar_vacations', ['id' => $vacation->id]);
+        $this->assertSame(0, CalendarVacation::where('user_id', $user->id)->count());
+
+        $calendar->call('closeVacationModal')
+            ->call('openVacationModal')
+            ->assertDontSee('06/12/2026–06/12/2026')
+            ->set('vacationForm.start_date', '2026-12-06')
+            ->set('vacationForm.end_date', '2026-12-06')
+            ->call('saveVacationPeriod')
+            ->assertHasNoErrors();
+        $saved = CalendarVacation::where('user_id', $user->id)->firstOrFail();
+        $this->assertSame('2026-12-06', $saved->start_date->toDateString());
+        $this->assertSame('2026-12-06', $saved->end_date->toDateString());
+    }
+
     public function test_vacation_period_hides_daily_allowance_events_and_can_be_removed(): void
     {
         $this->travelTo(Carbon::parse('2026-11-17')->setTime(19, 0));

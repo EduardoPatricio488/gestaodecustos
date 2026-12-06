@@ -504,10 +504,9 @@ class PersonalCalendar extends Component
 
     public function openVacationModal(): void
     {
-        $today = now()->toDateString();
         $this->vacationForm = [
-            'start_date' => $today,
-            'end_date' => $today,
+            'start_date' => '',
+            'end_date' => '',
             'notes' => '',
         ];
         $this->resetValidation();
@@ -716,6 +715,9 @@ class PersonalCalendar extends Component
             'vacationForm.start_date' => 'required|date',
             'vacationForm.end_date' => 'required|date|after_or_equal:vacationForm.start_date',
             'vacationForm.notes' => 'nullable|string|max:1000',
+        ], [
+            'vacationForm.start_date.required' => 'Seleciona o primeiro dia das férias.',
+            'vacationForm.end_date.required' => 'Seleciona o último dia das férias.',
         ]);
 
         $startDate = Carbon::parse($this->vacationForm['start_date'])->toDateString();

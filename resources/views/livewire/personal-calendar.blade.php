@@ -527,7 +527,7 @@
                 <div class="mb-6 flex items-start justify-between gap-4">
                     <div>
                         <h2 class="text-xl font-black uppercase tracking-tight text-zinc-900 dark:text-white">Registar férias</h2>
-                        <p class="mt-1 text-xs text-zinc-500">Vê os dias úteis e o subsídio de alimentação estimado que não receberás.</p>
+                        <p class="mt-1 text-xs text-zinc-500">Escolhe as datas para adicionar férias. Para sair sem adicionar, usa Fechar.</p>
                     </div>
                     <button type="button" wire:click="closeVacationModal" class="text-zinc-400 hover:text-zinc-700 dark:hover:text-white" aria-label="Fechar">
                         <flux:icon name="x-mark" class="size-5" />
@@ -622,7 +622,7 @@
                 @endif
 
                 <div class="mt-6 flex gap-3">
-                    <button type="button" wire:click="closeVacationModal" class="flex-1 rounded-xl px-4 py-3 text-xs font-black uppercase text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">Cancelar</button>
+                    <button type="button" wire:click="closeVacationModal" class="flex-1 rounded-xl px-4 py-3 text-xs font-black uppercase text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">Fechar</button>
                     <button type="button" wire:click="saveVacationPeriod" wire:loading.attr="disabled" wire:target="saveVacationPeriod" class="flex-1 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-black uppercase text-white transition hover:bg-emerald-700 disabled:opacity-50">Guardar férias</button>
                 </div>
             </div>
