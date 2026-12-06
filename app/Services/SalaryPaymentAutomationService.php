@@ -56,6 +56,11 @@ class SalaryPaymentAutomationService
         return $this->ensureMonthlyPayment($salary->id, $targetDate, true);
     }
 
+    public function restoreCurrentMonthForecast(RecurringIncome $salary): bool
+    {
+        return $this->ensureMonthlyPayment($salary->id, now(), true, true);
+    }
+
     private function processOverdueFirstPayment(RecurringIncome $salary, CarbonInterface $date): bool
     {
         $startDateValue = ($salary->metadata ?? [])['start_date'] ?? null;
@@ -84,9 +89,9 @@ class SalaryPaymentAutomationService
         return $this->ensureMonthlyPayment($salary->id, $firstPaymentDate);
     }
 
-    private function ensureMonthlyPayment(int $salaryId, CarbonInterface $date, bool $forcePending = false): bool
+    private function ensureMonthlyPayment(int $salaryId, CarbonInterface $date, bool $forcePending = false, bool $restoreForecast = false): bool
     {
-        return DB::transaction(function () use ($salaryId, $date, $forcePending): bool {
+        return DB::transaction(function () use ($salaryId, $date, $forcePending, $restoreForecast): bool {
             $salary = RecurringIncome::withoutGlobalScopes()
                 ->whereKey($salaryId)
                 ->lockForUpdate()
@@ -105,14 +110,22 @@ class SalaryPaymentAutomationService
                 ->lockForUpdate()
                 ->first();
 
-            if (! $payment && Income::query()
+            $hasStatementSalary = ! $payment && Income::query()
                 ->where('workspace_id', $salary->workspace_id)
                 ->where('user_id', $salary->user_id)
                 ->where('salary_recurring_income_id', $salary->id)
                 ->where('salary_income_type', 'statement_salary')
                 ->whereYear('received_at', $date->year)
                 ->whereMonth('received_at', $date->month)
-                ->exists()) {
+                ->exists();
+
+            if ($restoreForecast && ($payment || ! $hasStatementSalary || ! $salary->is_active
+                || ! $this->isEligible($salary, $paymentDate)
+                || $paymentDate->toDateString() <= $date->toDateString())) {
+                return false;
+            }
+
+            if (! $payment && $hasStatementSalary && ! $restoreForecast) {
                 return false;
             }
 
@@ -400,6 +413,9 @@ class SalaryPaymentAutomationService
                 }
 
                 $year = (string) $paymentDate->year;
+                if ($metadata['annual_allowance_deleted'][$year][$allowanceType] ?? false) {
+                    continue;
+                }
                 $incomeId = $metadata['annual_allowance_records'][$year][$allowanceType] ?? null;
                 $alreadyRecorded = $incomeId || Income::query()
                     ->where('workspace_id', $salary->workspace_id)

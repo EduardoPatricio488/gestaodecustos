@@ -200,7 +200,7 @@
         <div class="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-b border-zinc-100 px-5 py-3 text-[9px] font-black uppercase tracking-wider text-zinc-500 dark:border-zinc-800">
             <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/40"></span>Dias úteis</span>
             <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-zinc-200 bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-800"></span>Dias não úteis</span>
-            <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40"></span>Feriados</span>
+            <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-sm border border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/40"></span>Feriados e férias</span>
         </div>
 
         {{-- Dias da Semana --}}
@@ -223,9 +223,11 @@
                 @php
                     $dateKey = sprintf('%04d-%02d-%02d', $year, $month, $day);
                     $events = $this->visibleDayEvents->get($dateKey, collect());
-                    $dayHolidays = $this->dayEvents->get($dateKey, collect())->where('subtype', 'public_holiday');
+                    $dayEvents = $this->dayEvents->get($dateKey, collect());
+                    $isHoliday = $dayEvents->contains('subtype', 'public_holiday');
+                    $isVacation = $dayEvents->contains('subtype', 'vacation');
                     $isWeekend = \Carbon\Carbon::parse($dateKey)->isWeekend();
-                    $dayType = $dayHolidays->isNotEmpty() ? 'holiday' : ($isWeekend ? 'non-working' : 'working');
+                    $dayType = $isHoliday ? 'holiday' : ($isVacation ? 'vacation' : ($isWeekend ? 'non-working' : 'working'));
                     $isToday = $dateKey === now()->format('Y-m-d');
                     $isPendingDay = $dateKey >= $pendingFromDate;
 
@@ -256,7 +258,7 @@
                     wire:click="openDayDetail('{{ $dateKey }}')"
                     data-day-type="{{ $dayType }}"
                     @if($isToday) aria-current="date" @endif
-                    class="relative min-h-[110px] sm:min-h-[150px] border-r border-b border-zinc-100 dark:border-zinc-800 p-3 transition-all hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 group/day cursor-pointer {{ $dayType === 'holiday' ? 'bg-amber-50/80 dark:bg-amber-950/20' : ($dayType === 'non-working' ? 'bg-zinc-100/70 dark:bg-zinc-950/50' : 'bg-emerald-50/30 dark:bg-emerald-950/10') }}"
+                    class="relative min-h-[110px] sm:min-h-[150px] border-r border-b border-zinc-100 dark:border-zinc-800 p-3 transition-all hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 group/day cursor-pointer {{ in_array($dayType, ['holiday', 'vacation'], true) ? 'bg-amber-50/80 dark:bg-amber-950/20' : ($dayType === 'non-working' ? 'bg-zinc-100/70 dark:bg-zinc-950/50' : 'bg-emerald-50/30 dark:bg-emerald-950/10') }}"
                 >
                     {{-- Cabeçalho da Célula --}}
                     <div class="flex flex-col items-start gap-1 sm:flex-row sm:items-start sm:justify-between">
@@ -582,6 +584,7 @@
                                     <div class="min-w-0">
                                         <p class="text-xs font-bold text-zinc-700 dark:text-zinc-200">
                                             {{ $period->start_date->format('d/m/Y') }}–{{ $period->end_date->format('d/m/Y') }}
+                                            @if($period->repeats_annually) · Repetição anual @endif
                                         </p>
                                         @if($period->notes)
                                             <p class="truncate text-[10px] text-zinc-500">{{ $period->notes }}</p>
@@ -590,7 +593,7 @@
                                     <button
                                         type="button"
                                         wire:click="deleteVacationPeriod({{ $period->id }})"
-                                        wire:confirm="Remover este período de férias?"
+                                        wire:confirm="{{ $period->repeats_annually ? 'Remover esta folga e todas as suas repetições anuais?' : 'Remover este período de férias?' }}"
                                         class="shrink-0 text-[10px] font-bold text-red-500 hover:text-red-700"
                                     >
                                         Remover

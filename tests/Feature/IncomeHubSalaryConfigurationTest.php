@@ -4,10 +4,13 @@ use App\Livewire\IncomeHub;
 use App\Livewire\Incomes;
 use App\Livewire\Dashboard;
 use App\Livewire\MovementsHub;
+use App\Livewire\PersonalCalendar;
 use App\Models\BankAccount;
 use App\Models\CalendarVacation;
 use App\Models\DailyMealAllowance;
 use App\Models\Expense;
+use App\Models\Goal;
+use App\Models\GoalContribution;
 use App\Models\Income;
 use App\Models\IncomeSimulation;
 use App\Models\RecurringIncome;
@@ -20,7 +23,133 @@ use App\Services\MealAllowanceWorkingDays;
 use App\Services\SalaryPaymentAutomationService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
+
+test('contract scanner suggests explicit days off and saves only confirmed suggestions', function () {
+    $this->travelTo(\Carbon\Carbon::parse('2026-12-06 12:00:00'));
+    Storage::fake('local');
+    config(['services.openrouter.api_key' => 'fake-test-key']);
+    Http::fake(['openrouter.ai/*' => Http::response([
+        'choices' => [['message' => ['content' => json_encode([
+            'company' => 'Empresa Teste', 'salary_gross' => 1200, 'meal_allowance' => 10, 'start_date' => '2026-11-01',
+            'company_days_off' => [
+                ['date' => '12-24', 'excerpt' => 'Folga no dia 24 de dezembro'],
+                ['date' => '2026-12-31', 'excerpt' => 'Folga em 31 de dezembro de 2026'],
+                ['date' => '02-30', 'excerpt' => 'Data inválida'],
+                ['date' => '12-23', 'excerpt' => ''],
+            ],
+        ])]]],
+    ])]);
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+
+    $hub = Livewire::test(IncomeHub::class)
+        ->call('newEmployment', false)
+        ->set('contractScanPhoto', UploadedFile::fake()->image('contrato.jpg'))
+        ->call('scanEmploymentContract')
+        ->call('saveEmployment', false)
+        ->assertSet('showContractScanReview', true)
+        ->assertSee('Rever análise do contrato')
+        ->assertSee('Folgas sugeridas pela IA')
+        ->assertSee('Sub. alimentação diário')
+        ->assertSee('Folga no dia 24 de dezembro')
+        ->assertDontSee('Data inválida');
+    expect(CalendarVacation::count())->toBe(0);
+
+    $hub->call('cancelContractScanReview')
+        ->assertSet('showContractScanReview', false)
+        ->call('saveEmployment', false)
+        ->set('contractScanSelectedDays', ['0'])
+        ->call('confirmContractScanReview')
+        ->assertHasNoErrors();
+    $salary = RecurringIncome::where('source', 'emprego')->whereNull('metadata->income_type')->firstOrFail();
+    $period = CalendarVacation::firstOrFail();
+    expect(CalendarVacation::count())->toBe(1)
+        ->and($period->repeats_annually)->toBeTrue()
+        ->and($period->recurring_income_id)->toBe($salary->id)
+        ->and($period->notes)->toContain('Folga no dia 24 de dezembro')
+        ->and(app(MealAllowanceWorkingDays::class)->dates($salary, \Carbon\Carbon::parse('2026-12-01'))->contains('2026-12-24'))->toBeFalse()
+        ->and(app(MealAllowanceWorkingDays::class)->dates($salary, \Carbon\Carbon::parse('2027-12-01'))->contains('2027-12-24'))->toBeFalse();
+
+    $calendar = Livewire::test(PersonalCalendar::class);
+    expect($calendar->instance()->dayEvents->get('2026-12-24')->contains('label', 'Folga concedida pela empresa'))->toBeTrue();
+    $hub->call('openSalaryPaymentHistory', $salary->id);
+    $december = SalaryPayment::where('recurring_income_id', $salary->id)
+        ->where('payment_year', 2026)->where('payment_month', 12)->firstOrFail();
+    expect($december->status)->toBe('pending')->and((float) $december->meal_allowance)->toBe(190.0);
+
+    $hub->call('editFixed', $salary->id, false)
+        ->set('contractScanPhoto', UploadedFile::fake()->image('contrato.jpg'))
+        ->call('scanEmploymentContract')
+        ->call('saveEmployment', false)
+        ->set('contractScanSelectedDays', ['0', '1'])
+        ->call('confirmContractScanReview')
+        ->assertHasNoErrors();
+    expect(CalendarVacation::count())->toBe(2)
+        ->and(CalendarVacation::where('repeats_annually', false)->firstOrFail()->start_date->toDateString())->toBe('2026-12-31');
+
+    $calendar->call('deleteVacationPeriod', $period->id);
+    expect(app(MealAllowanceWorkingDays::class)->dates($salary, \Carbon\Carbon::parse('2026-12-01'))->contains('2026-12-24'))->toBeTrue();
+    $hub->call('openSalaryPaymentHistory', $salary->id);
+    expect((float) $december->fresh()->meal_allowance)->toBe(190.0);
+});
+
+test('contract review explains when no dated days off were identified', function () {
+    Storage::fake('local');
+    config(['services.openrouter.api_key' => 'fake-test-key']);
+    Http::fake(['openrouter.ai/*' => Http::response([
+        'choices' => [['message' => ['content' => json_encode([
+            'company' => 'Empresa Teste', 'salary_gross' => 1200,
+            'additional_benefits' => ['Uma regalia sem data legível'], 'company_days_off' => [],
+        ])]]],
+    ])]);
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+
+    $hub = Livewire::test(IncomeHub::class)
+        ->call('newEmployment', false)
+        ->set('contractScanPhoto', UploadedFile::fake()->image('contrato.jpg'))
+        ->call('scanEmploymentContract')
+        ->call('saveEmployment', false)
+        ->assertSee('Não foi identificada nenhuma folga com data explícita')
+        ->assertSee('Uma regalia sem data legível');
+    expect(RecurringIncome::count())->toBe(0);
+    $hub->call('confirmContractScanReview')->assertHasNoErrors();
+    expect(RecurringIncome::where('source', 'emprego')->count())->toBe(1)
+        ->and(CalendarVacation::count())->toBe(0);
+});
+
+test('an annual company day affects only its active contract and respects contract dates', function () {
+    $this->travelTo(\Carbon\Carbon::parse('2026-12-06 12:00:00'));
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+    $salary = RecurringIncome::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id, 'description' => 'Empresa',
+        'source' => 'emprego', 'frequency' => 'mensal', 'amount' => 800, 'day_of_month' => 26, 'is_active' => true,
+        'metadata' => ['contract_status' => 'active', 'end_date' => '2027-12-20'],
+    ]);
+    $other = RecurringIncome::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id, 'description' => 'Outra empresa',
+        'source' => 'emprego', 'frequency' => 'mensal', 'amount' => 800, 'day_of_month' => 26, 'is_active' => true,
+    ]);
+    CalendarVacation::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id, 'recurring_income_id' => $salary->id,
+        'start_date' => '2026-12-24', 'end_date' => '2026-12-24', 'repeats_annually' => true,
+    ]);
+    $periods = app(\App\Services\CalendarVacationPeriods::class);
+    expect($periods->forMonth($workspace->id, $user->id, \Carbon\Carbon::parse('2026-12-01'), $salary->id))->toHaveCount(1)
+        ->and($periods->forMonth($workspace->id, $user->id, \Carbon\Carbon::parse('2026-12-01'), $other->id))->toHaveCount(0)
+        ->and($periods->forMonth($workspace->id, $user->id, \Carbon\Carbon::parse('2027-12-01'), $salary->id))->toHaveCount(0);
+    $salary->update(['is_active' => false]);
+    expect($periods->forMonth($workspace->id, $user->id, \Carbon\Carbon::parse('2026-12-01'), $salary->id))->toHaveCount(0);
+});
 
 test('deleting a salary contract preserves received payments and their history', function () {
     $this->travelTo(\Carbon\Carbon::parse('2026-12-06 12:00:00'));
@@ -375,6 +504,115 @@ test('annual allowance payments honor duodecimos start dates and update the bank
         ->call('saveAnnualAllowance')
         ->assertHasNoErrors();
     expect((float) $account->fresh()->balance)->toBe(round($fullHolidayNet + 50, 2));
+});
+
+test('deleting a received annual allowance reverses its effects and prevents recreation in the same year', function (bool $posted) {
+    $this->travelTo(\Carbon\Carbon::parse('2026-12-06 12:00:00'));
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal']);
+    $workspace->users()->updateExistingPivot($user->id, ['role' => 'admin']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+
+    $account = BankAccount::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id, 'name' => 'Banco',
+        'type' => 'corrente', 'currency' => 'EUR', 'balance' => $posted ? 227.4 : 100,
+    ]);
+    $salary = RecurringIncome::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+        'description' => 'MIND', 'source' => 'emprego', 'frequency' => 'mensal',
+        'amount' => 1000, 'day_of_month' => 26, 'is_active' => true,
+        'metadata' => ['salary_gross' => 1200, 'annual_payments' => 14, 'contract_status' => 'active',
+            'start_date' => '2026-01-01', 'christmas_allowance_payment_month_day' => '12-02'],
+    ]);
+    $income = Income::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+        'salary_recurring_income_id' => $salary->id, 'salary_income_type' => 'christmas_allowance',
+        'description' => 'Subsídio de Natal', 'amount' => 127.4, 'received_at' => '2026-12-02',
+    ]);
+    $income->forceFill(['bank_balance_posted' => $posted])->save();
+    $salary->update(['metadata' => array_merge($salary->metadata, ['annual_allowance_records' => ['2026' => ['christmas_allowance' => $income->id]]])]);
+    $goal = Goal::create(['workspace_id' => $workspace->id, 'user_id' => $user->id, 'name' => 'Poupança', 'target_amount' => 100, 'current_amount' => 20]);
+    GoalContribution::create(['workspace_id' => $workspace->id, 'user_id' => $user->id, 'goal_id' => $goal->id, 'income_id' => $income->id, 'amount' => 20]);
+
+    $hub = Livewire::test(IncomeHub::class)->call('openSalaryIncomeHistory', $salary->id, 'allowances')
+        ->assertSee('Eliminar registo do subsídio')
+        ->call('editAnnualAllowance', $income->id)->set('annualAllowanceAmount', 150)
+        ->call('saveAnnualAllowance')->assertHasNoErrors();
+    expect((float) $account->fresh()->current_balance)->toBe(250.0);
+    $hub->call('deleteAnnualAllowance', $income->id)->assertHasNoErrors()
+        ->assertSee('Ainda não existem registos de subsídios');
+    expect(Income::find($income->id))->toBeNull()
+        ->and((float) $account->fresh()->balance)->toBe(100.0)
+        ->and((float) $account->fresh()->current_balance)->toBe(100.0)
+        ->and((float) $goal->fresh()->current_amount)->toBe(0.0)
+        ->and(GoalContribution::where('goal_id', $goal->id)->count())->toBe(0)
+        ->and($salary->fresh()->metadata['annual_allowance_deleted']['2026']['christmas_allowance'])->toBeTrue();
+    expect(app(SalaryPaymentAutomationService::class)->processAnnualAllowances($salary))->toBe(0);
+    $hub->call('editFixed', $salary->id)->call('saveEmployment')->assertHasNoErrors();
+    expect(app(SalaryPaymentAutomationService::class)->processAnnualAllowances($salary))->toBe(0)
+        ->and(Income::where('salary_recurring_income_id', $salary->id)->count())->toBe(0);
+    $this->travelTo(\Carbon\Carbon::parse('2027-12-06 12:00:00'));
+    expect(app(SalaryPaymentAutomationService::class)->processAnnualAllowances($salary))->toBe(1)
+        ->and(Income::where('salary_recurring_income_id', $salary->id)->whereYear('received_at', 2027)->count())->toBe(1);
+})->with([true, false]);
+
+test('annual allowance deletion only accepts received records from the selected contract and rejects viewers', function () {
+    $this->travelTo(\Carbon\Carbon::parse('2026-12-06 12:00:00'));
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal']);
+    $workspace->users()->updateExistingPivot($user->id, ['role' => 'admin']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+    $data = ['workspace_id' => $workspace->id, 'user_id' => $user->id, 'description' => 'Contrato',
+        'source' => 'emprego', 'frequency' => 'mensal', 'amount' => 1000, 'day_of_month' => 26, 'is_active' => false];
+    $salary = RecurringIncome::create($data);
+    $other = RecurringIncome::create($data);
+    $base = ['workspace_id' => $workspace->id, 'user_id' => $user->id, 'salary_income_type' => 'christmas_allowance',
+        'description' => 'Subsídio de Natal', 'amount' => 100];
+    $future = Income::create($base + ['salary_recurring_income_id' => $salary->id, 'received_at' => '2026-12-20']);
+    $otherIncome = Income::create($base + ['salary_recurring_income_id' => $other->id, 'received_at' => '2026-12-02']);
+    $hub = Livewire::test(IncomeHub::class)->call('openSalaryIncomeHistory', $salary->id, 'allowances');
+    expect(fn () => $hub->call('deleteAnnualAllowance', $future->id))->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class)
+        ->and(fn () => $hub->call('deleteAnnualAllowance', $otherIncome->id))->toThrow(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+
+    $viewer = User::factory()->create(['current_workspace_id' => $workspace->id]);
+    $workspace->users()->attach($viewer->id, ['role' => 'viewer']);
+    Livewire::actingAs($viewer)->test(IncomeHub::class)
+        ->set('salaryIncomeHistoryId', $salary->id)->set('salaryIncomeHistoryType', 'allowances')
+        ->call('deleteAnnualAllowance', $otherIncome->id)->assertForbidden();
+    $this->actingAs($user);
+    expect(Income::whereKey([$future->id, $otherIncome->id])->count())->toBe(2);
+});
+
+test('deleting an annual allowance already reflected in a statement does not deduct it again', function () {
+    $this->travelTo(\Carbon\Carbon::parse('2026-12-06 12:00:00'));
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal']);
+    $workspace->users()->updateExistingPivot($user->id, ['role' => 'admin']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+    $account = BankAccount::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id, 'name' => 'Banco',
+        'type' => 'corrente', 'currency' => 'EUR', 'balance' => 100,
+    ]);
+    $salary = RecurringIncome::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id, 'description' => 'MIND',
+        'source' => 'emprego', 'frequency' => 'mensal', 'amount' => 1000, 'day_of_month' => 26, 'is_active' => false,
+    ]);
+    $income = Income::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+        'salary_recurring_income_id' => $salary->id, 'salary_income_type' => 'christmas_allowance',
+        'description' => 'Subsídio de Natal', 'amount' => 100, 'received_at' => '2026-12-02',
+    ]);
+    $account->update([
+        'statement_available_balance' => 500, 'statement_balance_date' => '2026-12-06',
+        'statement_balance_recorded_at' => now(), 'statement_base_balance' => 100,
+        'statement_income_watermark' => $income->id, 'statement_expense_watermark' => 0,
+    ]);
+    Livewire::test(IncomeHub::class)->call('openSalaryIncomeHistory', $salary->id, 'allowances')
+        ->call('deleteAnnualAllowance', $income->id)->assertHasNoErrors();
+    expect(Income::find($income->id))->toBeNull()->and((float) $account->fresh()->current_balance)->toBe(500.0);
 });
 
 test('a future annual allowance is not credited before its payment date', function () {
@@ -1298,6 +1536,82 @@ test('salary bonus calculates net from its editable IRS and social security perc
             'social_security_amount' => 55.0,
             'income_id' => $bonusIncome->id,
         ]);
+});
+
+test('salary bonus calculates gross from the entered net and keeps it when deductions change', function () {
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+    $salary = RecurringIncome::create([
+        'user_id' => $user->id, 'workspace_id' => $workspace->id, 'description' => 'Salário Empresa',
+        'amount' => 1000, 'day_of_month' => 25, 'is_active' => true, 'source' => 'emprego',
+        'frequency' => 'mensal', 'metadata' => ['salary_gross' => 1500],
+    ]);
+
+    $component = Livewire::test(IncomeHub::class)->call('editSalaryBonus', $salary->id)
+        ->assertSeeHtml('wire:model.live.debounce.300ms="recBonusNet"')
+        ->set('recBonusIrsPercentage', 10)->set('recBonusSocialSecurityPercentage', 11)
+        ->set('recBonusNet', 395)->assertSet('recBonusGross', 500)
+        ->assertSet('recBonusIrsAmount', 50)->assertSet('recBonusSocialSecurityAmount', 55)
+        ->set('recBonusDeductIrs', false)->assertSet('recBonusNet', 395)
+        ->assertSet('recBonusGross', 443.82)->assertSet('recBonusSocialSecurityAmount', 48.82)
+        ->call('saveSalaryBonus')->assertHasNoErrors();
+
+    expect((float) Income::firstOrFail()->amount)->toBe(395.0)
+        ->and((float) $salary->fresh()->metadata['bonus']['gross'])->toBe(443.82)
+        ->and((float) $salary->fresh()->metadata['bonus']['net'])->toBe(395.0);
+    $component->call('editSalaryBonus', $salary->id)->set('recBonusGross', 500)
+        ->assertSet('recBonusNet', 445)->call('saveSalaryBonus')->assertHasNoErrors();
+    expect((float) Income::firstOrFail()->amount)->toBe(445.0);
+    $component->call('editSalaryBonus', $salary->id)->set('recBonusNet', 0)
+        ->assertSet('recBonusGross', 0)->call('saveSalaryBonus')->assertHasNoErrors();
+    expect(Income::count())->toBe(0);
+});
+
+test('salary bonus rejects an impossible net and recalculates it when the rates become valid', function () {
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+    $salary = RecurringIncome::create([
+        'user_id' => $user->id, 'workspace_id' => $workspace->id, 'description' => 'Salário Empresa',
+        'amount' => 1000, 'day_of_month' => 25, 'is_active' => true, 'source' => 'emprego',
+        'frequency' => 'mensal', 'metadata' => ['salary_gross' => 1500],
+    ]);
+    $component = Livewire::test(IncomeHub::class)->call('editSalaryBonus', $salary->id)
+        ->set('recBonusIrsPercentage', 89)->set('recBonusSocialSecurityPercentage', 11)
+        ->set('recBonusNet', 200)->assertHasErrors(['recBonusNet'])
+        ->call('saveSalaryBonus')->assertHasErrors(['recBonusNet']);
+    expect(Income::count())->toBe(0);
+    $component->set('recBonusIrsPercentage', 10)->assertHasNoErrors()
+        ->assertSet('recBonusNet', 200)->assertSet('recBonusGross', 253.17)
+        ->call('saveSalaryBonus')->assertHasNoErrors();
+    expect((float) Income::firstOrFail()->amount)->toBe(200.0);
+});
+
+test('salary bonus inversion handles cents and rounding near the maximum gross', function () {
+    $user = User::factory()->create();
+    $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+    $salary = RecurringIncome::create([
+        'user_id' => $user->id, 'workspace_id' => $workspace->id, 'description' => 'Salário Empresa',
+        'amount' => 1000, 'day_of_month' => 25, 'is_active' => true, 'source' => 'emprego',
+        'frequency' => 'mensal', 'metadata' => ['salary_gross' => 1500],
+    ]);
+    $hub = Livewire::test(IncomeHub::class)->call('editSalaryBonus', $salary->id)
+        ->set('recBonusIrsPercentage', 10)->set('recBonusSocialSecurityPercentage', 11)
+        ->set('recBonusNet', 0.01)->assertSet('recBonusGross', 0.01)
+        ->set('recBonusIrsPercentage', 49)->set('recBonusSocialSecurityPercentage', 49)
+        ->assertSet('recBonusGross', 0.49)
+        ->set('recBonusIrsPercentage', 49.9914)->set('recBonusSocialSecurityPercentage', 49.9994)
+        ->set('recBonusNet', 9200)->assertHasNoErrors();
+    $gross = (float) $hub->get('recBonusGross');
+    expect($gross)->toBeLessThanOrEqual(99999999.99)
+        ->and(round($gross - (float) $hub->get('recBonusIrsAmount') - (float) $hub->get('recBonusSocialSecurityAmount'), 2))->toBe(9200.0);
+    $hub->call('saveSalaryBonus')->assertHasNoErrors();
+    expect((float) Income::firstOrFail()->amount)->toBe(9200.0);
 });
 
 test('salary bonus can be saved without deductions and later edited with different settings', function () {
@@ -2609,7 +2923,7 @@ test('annual allowance appears as a separate received payment in salary history 
             ->call('openSalaryPaymentHistory', $salary->id);
 
         expect((float) $allowance->fresh()->amount)->toBe(127.5)
-            ->and((float) $account->fresh()->balance)->toBe(76.43)
+            ->and((float) $account->fresh()->balance)->toBe(0.0)
             ->and((float) $component->viewData('receivedSalaryTotal'))->toBe(881.15)
             ->and(Income::where('salary_recurring_income_id', $salary->id)->where('salary_income_type', 'christmas_allowance')->count())->toBe(1);
         expect(fn () => $component->call('editAnnualAllowance', $future->id))

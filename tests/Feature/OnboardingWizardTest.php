@@ -1356,6 +1356,36 @@ test('onboarding scanner fills the shared salary form without saving until confi
     Http::assertSentCount(1);
 });
 
+test('onboarding scanner review confirms before saving the salary', function () {
+    Storage::fake('local');
+    config(['services.openrouter.api_key' => 'fake-test-key']);
+    Http::fake(['openrouter.ai/*' => Http::response([
+        'choices' => [['message' => ['content' => json_encode([
+            'company' => 'Empresa Teste', 'salary_gross' => 1500,
+            'company_days_off' => [['date' => '12-24', 'excerpt' => 'Folga a 24 de dezembro']],
+        ])]]],
+    ])]);
+    $user = User::factory()->create(['onboarding_completed' => false]);
+    $workspace = Workspace::create(['name' => 'Finanças', 'owner_id' => $user->id, 'type' => 'personal']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+
+    $component = Livewire::test(OnboardingSalary::class)
+        ->set('contractScanPhoto', UploadedFile::fake()->image('contrato.jpg'))
+        ->call('scanEmploymentContract')
+        ->call('saveEmployment')
+        ->assertSet('showContractScanReview', true)
+        ->assertSee('Folga a 24 de dezembro');
+    expect(RecurringIncome::count())->toBe(0);
+
+    $component->set('contractScanSelectedDays', ['0'])
+        ->call('confirmContractScanReview')
+        ->assertHasNoErrors()
+        ->assertDispatched('onboarding-salary-saved');
+    expect(RecurringIncome::where('source', 'emprego')->count())->toBe(1)
+        ->and(\App\Models\CalendarVacation::count())->toBe(1);
+});
+
 test('onboarding scanner reports provider failure without replacing entered salary data', function () {
     Storage::fake('local');
     config(['services.openrouter.api_key' => 'fake-test-key']);

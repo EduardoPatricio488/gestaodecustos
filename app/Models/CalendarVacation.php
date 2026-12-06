@@ -12,10 +12,13 @@ class CalendarVacation extends Model
         'start_date',
         'end_date',
         'notes',
+        'recurring_income_id',
+        'repeats_annually',
     ];
 
     protected $casts = [
         'start_date' => 'date',
         'end_date' => 'date',
+        'repeats_annually' => 'boolean',
     ];
 }

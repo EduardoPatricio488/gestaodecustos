@@ -1017,7 +1017,7 @@ class Dashboard extends Component
 
         $topBankAccounts = Cache::remember("dashboard:top-accounts:{$currentWs->id}:{$user->id}", 60, fn () => BankAccount::where('workspace_id', $currentWs->id)->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
             ->withCurrentBalanceTotals()
-            ->get(['id', 'name', 'balance', 'icon', 'color'])
+            ->get(['id', 'name', 'balance', 'icon', 'color', 'statement_available_balance', 'statement_balance_date', 'statement_balance_recorded_at', 'statement_base_balance', 'statement_income_watermark', 'statement_expense_watermark'])
             ->map(fn ($account) => [
                 'name' => $account->name,
                 'balance' => $account->current_balance,
@@ -1289,9 +1289,12 @@ class Dashboard extends Component
             ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
             ->where('include_in_total', true)
             ->where('status', '!=', 'archived')
+            ->orderByRaw('CASE WHEN statement_balance_recorded_at IS NULL THEN 1 ELSE 0 END')
+            ->orderByDesc('statement_balance_recorded_at')
             ->orderByRaw("CASE WHEN LOWER(COALESCE(bank_name, '')) LIKE ? THEN 0 ELSE 1 END", ['%santander%'])
             ->orderBy('name')
-            ->first(['id', 'name', 'bank_name', 'iban', 'account_number', 'swift', 'holder_name', 'balance', 'color', 'opened_at', 'created_at']);
+            ->first(['id', 'name', 'bank_name', 'iban', 'account_number', 'swift', 'holder_name', 'balance', 'color', 'opened_at', 'created_at',
+                'statement_available_balance', 'statement_balance_date', 'statement_balance_recorded_at', 'statement_base_balance', 'statement_income_watermark', 'statement_expense_watermark']);
 
         $dashboardBankCardIncome = $dashboardBankCardAccount
             ? (float) Income::where('workspace_id', $currentWs->id)
@@ -1308,10 +1311,14 @@ class Dashboard extends Component
                 ->whereDate('spent_at', '<=', now()->toDateString())
                 ->sum('amount')
             : 0.0;
-        $dashboardBankCardBalance = round(
-            (float) ($dashboardBankCardAccount?->balance ?? 0) + $dashboardBankCardIncome - $dashboardBankCardExpense,
-            2
-        );
+        $dashboardBankCardSnapshot = $dashboardBankCardAccount?->statementBalanceComponents();
+        $dashboardBankCardBase = (float) ($dashboardBankCardAccount?->balance ?? 0);
+        if ($dashboardBankCardSnapshot !== null) {
+            $dashboardBankCardBase = $dashboardBankCardSnapshot['base'];
+            $dashboardBankCardIncome = $dashboardBankCardSnapshot['incomes'];
+            $dashboardBankCardExpense = $dashboardBankCardSnapshot['expenses'];
+        }
+        $dashboardBankCardBalance = round($dashboardBankCardBase + $dashboardBankCardIncome - $dashboardBankCardExpense, 2);
 
         $dashboardBankCardMovements = collect();
         if ($dashboardBankCardAccount) {
@@ -1600,6 +1607,7 @@ class Dashboard extends Component
 
             'dashboardBankCardAccount' => $dashboardBankCardAccount,
             'dashboardBankCardBalance' => $dashboardBankCardBalance,
+            'dashboardBankCardBase' => $dashboardBankCardBase,
             'dashboardBankCardIncome' => $dashboardBankCardIncome,
             'dashboardBankCardExpense' => $dashboardBankCardExpense,
             'dashboardBankCardMovements' => $dashboardBankCardMovements,

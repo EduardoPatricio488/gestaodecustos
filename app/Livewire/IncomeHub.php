@@ -3,8 +3,12 @@
 namespace App\Livewire;
 
 use App\Models\BankAccount;
+use App\Models\BankStatementImport;
+use App\Models\CalendarVacation;
 use App\Models\Employee;
+use App\Models\Goal;
 use App\Models\Income;
+use App\Models\PendingStatementSalary;
 use App\Models\RecurringIncome;
 use App\Models\SalaryDocument;
 use App\Models\SalaryPayment;
@@ -13,9 +17,11 @@ use App\Services\CurrencyService;
 use App\Services\MealAllowanceWorkingDays;
 use App\Services\PortugueseNetPayCalculator;
 use App\Services\SalaryPaymentAutomationService;
+use App\Services\StatementSalaryImportService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth; // <--- FALTA ISTO
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -23,6 +29,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -77,6 +84,80 @@ class IncomeHub extends Component
 
     public $recDescription = '';
 
+    public bool $showPendingStatementSalaryPrompt = false;
+
+    public string $pendingStatementSalaryAccountId = '';
+
+    public array $pendingStatementSalaryChoices = [];
+
+    #[Locked]
+    public string $pendingStatementSalaryDecision = '';
+
+    #[Locked]
+    public string $pendingStatementSalaryCompany = '';
+
+    #[Locked]
+    public array $pendingStatementSalaryIds = [];
+
+    #[Computed]
+    public function pendingStatementSalaries()
+    {
+        if (! app(StatementSalaryImportService::class)->matchesCompany((string) $this->recDescription)) {
+            return collect();
+        }
+
+        return PendingStatementSalary::where('workspace_id', auth()->user()->current_workspace_id)
+            ->where('user_id', auth()->id())->orderBy('received_at')->get();
+    }
+
+    #[Computed]
+    public function pendingStatementCompanyNames(): array
+    {
+        return PendingStatementSalary::where('workspace_id', auth()->user()->current_workspace_id)
+            ->where('user_id', auth()->id())->exists() ? [StatementSalaryImportService::COMPANY] : [];
+    }
+
+    public function usePendingStatementCompany(): void
+    {
+        $company = $this->pendingStatementCompanyNames[0] ?? null;
+        if ($company === null) {
+            $this->dispatch('toast', variant: 'warning', text: 'Já não existe uma sugestão de empresa para este extrato.');
+
+            return;
+        }
+
+        $this->recDescription = $company;
+        $this->showPendingStatementSalaryPrompt = false;
+        $this->pendingStatementSalaryDecision = '';
+        $this->pendingStatementSalaryIds = [];
+    }
+
+    #[Computed]
+    public function pendingStatementAccounts()
+    {
+        return BankAccount::onlyBankAccounts()->where('workspace_id', auth()->user()->current_workspace_id)
+            ->where('user_id', auth()->id())->where('currency', 'EUR')->orderBy('name')->get();
+    }
+
+    #[Computed]
+    public function pendingStatementPayments()
+    {
+        $rows = $this->pendingStatementSalaries->map(fn (PendingStatementSalary $salary): array => [
+            'date' => $salary->received_at->toDateString(),
+        ])->all();
+
+        return app(StatementSalaryImportService::class)->pendingPayments(
+            (int) auth()->user()->current_workspace_id, (int) auth()->id(), (string) $this->editingFixedId, $rows,
+        );
+    }
+
+    public function resolvePendingStatementSalaries(bool $associate): void
+    {
+        $this->pendingStatementSalaryDecision = $associate ? 'associate' : 'skip';
+        $this->pendingStatementSalaryCompany = trim((string) $this->recDescription);
+        $this->saveEmployment();
+    }
+
     public string $recPosition = '';
 
     public string $recDepartment = '';
@@ -129,6 +210,61 @@ class IncomeHub extends Component
 
     public bool $contractScanProcessing = false;
 
+    #[Locked]
+    public array $contractScanSuggestions = [];
+
+    #[Locked]
+    public array $contractScanSummary = [];
+
+    #[Locked]
+    public bool $contractScanCompleted = false;
+
+    #[Locked]
+    public bool $showContractScanReview = false;
+
+    #[Locked]
+    public bool $contractScanReviewConfirmed = false;
+
+    #[Locked]
+    public bool $contractScanCloseModal = true;
+
+    public array $contractScanSelectedDays = [];
+
+    public function updatedContractScanPhoto(): void
+    {
+        $this->resetContractScanReview();
+    }
+
+    private function resetContractScanReview(): void
+    {
+        $this->contractScanSuggestions = [];
+        $this->contractScanSummary = [];
+        $this->contractScanSelectedDays = [];
+        $this->contractScanCompleted = false;
+        $this->showContractScanReview = false;
+        $this->contractScanReviewConfirmed = false;
+        $this->contractScanCloseModal = true;
+    }
+
+    public function cancelContractScanReview(): void
+    {
+        $this->showContractScanReview = false;
+        $this->contractScanReviewConfirmed = false;
+    }
+
+    public function confirmContractScanReview(): void
+    {
+        abort_unless($this->contractScanCompleted && $this->showContractScanReview, 404);
+        $this->showContractScanReview = false;
+        $this->contractScanReviewConfirmed = true;
+        try {
+            $this->saveEmployment($this->contractScanCloseModal);
+        } catch (ValidationException $exception) {
+            $this->contractScanReviewConfirmed = false;
+            throw $exception;
+        }
+    }
+
     public string $raiseMode = 'total'; // 'total' ou 'addition'
 
     public string $raiseNextDate = '';
@@ -144,6 +280,9 @@ class IncomeHub extends Component
     public $recBonusGross = 0;
 
     public $recBonusNet = '';
+
+    #[Locked]
+    public string $recBonusCalculationMode = 'gross';
 
     public bool $recBonusDeductIrs = true;
 
@@ -366,6 +505,7 @@ class IncomeHub extends Component
         }
 
         $this->contractScanProcessing = true;
+        $this->resetContractScanReview();
         try {
             // Reduz a fotografia para acelerar o envio e a análise, mantendo legibilidade.
             $originalImage = file_get_contents($this->contractScanPhoto->getRealPath());
@@ -415,7 +555,7 @@ class IncomeHub extends Component
                 'messages' => [
                     [
                         'role' => 'system',
-                        'content' => 'Lê a fotografia de um contrato de trabalho português e extrai apenas dados claramente visíveis, sem inventar. Responde APENAS com um objeto JSON válido, sem Markdown, usando exatamente estas chaves: company, position, department, contract_type (sem_termo, termo_certo, termo_incerto, estagio, prestacao_servicos ou outro), start_date (YYYY-MM-DD), end_date (YYYY-MM-DD), salary_gross (número), annual_payments (12 ou 14), meal_allowance (valor diário), working_days (inteiro), holiday_allowance_gross (número), christmas_allowance_gross (número), allowances_in_duodecimos (boolean), health_insurance (texto), expense_allowance (valor mensal), additional_benefits (array de strings). Usa null nos campos ausentes e [] se não houver benefícios. Em additional_benefits inclui cada benefício/regalia explicitamente mencionado como um item separado, com valor ou condição quando legível; não repitas dados já representados noutros campos. Distingue salário bruto de líquido. Converte datas para YYYY-MM-DD.',
+                        'content' => 'Lê a fotografia de um contrato de trabalho português e extrai apenas dados claramente visíveis, sem inventar. Responde APENAS com um objeto JSON válido, sem Markdown, usando exatamente estas chaves: company, position, department, contract_type (sem_termo, termo_certo, termo_incerto, estagio, prestacao_servicos ou outro), start_date (YYYY-MM-DD), end_date (YYYY-MM-DD), salary_gross (número), annual_payments (12 ou 14), meal_allowance (valor diário), working_days (inteiro), holiday_allowance_gross (número), christmas_allowance_gross (número), allowances_in_duodecimos (boolean), health_insurance (texto), expense_allowance (valor mensal), additional_benefits (array de strings), company_days_off (array de objetos com date e excerpt). Em company_days_off indica apenas folgas expressamente atribuídas pela empresa com dia e mês inequívocos, copiando em excerpt a expressão visível que fundamenta cada uma. Em date usa YYYY-MM-DD quando o ano está explícito, ou MM-DD quando não está. Não infiras folgas, anos, condições, recorrência ou direitos a subsídio. Usa [] quando não houver folgas explícitas. Usa null nos campos ausentes e [] se não houver benefícios. Em additional_benefits inclui cada benefício/regalia explicitamente mencionado como um item separado, com valor ou condição quando legível; não repitas dados já representados noutros campos. Distingue salário bruto de líquido. Converte datas para YYYY-MM-DD.',
                     ],
                     [
                         'role' => 'user',
@@ -551,6 +691,47 @@ class IncomeHub extends Component
                 $this->recAdditionalBenefits = mb_substr($benefits, 0, 2000);
             }
 
+            if (is_array($data['company_days_off'] ?? null)) {
+                foreach (array_slice($data['company_days_off'], 0, 30) as $dayOff) {
+                    if (! is_array($dayOff) || ! is_string($dayOff['date'] ?? null) || ! is_string($dayOff['excerpt'] ?? null)) {
+                        continue;
+                    }
+                    $date = trim($dayOff['date']);
+                    $excerpt = mb_substr(trim($dayOff['excerpt']), 0, 500);
+                    $annual = (bool) preg_match('/^\d{2}-\d{2}$/', $date);
+                    $parts = explode('-', $date);
+                    $valid = $annual
+                        ? checkdate((int) $parts[0], (int) $parts[1], 2024)
+                        : (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)
+                            && checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0])
+                            && (int) $parts[0] >= 2000 && (int) $parts[0] <= 2100;
+                    if ($valid && $excerpt !== '') {
+                        $this->contractScanSuggestions[] = ['date' => $date, 'excerpt' => $excerpt, 'annual' => $annual];
+                    }
+                }
+            }
+
+            foreach ([
+                'company' => 'Empresa', 'position' => 'Cargo', 'department' => 'Departamento',
+                'contract_type' => 'Tipo de contrato', 'start_date' => 'Início', 'end_date' => 'Fim',
+                'salary_gross' => 'Salário bruto (€)', 'annual_payments' => 'Pagamentos anuais',
+                'meal_allowance' => 'Sub. alimentação diário (€)', 'working_days' => 'Dias trabalhados',
+                'holiday_allowance_gross' => 'Sub. férias bruto (€)', 'christmas_allowance_gross' => 'Sub. Natal bruto (€)',
+                'allowances_in_duodecimos' => 'Duodécimos', 'health_insurance' => 'Seguro de saúde',
+                'expense_allowance' => 'Ajuda de custos mensal (€)', 'additional_benefits' => 'Outros benefícios',
+            ] as $key => $label) {
+                $value = $data[$key] ?? null;
+                if (is_array($value) && $key === 'additional_benefits') {
+                    $value = collect($value)->filter(fn ($item) => is_string($item) && trim($item) !== '')
+                        ->map(fn (string $item) => trim($item))->implode('; ');
+                } elseif (is_bool($value)) {
+                    $value = $value ? 'Sim' : 'Não';
+                }
+                if (is_scalar($value) && trim((string) $value) !== '') {
+                    $this->contractScanSummary[$label] = mb_substr(trim((string) $value), 0, 2000);
+                }
+            }
+            $this->contractScanCompleted = true;
             $this->recContractStatus = 'active';
             $this->recalculateEmploymentSalary();
             $this->salaryFormMode = 'manual';
@@ -567,6 +748,13 @@ class IncomeHub extends Component
     {
         if (auth()->user()->isViewer()) {
             $this->dispatch('toast', variant: 'error', text: 'Ação negada.');
+
+            return null;
+        }
+
+        if ($this->contractScanCompleted && ! $this->contractScanReviewConfirmed) {
+            $this->contractScanCloseModal = $closeModal;
+            $this->showContractScanReview = true;
 
             return null;
         }
@@ -615,6 +803,8 @@ class IncomeHub extends Component
             'recMealAllowance' => 'required|numeric|min:0',
             'recWorkingDays' => 'required|integer|between:0,31',
             'recSalaryReceivedThisMonth' => 'boolean',
+            'contractScanSelectedDays' => 'array',
+            'contractScanSelectedDays.*' => ['integer', 'distinct', Rule::in(array_keys($this->contractScanSuggestions))],
             'recIrsJovem' => 'boolean',
             'recIrsJovemYear' => 'required_if:recIrsJovem,true|integer|between:1,10',
             'recIrsJovemStartYear' => 'nullable|integer|between:2022,2100',
@@ -665,6 +855,26 @@ class IncomeHub extends Component
         ], [
             'recDuodecimosStartDate.date_format' => 'Indica uma data de início válida para os duodécimos.',
         ]);
+
+        $pendingStatementSalaries = $this->pendingStatementSalaries;
+        $pendingIds = $pendingStatementSalaries->pluck('id')->sort()->values()->all();
+        if ($pendingStatementSalaries->isNotEmpty()
+            && ($this->pendingStatementSalaryDecision === '' || $this->pendingStatementSalaryCompany !== trim((string) $this->recDescription)
+                || $this->pendingStatementSalaryIds !== $pendingIds)) {
+            $this->showPendingStatementSalaryPrompt = true;
+            $this->pendingStatementSalaryDecision = '';
+            $this->pendingStatementSalaryIds = $pendingIds;
+            if ($this->pendingStatementSalaryAccountId === '' && $this->pendingStatementAccounts->count() === 1) {
+                $this->pendingStatementSalaryAccountId = (string) $this->pendingStatementAccounts->first()->id;
+            }
+            return null;
+        }
+        if ($pendingStatementSalaries->isNotEmpty() && $this->pendingStatementSalaryDecision === 'associate'
+            && $pendingStatementSalaries->contains(fn (PendingStatementSalary $salary): bool => ! $salary->bank_account_id)) {
+            $this->validate(['pendingStatementSalaryAccountId' => 'required|integer'], [
+                'pendingStatementSalaryAccountId.required' => 'Seleciona a conta bancária dos ordenados sem conta identificada.',
+            ]);
+        }
 
         $isSeparateMealCard = $this->recMealDestination === 'meal_card';
         $mealCardIncomeId = null;
@@ -773,6 +983,7 @@ class IncomeHub extends Component
                     : null,
                 'annual_allowance_records' => $existingSalary?->metadata['annual_allowance_records'] ?? [],
                 'annual_allowance_pending_amounts' => $existingSalary?->metadata['annual_allowance_pending_amounts'] ?? [],
+                'annual_allowance_deleted' => $existingSalary?->metadata['annual_allowance_deleted'] ?? [],
                 'allowances_in_duodecimos' => $this->recDuodecimosPercentage > 0 || $this->recAllowancesInDuodecimos,
                 'monthly_duodecimos' => $configuredDuodecimos,
                 'duodecimos_start_date' => $scheduled ? $this->recDuodecimosStartDate : null,
@@ -806,67 +1017,138 @@ class IncomeHub extends Component
                 ->exists(), 422, 'Conta bancária do subsídio de alimentação inválida.');
         }
 
-        $salaryId = DB::transaction(function () use ($data, $isSeparateMealCard, &$mealCardIncomeId): int {
-            if ($this->editingFixedId) {
-                $salary = RecurringIncome::where('workspace_id', auth()->user()->current_workspace_id)
-                    ->where('user_id', auth()->id())
-                    ->whereKey($this->editingFixedId)->firstOrFail();
-                $mealCardIncomeId = $salary->metadata['meal_card_income_id'] ?? null;
-                if (isset($salary->metadata['annual_raise'])) {
-                    $data['metadata']['annual_raise'] = $salary->metadata['annual_raise'];
-                }
-                $salary->fill($data);
-                $salary->save();
-            } else {
-                $salary = RecurringIncome::create($data);
-            }
-
-            if ($isSeparateMealCard && (float) $this->calculatedSA > 0) {
-                $mealIncomeData = [
-                    'user_id' => $salary->user_id,
-                    'workspace_id' => auth()->user()->current_workspace_id,
-                    'description' => 'Subsídio de alimentação (cartão) — '.$this->recDescription,
-                    'amount' => $this->calculatedSA,
-                    'day_of_month' => $this->recDay,
-                    'source' => 'emprego',
-                    'frequency' => 'mensal',
-                    'is_active' => true,
-                    'bank_account_id' => null,
-                    'metadata' => [
-                        'income_type' => 'meal_card_allowance',
-                        'linked_salary_id' => $salary->id,
-                        'linked_salary_description' => $this->recDescription,
-                        'start_date' => $this->recStartDate ?: null,
-                        'end_date' => $this->recEndDate ?: null,
-                    ],
-                ];
-
-                if ($mealCardIncomeId) {
-                    $mealIncome = RecurringIncome::where('workspace_id', auth()->user()->current_workspace_id)
-                        ->whereKey($mealCardIncomeId)
-                        ->firstOrFail();
-                    $mealIncome->fill($mealIncomeData);
-                    $mealIncome->save();
+        try {
+            $salaryId = DB::transaction(function () use ($data, $isSeparateMealCard, &$mealCardIncomeId): int {
+                if ($this->editingFixedId) {
+                    $salary = RecurringIncome::where('workspace_id', auth()->user()->current_workspace_id)
+                        ->where('user_id', auth()->id())
+                        ->whereKey($this->editingFixedId)->firstOrFail();
+                    $mealCardIncomeId = $salary->metadata['meal_card_income_id'] ?? null;
+                    if (isset($salary->metadata['annual_raise'])) {
+                        $data['metadata']['annual_raise'] = $salary->metadata['annual_raise'];
+                    }
+                    $salary->fill($data);
+                    $salary->save();
                 } else {
-                    $mealIncome = RecurringIncome::create($mealIncomeData);
+                    $salary = RecurringIncome::create($data);
                 }
 
-                $salary->metadata = array_merge($salary->metadata ?? [], ['meal_card_income_id' => $mealIncome->id]);
-                $salary->save();
-            } elseif ($mealCardIncomeId) {
-                RecurringIncome::where('workspace_id', auth()->user()->current_workspace_id)
-                    ->where('user_id', auth()->id())
-                    ->whereKey($mealCardIncomeId)
-                    ->delete();
+                foreach ($this->contractScanSelectedDays as $index) {
+                    $suggestion = $this->contractScanSuggestions[(int) $index];
+                    $year = now()->year;
+                    if ($suggestion['annual']) {
+                        [$month, $day] = array_map('intval', explode('-', $suggestion['date']));
+                        while (! checkdate($month, $day, $year)) {
+                            $year++;
+                        }
+                        $date = sprintf('%04d-%02d-%02d', $year, $month, $day);
+                    } else {
+                        $date = $suggestion['date'];
+                    }
 
-                $salary->metadata = array_diff_key($salary->metadata ?? [], ['meal_card_income_id' => true]);
-                $salary->save();
+                    $existingDays = CalendarVacation::where('workspace_id', $salary->workspace_id)
+                        ->where('user_id', $salary->user_id)
+                        ->where('recurring_income_id', $salary->id)
+                        ->where('repeats_annually', $suggestion['annual'])
+                        ->get();
+                    $duplicate = $existingDays->contains(fn (CalendarVacation $period): bool => $suggestion['annual']
+                        ? $period->start_date->format('m-d') === $suggestion['date']
+                        : $period->start_date->toDateString() === $date && $period->end_date->toDateString() === $date);
+                    if (! $duplicate) {
+                        CalendarVacation::create([
+                            'workspace_id' => $salary->workspace_id,
+                            'user_id' => $salary->user_id,
+                            'recurring_income_id' => $salary->id,
+                            'repeats_annually' => $suggestion['annual'],
+                            'start_date' => $date,
+                            'end_date' => $date,
+                            'notes' => 'Folga concedida pela empresa · '.$suggestion['excerpt'],
+                        ]);
+                    }
+                }
+
+                if ($isSeparateMealCard && (float) $this->calculatedSA > 0) {
+                    $mealIncomeData = [
+                        'user_id' => $salary->user_id,
+                        'workspace_id' => auth()->user()->current_workspace_id,
+                        'description' => 'Subsídio de alimentação (cartão) — '.$this->recDescription,
+                        'amount' => $this->calculatedSA,
+                        'day_of_month' => $this->recDay,
+                        'source' => 'emprego',
+                        'frequency' => 'mensal',
+                        'is_active' => true,
+                        'bank_account_id' => null,
+                        'metadata' => [
+                            'income_type' => 'meal_card_allowance',
+                            'linked_salary_id' => $salary->id,
+                            'linked_salary_description' => $this->recDescription,
+                            'start_date' => $this->recStartDate ?: null,
+                            'end_date' => $this->recEndDate ?: null,
+                        ],
+                    ];
+
+                    if ($mealCardIncomeId) {
+                        $mealIncome = RecurringIncome::where('workspace_id', auth()->user()->current_workspace_id)
+                            ->whereKey($mealCardIncomeId)
+                            ->firstOrFail();
+                        $mealIncome->fill($mealIncomeData);
+                        $mealIncome->save();
+                    } else {
+                        $mealIncome = RecurringIncome::create($mealIncomeData);
+                    }
+
+                    $salary->metadata = array_merge($salary->metadata ?? [], ['meal_card_income_id' => $mealIncome->id]);
+                    $salary->save();
+                } elseif ($mealCardIncomeId) {
+                    RecurringIncome::where('workspace_id', auth()->user()->current_workspace_id)
+                        ->where('user_id', auth()->id())
+                        ->whereKey($mealCardIncomeId)
+                        ->delete();
+
+                    $salary->metadata = array_diff_key($salary->metadata ?? [], ['meal_card_income_id' => true]);
+                    $salary->save();
+                }
+
+                if ($this->pendingStatementSalaryDecision === 'associate'
+                    && app(StatementSalaryImportService::class)->matchesCompany((string) $salary->description)) {
+                    $pending = PendingStatementSalary::where('workspace_id', $salary->workspace_id)
+                        ->where('user_id', $salary->user_id)->lockForUpdate()->get();
+                    if ($pending->pluck('id')->sort()->values()->all() !== $this->pendingStatementSalaryIds) {
+                        throw new \RuntimeException('Os ordenados pendentes foram alterados. Revê a lista antes de confirmar.');
+                    }
+                    foreach ($pending as $item) {
+                        $import = BankStatementImport::where('workspace_id', $salary->workspace_id)
+                            ->where('user_id', $salary->user_id)->findOrFail($item->bank_statement_import_id);
+                        $result = app(StatementSalaryImportService::class)->import(
+                            auth()->user()->currentWorkspace, (int) auth()->id(), $import,
+                            [['date' => $item->received_at->toDateString(), 'description' => $item->description, 'amount' => $item->amount]],
+                            (string) $salary->id, (int) ($item->bank_account_id ?: $this->pendingStatementSalaryAccountId),
+                            $this->pendingStatementSalaryChoices,
+                        );
+                        $import->increment('transactions_imported', $result['created']);
+                        $item->delete();
+                    }
+                }
+                app(SalaryPaymentAutomationService::class)->processAnnualAllowances($salary);
+
+                return $salary->id;
+            });
+        } catch (\RuntimeException $exception) {
+            if ($this->pendingStatementSalaryDecision !== 'associate') {
+                throw $exception;
             }
+            $this->addError('pendingStatementSalary', $exception->getMessage());
+            return null;
+        }
 
-            app(SalaryPaymentAutomationService::class)->processAnnualAllowances($salary);
-
-            return $salary->id;
-        });
+        Cache::forget('dashboard:top-accounts:'.auth()->user()->current_workspace_id.':'.auth()->id());
+        Cache::forget('dashboard:account-overview:v1:'.auth()->user()->current_workspace_id.':'.auth()->id());
+        $this->showPendingStatementSalaryPrompt = false;
+        $this->pendingStatementSalaryDecision = '';
+        $this->pendingStatementSalaryCompany = '';
+        $this->pendingStatementSalaryIds = [];
+        $this->pendingStatementSalaryAccountId = '';
+        $this->pendingStatementSalaryChoices = [];
 
         // Partilhar o mesmo logótipo com os restantes salários da mesma empresa no workspace.
         if ($companyLogoPath) {
@@ -893,6 +1175,7 @@ class IncomeHub extends Component
 
         // 4. Fechar e avisar
         $this->contractScanPhoto = null;
+        $this->resetContractScanReview();
         $this->recCompanyLogoFile = null;
         $this->recCompanyLogoPath = null;
         $this->salaryFormMode = 'manual';
@@ -1482,7 +1765,14 @@ class IncomeHub extends Component
         }
 
         $this->editingFixedId = null;
+        $this->showPendingStatementSalaryPrompt = false;
+        $this->pendingStatementSalaryDecision = '';
+        $this->pendingStatementSalaryCompany = '';
+        $this->pendingStatementSalaryIds = [];
+        $this->pendingStatementSalaryAccountId = '';
+        $this->pendingStatementSalaryChoices = [];
         $this->contractScanPhoto = null;
+        $this->resetContractScanReview();
         $this->recCompanyLogoFile = null;
         $this->recCompanyLogoPath = null;
         $this->salaryFormMode = 'manual';
@@ -1522,6 +1812,7 @@ class IncomeHub extends Component
         $this->recIrsJovemYear = 1;
         $this->recIrsJovemStartYear = '';
         $this->recBonusType = 'none';
+        $this->recBonusCalculationMode = 'gross';
         $this->recBonusGross = 0;
         $this->recBonusNet = '';
         $this->recBonusDeductIrs = true;
@@ -1579,6 +1870,21 @@ class IncomeHub extends Component
         $this->editingSalaryPaymentId = null;
         $this->salaryPaymentForm = [];
         $this->reset(['editingAnnualAllowanceId', 'annualAllowanceAmount']);
+    }
+
+    public function restoreCurrentSalaryForecast(): void
+    {
+        abort_if(auth()->user()->isViewer(), 403);
+        abort_unless($this->salaryPaymentHistoryContractId, 404);
+        $salary = $this->salaryDetailsContract($this->salaryPaymentHistoryContractId);
+
+        if (! app(SalaryPaymentAutomationService::class)->restoreCurrentMonthForecast($salary)) {
+            $this->dispatch('toast', variant: 'error', text: 'Não foi possível repor a previsão: verifica o contrato e os pagamentos deste mês.');
+
+            return;
+        }
+
+        $this->dispatch('toast', text: 'Previsão salarial reposta. O ordenado importado mantém-se separado.');
     }
 
     public function openIncomeSource(string $source): void
@@ -1951,6 +2257,14 @@ class IncomeHub extends Component
             ->findOrFail($id);
         abort_if($record->source === 'emprego' && (int) $record->user_id !== (int) auth()->id(), 404);
 
+        $this->resetContractScanReview();
+        $this->showPendingStatementSalaryPrompt = false;
+        $this->pendingStatementSalaryDecision = '';
+        $this->pendingStatementSalaryCompany = '';
+        $this->pendingStatementSalaryIds = [];
+        $this->pendingStatementSalaryAccountId = '';
+        $this->pendingStatementSalaryChoices = [];
+
         // Guardamos o ID para saber que estamos em modo EDIÇÃO
         $this->editingFixedId = $record->id;
 
@@ -2029,6 +2343,7 @@ class IncomeHub extends Component
             $this->recIrsJovemStartYear = (string) ($meta['irs_jovem_start_year'] ?? '');
             $bonus = $meta['bonus'] ?? [];
             $this->recBonusType = $bonus['type'] ?? 'none';
+            $this->recBonusCalculationMode = 'gross';
             $this->recBonusGross = $bonus['gross'] ?? 0;
             $this->recBonusNet = $bonus['net'] ?? '';
             $this->recBonusDate = $bonus['received_at'] ?? now()->format('Y-m-d');
@@ -2139,6 +2454,7 @@ class IncomeHub extends Component
         $this->recIrsJovem = (bool) ($metadata['irs_jovem'] ?? false);
         $this->recIrsJovemYear = (int) ($metadata['irs_jovem_year'] ?? 1);
         $this->recIrsJovemStartYear = (string) ($metadata['irs_jovem_start_year'] ?? '');
+        $this->recBonusCalculationMode = 'gross';
         $this->recBonusGross = $bonus['gross'] ?? 0;
         $this->recBonusNet = $bonus['net'] ?? '';
         $this->recBonusDate = $bonus['received_at'] ?? now()->format('Y-m-d');
@@ -2162,7 +2478,26 @@ class IncomeHub extends Component
             return;
         }
 
-        $this->recalculateBonusAmounts();
+        if ($this->recBonusCalculationMode === 'net') {
+            $this->validate([
+                'recBonusNet' => 'required|numeric|min:0|max:99999999.99|decimal:0,2',
+                'recBonusIrsPercentage' => 'required|numeric|between:0,100|decimal:0,4',
+                'recBonusSocialSecurityPercentage' => 'required|numeric|between:0,100|decimal:0,4',
+            ], [
+                'recBonusNet.required' => 'Indica o valor líquido do prémio.',
+                'recBonusNet.numeric' => 'Indica um valor líquido válido.',
+                'recBonusNet.min' => 'O valor líquido não pode ser negativo.',
+                'recBonusNet.max' => 'O valor líquido ultrapassa o limite permitido.',
+                'recBonusNet.decimal' => 'Indica o valor líquido com até duas casas decimais.',
+                'recBonusIrsPercentage.decimal' => 'Indica a taxa de IRS com até quatro casas decimais.',
+                'recBonusSocialSecurityPercentage.decimal' => 'Indica a taxa de Segurança Social com até quatro casas decimais.',
+            ]);
+            if (! $this->recalculateBonusFromNet()) {
+                return;
+            }
+        } else {
+            $this->recalculateBonusAmounts();
+        }
         $this->validate([
             'salaryBonusId' => 'required|integer',
             'recBonusGross' => 'required|numeric|min:0',
@@ -2255,6 +2590,7 @@ class IncomeHub extends Component
         $this->reset(['salaryBonusId', 'recBonusGross', 'recBonusNet']);
         $this->recBonusType = 'none';
         $this->recBonusGross = 0;
+        $this->recBonusCalculationMode = 'gross';
         $this->recBonusDeductIrs = true;
         $this->recBonusIrsPercentage = 0;
         $this->recBonusIrsAmount = 0;
@@ -2328,7 +2664,7 @@ class IncomeHub extends Component
             $income->save();
 
             $difference = round((float) $income->amount - $previousAmount, 2);
-            if ($income->bank_account_id && $difference !== 0.0) {
+            if ($income->bank_account_id && $income->bank_balance_posted && $difference !== 0.0) {
                 $updated = BankAccount::withoutGlobalScopes()
                     ->where('workspace_id', $income->workspace_id)
                     ->whereKey($income->bank_account_id)
@@ -2341,6 +2677,55 @@ class IncomeHub extends Component
 
         $this->reset(['editingAnnualAllowanceId', 'annualAllowanceAmount']);
         $this->dispatch('toast', text: 'Valor do subsídio atualizado.');
+    }
+
+    public function deleteAnnualAllowance(int $incomeId): void
+    {
+        abort_if(auth()->user()->isViewer(), 403);
+        abort_unless($this->salaryIncomeHistoryType === 'allowances' && $this->salaryIncomeHistoryId, 404);
+
+        DB::transaction(function () use ($incomeId): void {
+            $salary = RecurringIncome::where('workspace_id', auth()->user()->current_workspace_id)
+                ->where('user_id', auth()->id())->where('source', 'emprego')
+                ->whereNull('metadata->income_type')->lockForUpdate()->findOrFail($this->salaryIncomeHistoryId);
+            $income = $this->annualAllowanceHistoryQuery()
+                ->where('salary_recurring_income_id', $salary->id)->lockForUpdate()->findOrFail($incomeId);
+
+            if ($income->bank_account_id && $income->bank_balance_posted) {
+                $updated = BankAccount::withoutGlobalScopes()->where('workspace_id', $income->workspace_id)
+                    ->where('user_id', $income->user_id)->whereKey($income->bank_account_id)
+                    ->decrement('balance', (float) $income->amount);
+                if (! $updated) {
+                    throw new \RuntimeException('Não foi possível atualizar o saldo da conta associada ao subsídio.');
+                }
+            }
+
+            foreach ($income->goalContributions()->lockForUpdate()->get() as $contribution) {
+                $goal = Goal::where('workspace_id', $income->workspace_id)
+                    ->lockForUpdate()->findOrFail($contribution->goal_id);
+                $goal->current_amount = max(0, round((float) $goal->current_amount - (float) $contribution->amount, 2));
+                $goal->save();
+                $contribution->delete();
+            }
+
+            $year = (string) $income->received_at->year;
+            $type = $income->salary_income_type;
+            $metadata = $salary->metadata ?? [];
+            if (($metadata['annual_allowance_records'][$year][$type] ?? null) == $income->id) {
+                unset($metadata['annual_allowance_records'][$year][$type]);
+            }
+            unset($metadata['annual_allowance_pending_amounts'][$year][$type]);
+            $metadata['annual_allowance_deleted'][$year][$type] = true;
+            $salary->metadata = $metadata;
+            $salary->save();
+            $income->delete();
+        });
+
+        $this->reset(['editingAnnualAllowanceId', 'annualAllowanceAmount']);
+        Cache::forget('dashboard:top-accounts:'.auth()->user()->current_workspace_id.':'.auth()->id());
+        Cache::forget('dashboard:account-overview:v1:'.auth()->user()->current_workspace_id.':'.auth()->id());
+        $this->dispatch('dashboard-record-created');
+        $this->dispatch('toast', text: 'Registo do subsídio eliminado.');
     }
 
     private function annualAllowanceHistoryQuery()
@@ -2357,6 +2742,12 @@ class IncomeHub extends Component
 
     public function updated($propertyName)
     {
+        if ($propertyName === 'recDescription') {
+            $this->showPendingStatementSalaryPrompt = false;
+            $this->pendingStatementSalaryDecision = '';
+            $this->pendingStatementSalaryIds = [];
+        }
+
         if ($propertyName === 'recContractType' && $this->recContractType === 'sem_termo') {
             $this->recEndDate = '';
         }
@@ -2397,14 +2788,25 @@ class IncomeHub extends Component
             $this->recalculateEmploymentSalary();
         }
 
-        if (in_array($propertyName, [
+        if ($propertyName === 'recBonusNet') {
+            $this->recBonusCalculationMode = 'net';
+            $this->recalculateBonusFromNet();
+        } elseif (in_array($propertyName, [
             'recBonusGross',
             'recBonusDeductIrs',
             'recBonusIrsPercentage',
             'recBonusDeductSocialSecurity',
             'recBonusSocialSecurityPercentage',
         ], true)) {
-            $this->recalculateBonusAmounts();
+            if ($propertyName === 'recBonusGross') {
+                $this->recBonusCalculationMode = 'gross';
+                $this->resetValidation('recBonusNet');
+            }
+            if ($this->recBonusCalculationMode === 'net') {
+                $this->recalculateBonusFromNet();
+            } else {
+                $this->recalculateBonusAmounts();
+            }
         }
 
         // --- 2. LÓGICA DE RENDAS (IMOBILIÁRIO) ---
@@ -2783,6 +3185,91 @@ class IncomeHub extends Component
         $this->calculatedIRSJovemExemptIncome = $result['irs_jovem_exempt_income'];
         $this->calculatedSA = $result['meal_total'];
         $this->recAmount = $result['net'];
+    }
+
+    private function recalculateBonusFromNet(): bool
+    {
+        $this->resetValidation('recBonusNet');
+        $this->recBonusGross = '';
+        $this->recBonusIrsAmount = 0;
+        $this->recBonusSocialSecurityAmount = 0;
+
+        if (! is_numeric($this->recBonusNet) || (float) $this->recBonusNet < 0
+            || (float) $this->recBonusNet > 99999999.99
+            || round((float) $this->recBonusNet, 2) != (float) $this->recBonusNet) {
+            $this->addError('recBonusNet', 'Indica um valor líquido válido, com até duas casas decimais.');
+
+            return false;
+        }
+        foreach ([$this->recBonusIrsPercentage, $this->recBonusSocialSecurityPercentage] as $rate) {
+            if ($rate < 0 || $rate > 100 || round($rate, 4) != $rate) {
+                $this->addError('recBonusNet', 'Indica taxas entre 0 e 100%, com até quatro casas decimais.');
+
+                return false;
+            }
+        }
+        $net = (int) round((float) $this->recBonusNet * 100);
+        $irsRate = $this->recBonusDeductIrs ? (int) round($this->recBonusIrsPercentage * 10000) : 0;
+        $socialRate = $this->recBonusDeductSocialSecurity ? (int) round($this->recBonusSocialSecurityPercentage * 10000) : 0;
+        $remaining = 1000000 - $irsRate - $socialRate;
+        if ($net > 0 && $remaining <= 0) {
+            $this->addError('recBonusNet', 'Para calcular um líquido positivo, a soma dos descontos selecionados tem de ser inferior a 100%.');
+
+            return false;
+        }
+        if ($net === 0) {
+            $this->recBonusGross = 0;
+            $this->recalculateBonusAmounts();
+
+            return true;
+        }
+
+        $calculate = fn (int $gross): int => $gross
+            - intdiv($gross * $irsRate + 500000, 1000000)
+            - intdiv($gross * $socialRate + 500000, 1000000);
+        $low = 0;
+        $high = 9999999999;
+        if ($calculate($high) < $net) {
+            $minimum = max(0, intdiv(max(0, $net - 1) * 1000000, $remaining));
+            while ($high > $minimum && $calculate($high) !== $net) {
+                $high--;
+            }
+            if ($calculate($high) !== $net) {
+                $this->addError('recBonusNet', 'O bruto calculado ultrapassa o limite permitido de 99 999 999,99 €.');
+
+                return false;
+            }
+        }
+        // Cada cêntimo de bruto aumenta o líquido, no máximo, em um cêntimo, mesmo com arredondamentos.
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            if ($calculate($middle) < $net) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+        if ($calculate($low) !== $net) {
+            $this->addError('recBonusNet', 'Não foi possível calcular o bruto para este líquido e estas taxas.');
+
+            return false;
+        }
+        $estimate = min(9999999999, intdiv($net * 1000000 + intdiv($remaining, 2), $remaining));
+        $distance = abs($low - $estimate);
+        for ($offset = 0; $offset <= $distance; $offset++) {
+            foreach ([$estimate - $offset, $estimate + $offset] as $candidate) {
+                if ($candidate >= 0 && $candidate <= 9999999999 && $calculate($candidate) === $net) {
+                    $low = $candidate;
+                    break 2;
+                }
+            }
+        }
+        $this->recBonusGross = $low / 100;
+        $this->recBonusIrsAmount = intdiv($low * $irsRate + 500000, 1000000) / 100;
+        $this->recBonusSocialSecurityAmount = intdiv($low * $socialRate + 500000, 1000000) / 100;
+        $this->recBonusNet = $net / 100;
+
+        return true;
     }
 
     private function recalculateBonusAmounts(): void
@@ -3542,6 +4029,11 @@ class IncomeHub extends Component
 
             return (float) $payment->net_received + ($mealCard ? 0 : (float) $payment->meal_allowance);
         });
+        $thisMonthPaidSalaryNet += (float) $salaryExtraIncomes
+            ->where('salary_income_type', 'statement_salary')
+            ->filter(fn (Income $income): bool => $income->received_at?->format('Y-m') === $thisMonth->format('Y-m')
+                && $income->received_at->toDateString() <= now()->toDateString())
+            ->sum(fn (Income $income): float => (float) ($income->amount_converted ?? $income->amount));
 
         // Só contar contratos sem pagamento registado quando o utilizador
         // confirmou explicitamente que já recebeu o salário neste mês.
@@ -3559,7 +4051,8 @@ class IncomeHub extends Component
         });
 
         $thisMonthSalaryExtras = (float) $salaryExtraIncomes
-            ->filter(fn (Income $income) => $income->received_at?->month === $thisMonth->month
+            ->filter(fn (Income $income) => $income->salary_income_type !== 'statement_salary'
+                && $income->received_at?->month === $thisMonth->month
                 && $income->received_at?->year === $thisMonth->year
                 && ! (bool) $income->added_to_salary)
             ->sum(fn (Income $income) => (float) ($income->amount_converted ?? $income->amount));

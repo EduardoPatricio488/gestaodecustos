@@ -132,6 +132,31 @@ class BankImportService
         }
 
         $monthMap = ['jan' => '01', 'fev' => '02', 'mar' => '03', 'abr' => '04', 'mai' => '05', 'jun' => '06', 'jul' => '07', 'ago' => '08', 'set' => '09', 'out' => '10', 'nov' => '11', 'dez' => '12'];
+        $availableBalance = null;
+        if (preg_match('/saldo\s+dispon[ií]vel/iu', $text)) {
+            preg_match_all('/saldo\s+dispon[ií]vel\s*:?\s*([−–-]?\s*\d[\d.]*,\d{2})\s*€\s*\(\s*com\s+data\s+(\d{1,2})\s+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\s+(\d{4})\s*\)/iu', $text, $matches, PREG_SET_ORDER);
+            preg_match_all('/saldo\s+dispon[ií]vel/iu', $text, $labels);
+            if ($matches === [] || count($matches) !== count($labels[0])) {
+                throw new \RuntimeException('Não foi possível ler com segurança o saldo disponível e a respetiva data no extrato.');
+            }
+            $match = $matches[0];
+            $amount = $this->parseAmount(str_replace(['−', '–'], '-', preg_replace('/\s+/u', '', $match[1])));
+            $date = Carbon::createFromFormat('!d/m/Y', sprintf('%02d/%s/%s', (int) $match[2], $monthMap[mb_strtolower($match[3])], $match[4]));
+            if ($amount === null || ! $date || $date->format('d/m/Y') !== sprintf('%02d/%s/%s', (int) $match[2], $monthMap[mb_strtolower($match[3])], $match[4]) || $date->isFuture()) {
+                throw new \RuntimeException('O saldo disponível ou a respetiva data no extrato é inválido.');
+            }
+            foreach ($matches as $candidate) {
+                if ($this->parseAmount(str_replace(['−', '–'], '-', preg_replace('/\s+/u', '', $candidate[1]))) !== $amount
+                    || sprintf('%02d/%s/%s', (int) $candidate[2], $monthMap[mb_strtolower($candidate[3])], $candidate[4]) !== $date->format('d/m/Y')) {
+                    throw new \RuntimeException('O extrato apresenta saldos disponíveis diferentes. Confirma o ficheiro antes de importar.');
+                }
+            }
+            $iban = null;
+            if (preg_match('/\bconta\s+(PT\d{2}(?:\s*\d){21})(?!\d)/iu', $text, $accountMatch)) {
+                $iban = strtoupper((string) preg_replace('/\s+/', '', $accountMatch[1]));
+            }
+            $availableBalance = ['amount' => $amount, 'date' => $date->toDateString(), 'iban' => $iban];
+        }
         $monthPattern = '(?:jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)';
         $segments = preg_split('/(?=\d{2}\s+'.$monthPattern.'\s+\d{4}\s+D\.\s*valor:)/iu', $text, -1, PREG_SPLIT_NO_EMPTY);
         $otherCategoryId = $this->ensureOtherCategory($workspaceId, $userId);
@@ -202,7 +227,7 @@ class BankImportService
             ];
         }
 
-        if ($rows === []) {
+        if ($rows === [] && $availableBalance === null) {
             throw new \RuntimeException('Não consegui identificar movimentos neste PDF. Confirma que exportaste o extrato completo em PDF através de Contas → Movimentos → PDF.');
         }
 
@@ -258,6 +283,7 @@ class BankImportService
             'expenses_total' => count(array_filter($rows, fn ($row) => in_array($row['type'], ['expense', 'debt_payment'], true))),
             'incomes_total' => 0,
             'transfers_total' => count(array_filter($rows, fn ($row) => $row['type'] === 'transfer')),
+            'available_balance' => $availableBalance,
             'rows' => $rows,
         ];
     }

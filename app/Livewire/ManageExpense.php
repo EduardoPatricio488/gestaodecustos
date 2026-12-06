@@ -256,10 +256,11 @@ class ManageExpense extends Component
 
             if ($account) {
                 $available = (float) $account->current_balance;
-                if ($this->expense && $this->expense->exists && (int) $this->expense->bank_account_id === (int) $this->bankAccountId) {
+                if ($this->expense && $this->expense->exists && (int) $this->expense->bank_account_id === (int) $this->bankAccountId
+                    && $account->expenseAffectsCurrentBalance($this->expense, $this->expense->spent_at->toDateString())) {
                     $available += (float) $this->expense->amount;
                 }
-                if ((float) $this->amount > $available) {
+                if ($account->expenseAffectsCurrentBalance($this->expense, $this->spent_at) && (float) $this->amount > $available) {
                     $this->addError('bankAccountId', 'Saldo insuficiente nesta conta.');
                     $this->dispatch('toast', variant: 'error', text: 'Saldo insuficiente em "'.$account->name.'": disponível '.number_format($available, 2, ',', '.').'€.');
 

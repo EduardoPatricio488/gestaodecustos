@@ -266,8 +266,11 @@ class PersonalCalendar extends Component
                     ->find($expense->bank_account_id);
 
                 if ($account) {
-                    $available = (float) $account->current_balance + (float) $expense->amount;
-                    if ($amount > $available) {
+                    $available = (float) $account->current_balance;
+                    if ($account->expenseAffectsCurrentBalance($expense, $expense->spent_at->toDateString())) {
+                        $available += (float) $expense->amount;
+                    }
+                    if ($account->expenseAffectsCurrentBalance($expense, $date) && $amount > $available) {
                         $this->addError('eventEditForm.amount', 'Saldo insuficiente na conta bancária associada.');
 
                         return;
@@ -380,7 +383,9 @@ class PersonalCalendar extends Component
             $this->mealAllowanceScheduleDates(
                 $contract,
                 Carbon::create($this->year, $this->month, 1),
-                $this->vacationDateKeys(),
+                $this->vacationDateKeys(null, $this->vacationPeriods->filter(
+                    fn (CalendarVacation $period): bool => $period->recurring_income_id === null || (int) $period->recurring_income_id === $contractId
+                )),
             )->contains($dateKey),
             404,
         );
@@ -724,32 +729,15 @@ class PersonalCalendar extends Component
 
     private function vacationPeriodsForMonth(Carbon $start): Collection
     {
-        $end = $start->copy()->endOfMonth();
-
-        return CalendarVacation::where('workspace_id', auth()->user()->current_workspace_id)
-            ->where('user_id', auth()->id())
-            ->whereDate('start_date', '<=', $end->toDateString())
-            ->whereDate('end_date', '>=', $start->toDateString())
-            ->orderBy('start_date')
-            ->get();
+        return app(\App\Services\CalendarVacationPeriods::class)
+            ->forMonth((int) auth()->user()->current_workspace_id, (int) auth()->id(), $start);
     }
 
     private function vacationDateKeys(?Carbon $monthStart = null, ?Collection $periods = null): array
     {
         $monthStart = $monthStart?->copy()->startOfMonth() ?? Carbon::create($this->year, $this->month, 1)->startOfMonth();
-        $monthEnd = $monthStart->copy()->endOfMonth();
-        $dateKeys = [];
-
-        foreach ($periods ?? $this->vacationPeriods as $period) {
-            $periodStart = $period->start_date->greaterThan($monthStart) ? $period->start_date->copy() : $monthStart->copy();
-            $periodEnd = $period->end_date->lessThan($monthEnd) ? $period->end_date->copy() : $monthEnd->copy();
-
-            for ($date = $periodStart; $date->lessThanOrEqualTo($periodEnd); $date = $date->addDay()) {
-                $dateKeys[$date->toDateString()] = true;
-            }
-        }
-
-        return $dateKeys;
+        return app(\App\Services\CalendarVacationPeriods::class)
+            ->dateKeys($periods ?? $this->vacationPeriods, $monthStart);
     }
 
     private function parseSelectedCalendarDate(string $dateKey): Carbon
@@ -1160,7 +1148,6 @@ class PersonalCalendar extends Component
             ->filter(fn (RecurringIncome $income) => ($income->metadata['meal_allowance_destination'] ?? null) === 'meal_card')
             ->values();
         $vacationPeriods = $this->vacationPeriodsForMonth($start);
-        $vacationDateKeys = $this->vacationDateKeys($start, $vacationPeriods);
         $mealAllowanceContractIds = $mealAllowanceContracts->modelKeys();
         $dailyAllowanceRecords = $mealAllowanceContractIds === []
             ? collect()
@@ -1170,8 +1157,10 @@ class PersonalCalendar extends Component
                 ->whereBetween('allowance_date', [$start->toDateString(), $end->toDateString()])
                 ->get()
                 ->keyBy(fn (DailyMealAllowance $record) => $record->recurring_income_id.':'.$record->allowance_date->format('Y-m-d'));
-        $dailyMealAllowanceEvents = $mealAllowanceContracts->flatMap(function (RecurringIncome $income) use ($start, $dailyAllowanceRecords, $vacationDateKeys) {
-            $scheduledDates = $this->mealAllowanceScheduleDates($income, $start, $vacationDateKeys);
+        $dailyMealAllowanceEvents = $mealAllowanceContracts->flatMap(function (RecurringIncome $income) use ($start, $dailyAllowanceRecords, $vacationPeriods) {
+            $periods = $vacationPeriods->filter(fn (CalendarVacation $period): bool => $period->recurring_income_id === null
+                || (int) $period->recurring_income_id === (int) $income->id);
+            $scheduledDates = $this->mealAllowanceScheduleDates($income, $start, $this->vacationDateKeys($start, $periods));
             $expectedAmount = $this->mealAllowanceDailyAmount($income, $start);
 
             if ($expectedAmount <= 0) {
@@ -1260,7 +1249,7 @@ class PersonalCalendar extends Component
             for ($date = $periodStart; $date->lessThanOrEqualTo($periodEnd); $date = $date->addDay()) {
                 $events->push([
                     'event_key' => 'vacation:'.$period->id.':'.$date->toDateString(),
-                    'editable' => true,
+                    'editable' => ! $period->repeats_annually,
                     'date' => $date->toDateString(),
                     'type' => 'reminder',
                     'subtype' => 'vacation',
@@ -1268,8 +1257,10 @@ class PersonalCalendar extends Component
                     'vacation_start_date' => $period->start_date->toDateString(),
                     'vacation_end_date' => $period->end_date->toDateString(),
                     'notes' => $period->notes,
-                    'label' => 'Férias',
-                    'meta' => $period->start_date->format('d/m').'–'.$period->end_date->format('d/m'),
+                    'label' => $period->recurring_income_id ? 'Folga concedida pela empresa' : 'Férias',
+                    'meta' => $period->recurring_income_id
+                        ? ($period->repeats_annually ? 'Repetição anual · ' : '').$period->notes
+                        : $period->start_date->format('d/m').'–'.$period->end_date->format('d/m'),
                     'color' => 'text-emerald-600',
                 ]);
             }

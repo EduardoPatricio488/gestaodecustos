@@ -1,4 +1,80 @@
 <div x-data="{ salaryMode: @entangle('salaryFormMode').live }" class="space-y-4">
+                    @if($showContractScanReview)
+                        <div class="fixed inset-0 z-[90] flex items-center justify-center bg-zinc-950/70 p-4">
+                            <section role="dialog" aria-modal="true" aria-label="Rever análise do contrato" class="max-h-[80vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-2xl border border-indigo-200 bg-white p-5 text-sm shadow-xl dark:border-indigo-800 dark:bg-zinc-900">
+                                <div>
+                                    <h2 class="text-base font-black text-indigo-700 dark:text-indigo-300">Rever análise do contrato</h2>
+                                    <p class="mt-1 text-xs text-zinc-600 dark:text-zinc-400">Confirma os dados no contrato. A lista mostra o que a IA identificou; os campos do formulário podem ter sido alterados depois da análise.</p>
+                                </div>
+                                @if(count($contractScanSummary))
+                                    <dl class="space-y-1 rounded-xl bg-zinc-50 p-3 text-xs dark:bg-zinc-800">
+                                        @foreach($contractScanSummary as $label => $value)
+                                            <div><dt class="inline font-bold">{{ $label }}:</dt> <dd class="inline whitespace-pre-line">{{ $value }}</dd></div>
+                                        @endforeach
+                                    </dl>
+                                @else
+                                    <p class="text-xs text-zinc-600 dark:text-zinc-400">A IA não identificou dados para apresentar. Revê o formulário ou analisa uma fotografia mais nítida.</p>
+                                @endif
+                                <div class="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/30">
+                                    <h3 class="font-black text-amber-800 dark:text-amber-200">Folgas sugeridas pela IA</h3>
+                                    @forelse($contractScanSuggestions as $index => $suggestion)
+                                        <label class="flex items-start gap-2">
+                                            <input type="checkbox" wire:model="contractScanSelectedDays" value="{{ $index }}" class="mt-0.5 rounded border-amber-300 text-amber-600">
+                                            <span><strong>{{ $suggestion['annual'] ? substr($suggestion['date'], 3, 2).'/'.substr($suggestion['date'], 0, 2).' · anual' : \Carbon\Carbon::parse($suggestion['date'])->format('d/m/Y') }}</strong><br>Trecho identificado: «{{ $suggestion['excerpt'] }}»</span>
+                                        </label>
+                                    @empty
+                                        <p>Não foi identificada nenhuma folga com data explícita. Isto não garante que não exista no contrato; revê a fotografia ou tenta novamente.</p>
+                                    @endforelse
+                                    @if(count($contractScanSuggestions))
+                                        <p>Seleciona apenas folgas sem subsídio de alimentação. Serão adicionadas ao calendário ao guardar; datas sem ano repetem-se enquanto o contrato estiver ativo.</p>
+                                    @endif
+                                    @error('contractScanSelectedDays.*')<p role="alert" class="text-rose-600">Seleciona apenas sugestões válidas.</p>@enderror
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" wire:click="cancelContractScanReview" class="rounded-xl border border-zinc-300 px-4 py-2 text-xs font-bold">Voltar ao formulário</button>
+                                    <button type="button" wire:click="confirmContractScanReview" wire:loading.attr="disabled" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">Confirmar e continuar</button>
+                                </div>
+                            </section>
+                        </div>
+                    @endif
+                    @if($showPendingStatementSalaryPrompt)
+                        <div class="fixed inset-0 z-[80] flex items-center justify-center bg-zinc-950/70 p-4">
+                        <section role="dialog" aria-modal="true" aria-label="Associar ordenados do extrato" class="max-h-[80vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm shadow-xl dark:border-amber-800 dark:bg-zinc-900">
+                            <p class="font-bold">Queres associar os ordenados pendentes do extrato a este contrato?</p>
+                            <ul class="space-y-1 text-xs">
+                                @foreach($this->pendingStatementSalaries as $pendingSalary)
+                                    <li>{{ $pendingSalary->received_at->format('d/m/Y') }} — {{ number_format((float) $pendingSalary->amount, 2, ',', ' ') }} € @if($pendingSalary->bank_account_id) · {{ $this->pendingStatementAccounts->firstWhere('id', $pendingSalary->bank_account_id)?->name ?? 'Conta indisponível' }} @endif</li>
+                                @endforeach
+                            </ul>
+                            <p class="text-xs">Ao associar, os ordenados serão registados como receitas. Os valores já incluídos num saldo disponível do extrato não serão somados novamente.</p>
+                            @if($this->pendingStatementSalaries->contains(fn ($salary) => ! $salary->bank_account_id))
+                                <label class="block text-xs font-bold">Conta dos ordenados sem conta identificada
+                                    <select wire:model="pendingStatementSalaryAccountId" class="mt-1 w-full rounded-xl border border-zinc-300 bg-white p-2 dark:bg-zinc-900">
+                                        <option value="">Seleciona uma conta</option>
+                                        @foreach($this->pendingStatementAccounts as $account)
+                                            <option value="{{ $account->id }}">{{ $account->name }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                                @error('pendingStatementSalaryAccountId') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+                            @endif
+                            @foreach($this->pendingStatementPayments as $pendingPayment)
+                                <label class="block text-xs font-bold">Previsão pendente de {{ sprintf('%02d/%04d', $pendingPayment->payment_month, $pendingPayment->payment_year) }}
+                                    <select wire:model="pendingStatementSalaryChoices.{{ app(\App\Services\StatementSalaryImportService::class)->pendingChoiceKey($pendingPayment) }}" class="mt-1 w-full rounded-xl border border-zinc-300 bg-white p-2 dark:bg-zinc-900">
+                                        <option value="">Escolhe como tratar a previsão</option>
+                                        <option value="keep">Manter como outro pagamento previsto</option>
+                                        <option value="replace">Substituir pela entrada do extrato</option>
+                                    </select>
+                                </label>
+                            @endforeach
+                            @error('pendingStatementSalary') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+                            <div class="flex gap-2">
+                                <button type="button" wire:click="resolvePendingStatementSalaries(true)" class="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white">Sim, associar</button>
+                                <button type="button" wire:click="resolvePendingStatementSalaries(false)" class="rounded-xl border border-zinc-300 px-4 py-2 text-xs font-bold">Não, manter pendentes</button>
+                            </div>
+                        </section>
+                        </div>
+                    @endif
                     <div class="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-100 p-1 dark:bg-zinc-800">
                         <button type="button" x-on:click="salaryMode = 'manual'" x-bind:class="salaryMode === 'manual' ? 'bg-white text-indigo-600 shadow dark:bg-zinc-900' : 'text-zinc-500'" class="rounded-xl px-3 py-3 text-[10px] font-black uppercase transition">Preencher manualmente</button>
                         <button type="button" x-on:click="salaryMode = 'scanner'" x-bind:class="salaryMode === 'scanner' ? 'bg-white text-indigo-600 shadow dark:bg-zinc-900' : 'text-zinc-500'" class="rounded-xl px-3 py-3 text-[10px] font-black uppercase transition">Scanner do contrato IA</button>
@@ -55,11 +131,25 @@
                         </section>
                     </section>
                     <section x-cloak x-show="salaryMode !== 'scanner'" class="space-y-4">
+                    @if($contractScanCompleted)
+                        <p class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/30 dark:text-indigo-300">As sugestões da IA serão apresentadas para revisão ao confirmar o contrato.</p>
+                    @endif
                     {{-- DESCRIÇÃO --}}
                     <div class="relative">
                         <label class="absolute left-4 -top-2.5 px-2 bg-white dark:bg-zinc-900 text-[10px] font-black uppercase text-indigo-600 z-10">Nome da Empresa</label>
-                        <input type="text" wire:model="recDescription" placeholder="Ex: Salário Mensal - Empresa X" class="w-full h-14 bg-zinc-50 dark:bg-zinc-950 border-2 border-zinc-100 dark:border-zinc-800 rounded-2xl px-5 text-sm font-bold text-zinc-900 dark:text-white outline-none focus:border-indigo-500 transition-all">
+                        <input type="text" wire:model.live.debounce.500ms="recDescription" placeholder="Ex: Salário Mensal - Empresa X" class="w-full h-14 bg-zinc-50 dark:bg-zinc-950 border-2 border-zinc-100 dark:border-zinc-800 rounded-2xl px-5 text-sm font-bold text-zinc-900 dark:text-white outline-none focus:border-indigo-500 transition-all">
                     </div>
+                    @if(count($this->pendingStatementCompanyNames))
+                        <div class="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-xs dark:border-indigo-800 dark:bg-indigo-950/30">
+                            <p class="font-bold text-indigo-700 dark:text-indigo-300">Sugestão do extrato:</p>
+                            <button type="button" wire:click="usePendingStatementCompany" class="mt-1 text-left font-bold text-indigo-700 underline hover:text-indigo-900 dark:text-indigo-300">
+                                {{ $this->pendingStatementCompanyNames[0] }}
+                            </button>
+                            <p class="mt-1 text-zinc-600 dark:text-zinc-400">Seleciona o nome para o preencher. Os ordenados pendentes só serão associados se confirmares.</p>
+                        </div>
+                    @elseif(! $editingFixedId)
+                        <p class="text-xs text-zinc-500">Sem sugestões do extrato. Para obter uma, importa e confirma um extrato com um ordenado ainda sem contrato.</p>
+                    @endif
 
                     <section class="space-y-3 rounded-3xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950">
                         <h3 class="text-[10px] font-black uppercase tracking-widest text-zinc-500">Dados profissionais e contrato</h3>

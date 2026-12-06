@@ -14,10 +14,12 @@ class BankAccount extends Model
     protected $fillable = [
         'workspace_id', 'user_id', 'name', 'type', 'is_business', 'color', 'icon', 'status', 'description', 'opened_at', 'include_in_total', 'alert_below',
         'bank_name', 'country', 'iban', 'account_number', 'swift', 'holder_name', 'currency', 'balance', 'credit_limit', 'forecast_balance', 'risk_score', 'tags', 'notes',
+        'statement_available_balance', 'statement_balance_date', 'statement_balance_recorded_at', 'statement_base_balance', 'statement_income_watermark', 'statement_expense_watermark',
     ];
 
     protected $casts = [
         'tags' => 'array', 'is_business' => 'boolean', 'include_in_total' => 'boolean', 'balance' => 'float', 'credit_limit' => 'float', 'forecast_balance' => 'float', 'alert_below' => 'float', 'risk_score' => 'integer', 'opened_at' => 'date',
+        'statement_balance_date' => 'date', 'statement_balance_recorded_at' => 'datetime',
     ];
 
     /**
@@ -74,6 +76,11 @@ class BankAccount extends Model
 
     public function getCurrentBalanceAttribute(): float
     {
+        $snapshot = $this->statementBalanceComponents();
+        if ($snapshot !== null) {
+            return round($snapshot['base'] + $snapshot['incomes'] - $snapshot['expenses'], 2);
+        }
+
         $incomes = $this->attributes['current_balance_income_total']
             ?? (float) $this->incomes()->contributingToCurrentBalance()->sum('amount');
         $expenses = $this->attributes['current_balance_expense_total']
@@ -103,9 +110,55 @@ class BankAccount extends Model
         return (float) $this->balance + (float) $incomes - (float) $expenses + (float) $recurringDue;
     }
 
+    public function statementBalanceComponents(): ?array
+    {
+        if ($this->statement_available_balance === null) {
+            return null;
+        }
+
+        $date = $this->statement_balance_date->toDateString();
+        $recordedDate = $this->statement_balance_recorded_at->toDateString();
+        $incomes = $this->incomes()->contributingToCurrentBalance()
+            ->where(fn ($query) => $query->where('id', '>', $this->statement_income_watermark)
+                ->orWhereDate('received_at', '>', $recordedDate))
+            ->whereDate('received_at', '>=', $date)->whereDate('received_at', '<=', now()->toDateString())
+            ->where(fn ($query) => $query->whereDate('received_at', '>', $date)->orWhereNull('bank_statement_import_id'))
+            ->sum('amount');
+        $expenses = $this->expenses()
+            ->where(fn ($query) => $query->where('id', '>', $this->statement_expense_watermark)
+                ->orWhereDate('spent_at', '>', $recordedDate))
+            ->whereDate('spent_at', '>=', $date)->whereDate('spent_at', '<=', now()->toDateString())
+            ->where(fn ($query) => $query->whereDate('spent_at', '>', $date)->orWhereNull('bank_statement_import_id'))
+            ->sum('amount');
+
+        return [
+            'base' => (float) $this->statement_available_balance + (float) $this->balance - (float) $this->statement_base_balance,
+            'incomes' => (float) $incomes,
+            'expenses' => (float) $expenses,
+        ];
+    }
+
+    public function expenseAffectsCurrentBalance(?Expense $expense, string $date): bool
+    {
+        if ($this->statement_available_balance === null) {
+            return true;
+        }
+
+        $statementDate = $this->statement_balance_date->toDateString();
+        $recordedDate = $this->statement_balance_recorded_at->toDateString();
+        if ($date < $statementDate || $date > now()->toDateString()) {
+            return false;
+        }
+        if ($expense?->exists && $expense->id <= $this->statement_expense_watermark && $date <= $recordedDate) {
+            return false;
+        }
+
+        return $date !== $statementDate || ! $expense?->bank_statement_import_id;
+    }
+
     /**
      * Scope used by dashboard/list views that need the current balance for many
-     * accounts at once. It avoids the accessor's N+1 fallback queries.
+     * accounts at once. Reconciled accounts calculate subsequent movements separately.
      */
     public function scopeWithCurrentBalanceTotals($query)
     {

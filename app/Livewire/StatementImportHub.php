@@ -12,8 +12,11 @@ use App\Models\Income;
 use App\Services\BankImportService;
 use App\Services\BusinessAccessService;
 use App\Services\StatementSalaryImportService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 
@@ -38,6 +41,14 @@ class StatementImportHub extends Component
 
     public array $salaryPendingChoices = [];
 
+    #[Locked]
+    public array $salarySignatures = [];
+
+    #[Locked]
+    public ?array $statementAvailableBalance = null;
+
+    public string $statementBalanceAccountId = '';
+
     public ?int $viewingImportId = null;
 
     public array $viewingImportMovements = [];
@@ -48,10 +59,15 @@ class StatementImportHub extends Component
 
     public int $rulePriority = 100;
 
+    public function updatedStatementFile(): void
+    {
+        $this->clearPreview();
+    }
+
     public function generatePreview(): void
     {
         $this->authorizeImport();
-        $this->validate(['statementFile' => 'required|file|mimes:pdf,csv,txt,ofx|max:10240']);
+        $this->validate(['statementFile' => $this->statementFileRules()]);
 
         try {
             $service = app(BankImportService::class);
@@ -63,9 +79,7 @@ class StatementImportHub extends Component
             }
             $this->previewReady = true;
         } catch (\Throwable $exception) {
-            $this->preview = [];
-            $this->previewReady = false;
-            $this->selectedSignatures = [];
+            $this->clearPreview();
             $this->addError('statementFile', $exception->getMessage());
             return;
         }
@@ -73,10 +87,14 @@ class StatementImportHub extends Component
             fn (array $row) => $row['signature'] ?? null,
             $this->preview['rows'] ?? []
         )));
+        $this->salarySignatures = array_column(array_filter(
+            $this->preview['rows'] ?? [],
+            fn (array $row): bool => ($row['type'] ?? null) === 'salary'
+        ), 'signature');
 
         $user = auth()->user();
         $contracts = app(StatementSalaryImportService::class)->matchingContracts((int) $user->current_workspace_id, (int) $user->id);
-        $this->salaryContractChoice = $contracts->count() === 1 ? (string) $contracts->first()->id : ($contracts->isEmpty() ? 'new' : '');
+        $this->salaryContractChoice = $contracts->count() === 1 ? (string) $contracts->first()->id : '';
         $accounts = BankAccount::onlyBankAccounts()->where('workspace_id', $user->current_workspace_id)
             ->where('user_id', $user->id)->orderBy('id')->get();
         $contractAccountId = $contracts->count() === 1 ? $contracts->first()->bank_account_id : null;
@@ -84,8 +102,21 @@ class StatementImportHub extends Component
             ? (string) $contractAccountId
             : ($accounts->count() === 1 ? (string) $accounts->first()->id : '');
         $this->salaryPendingChoices = [];
+        $this->statementAvailableBalance = $this->preview['available_balance'] ?? null;
+        $this->statementBalanceAccountId = '';
+        if ($this->statementAvailableBalance !== null) {
+            $iban = $this->statementAvailableBalance['iban'] ?? null;
+            $matchingAccounts = $iban ? $accounts->filter(fn (BankAccount $account): bool => strtoupper((string) preg_replace('/\s+/', '', (string) $account->iban)) === $iban) : collect();
+            if ($matchingAccounts->count() === 1) {
+                $this->statementBalanceAccountId = (string) $matchingAccounts->first()->id;
+            } elseif (! $iban && $accounts->count() === 1) {
+                $this->statementBalanceAccountId = (string) $accounts->first()->id;
+            }
+        }
 
-        if (($this->preview['transactions_total'] ?? 0) === 0) {
+        if (($this->preview['transactions_total'] ?? 0) === 0 && $this->statementAvailableBalance !== null) {
+            $this->dispatch('toast', variant: 'success', text: 'Saldo disponível identificado. Confirma a conta antes de guardar.');
+        } elseif (($this->preview['transactions_total'] ?? 0) === 0) {
             $this->dispatch('toast', variant: 'warning', text: 'Não foram encontrados movimentos no ficheiro.');
         } else {
             $this->dispatch('toast', variant: 'success', text: count($this->preview['rows']).' movimentos identificados. Revê cada um antes de confirmar.');
@@ -101,13 +132,13 @@ class StatementImportHub extends Component
             return;
         }
 
-        if (count($this->selectedSignatures) === 0) {
+        if (count($this->selectedSignatures) === 0 && $this->statementAvailableBalance === null) {
             $this->dispatch('toast', variant: 'warning', text: 'Seleciona pelo menos uma transação para importar.');
 
             return;
         }
 
-        $this->validate(['statementFile' => 'required|file|mimes:pdf,csv,txt,ofx|max:10240']);
+        $this->validate(['statementFile' => $this->statementFileRules()]);
 
         $workspace = auth()->user()->currentWorkspace;
         $service = app(BankImportService::class);
@@ -115,9 +146,27 @@ class StatementImportHub extends Component
             $this->preview['rows'] ?? [],
             fn (array $row) => in_array($row['signature'] ?? null, $this->selectedSignatures, true)
         ));
-        $salaryRows = array_values(array_filter($selectedRows, fn (array $row) => ($row['type'] ?? null) === 'salary'));
-
-        if ($salaryRows !== []) {
+        $salaryService = app(StatementSalaryImportService::class);
+        $isSalary = fn (array $row): bool => in_array($row['signature'] ?? null, $this->salarySignatures, true)
+            || ($row['type'] ?? null) === 'salary'
+            || $salaryService->recognizes((string) ($row['description'] ?? ''), (float) ($row['amount'] ?? 0));
+        $salaryRows = array_values(array_filter($selectedRows, $isSalary));
+        $regularRows = array_values(array_filter($selectedRows, fn (array $row): bool => ! $isSalary($row)));
+        $contracts = $salaryRows !== []
+            ? $salaryService->matchingContracts((int) $workspace->id, (int) auth()->id())
+            : collect();
+        $skippedSalaryCount = $salaryRows !== [] && $contracts->isEmpty() ? count($salaryRows) : 0;
+        $salaryRowsToImport = $skippedSalaryCount > 0 ? [] : $salaryRows;
+        $pendingSalaryCount = 0;
+        if ($this->statementAvailableBalance !== null) {
+            $this->validate(['statementBalanceAccountId' => 'required|integer'], [
+                'statementBalanceAccountId.required' => 'Escolhe a conta à qual pertence o saldo do extrato.',
+            ]);
+            if ($salaryRowsToImport !== []) {
+                $this->salaryAccountId = $this->statementBalanceAccountId;
+            }
+        }
+        if ($salaryRowsToImport !== []) {
             $this->validate([
                 'salaryContractChoice' => 'required|string',
                 'salaryAccountId' => 'required|integer',
@@ -125,10 +174,11 @@ class StatementImportHub extends Component
                 'salaryContractChoice.required' => 'Escolhe o contrato a associar ao ordenado.',
                 'salaryAccountId.required' => 'Escolhe a conta bancária para o ordenado.',
             ]);
-            $regularRows = array_values(array_filter($selectedRows, fn (array $row) => ($row['type'] ?? null) !== 'salary'));
+        }
+        if ($salaryRows !== [] || $this->statementAvailableBalance !== null) {
             $regularSignatures = array_column($regularRows, 'signature');
             try {
-                $this->lastImport = DB::transaction(function () use ($service, $workspace, $regularRows, $regularSignatures, $salaryRows) {
+                $this->lastImport = DB::transaction(function () use ($service, $workspace, $regularRows, $regularSignatures, $salaryRows, $salaryRowsToImport, $skippedSalaryCount, &$pendingSalaryCount) {
                     if (($this->preview['source_file_type'] ?? null) === 'pdf') {
                         $import = $service->confirmPreview($workspace, (int) auth()->id(), $this->statementFile->getClientOriginalName(), $regularRows);
                     } else {
@@ -137,9 +187,17 @@ class StatementImportHub extends Component
                     if ($import->status !== 'completed') {
                         throw new \RuntimeException($import->errors['message'] ?? 'Não foi possível importar o extrato.');
                     }
-                    $result = app(StatementSalaryImportService::class)->import(
-                        $workspace, (int) auth()->id(), $import, $salaryRows, $this->salaryContractChoice, (int) $this->salaryAccountId, $this->salaryPendingChoices,
-                    );
+                    if ($skippedSalaryCount > 0) {
+                        $pendingSalaryCount = app(StatementSalaryImportService::class)->storePending(
+                            $workspace, (int) auth()->id(), $import, $salaryRows,
+                            $this->statementAvailableBalance !== null ? (int) $this->statementBalanceAccountId : null,
+                        );
+                    }
+                    $result = $salaryRowsToImport !== []
+                        ? app(StatementSalaryImportService::class)->import(
+                            $workspace, (int) auth()->id(), $import, $salaryRowsToImport, $this->salaryContractChoice, (int) $this->salaryAccountId, $this->salaryPendingChoices,
+                        )
+                        : ['created' => 0, 'duplicates' => 0];
                     $errors = $import->errors ?? [];
                     $errors['duplicates_skipped'] = (int) ($errors['duplicates_skipped'] ?? 0) + $result['duplicates'];
                     $import->update([
@@ -149,10 +207,35 @@ class StatementImportHub extends Component
                         'transactions_imported' => $import->transactions_imported + $result['created'],
                         'errors' => $errors['duplicates_skipped'] > 0 ? $errors : null,
                     ]);
+                    if ($this->statementAvailableBalance !== null) {
+                        $account = BankAccount::onlyBankAccounts()->where('workspace_id', $workspace->id)
+                            ->where('user_id', auth()->id())->whereKey((int) $this->statementBalanceAccountId)
+                            ->lockForUpdate()->first();
+                        if (! $account || strtoupper((string) $account->currency) !== 'EUR') {
+                            throw new \RuntimeException('Seleciona uma conta bancária válida em euros para o saldo do extrato.');
+                        }
+                        if ($account->statement_balance_date && $account->statement_balance_date->toDateString() > $this->statementAvailableBalance['date']) {
+                            throw new \RuntimeException('A conta já tem um saldo de extrato mais recente. O saldo anterior não foi substituído.');
+                        }
+                        $sameSnapshot = $account->statement_balance_date?->toDateString() === $this->statementAvailableBalance['date']
+                            && $account->statement_available_balance !== null
+                            && round((float) $account->statement_available_balance, 2) === round((float) $this->statementAvailableBalance['amount'], 2);
+                        if (! $sameSnapshot) {
+                            $account->update([
+                                'statement_available_balance' => $this->statementAvailableBalance['amount'],
+                                'statement_balance_date' => $this->statementAvailableBalance['date'],
+                                'statement_balance_recorded_at' => now(),
+                                'statement_base_balance' => $account->balance,
+                                'statement_income_watermark' => Income::where('workspace_id', $workspace->id)->max('id') ?? 0,
+                                'statement_expense_watermark' => Expense::where('workspace_id', $workspace->id)->max('id') ?? 0,
+                            ]);
+                        }
+                    }
 
                     return $import->fresh();
                 });
             } catch (\RuntimeException $exception) {
+                $this->addError('statementImport', $exception->getMessage());
                 $this->addError('salaryImport', $exception->getMessage());
 
                 return;
@@ -169,9 +252,16 @@ class StatementImportHub extends Component
             if ($duplicatesSkipped > 0) {
                 $text .= " {$duplicatesSkipped} duplicadas foram ignoradas.";
             }
-
-            $this->dispatch('toast', variant: 'success', text: $text);
-            if ($this->lastImport->transactions_imported > 0) {
+            if ($skippedSalaryCount > 0) {
+                $text .= " {$pendingSalaryCount} ordenado(s) da MIND ficaram pendentes de associação a um contrato e não foram contabilizados.";
+                if ($pendingSalaryCount < $skippedSalaryCount) {
+                    $text .= ' Os restantes já estavam pendentes ou registados.';
+                }
+            }
+            $this->dispatch('toast', variant: $skippedSalaryCount > 0 ? 'warning' : 'success', text: $text);
+            if ($this->lastImport->transactions_imported > 0 || $this->statementAvailableBalance !== null) {
+                Cache::forget("dashboard:top-accounts:{$workspace->id}:".auth()->id());
+                Cache::forget("dashboard:account-overview:v1:{$workspace->id}:".auth()->id());
                 $this->dispatch('dashboard-record-created');
             }
         } else {
@@ -185,6 +275,9 @@ class StatementImportHub extends Component
         $this->salaryContractChoice = '';
         $this->salaryAccountId = '';
         $this->salaryPendingChoices = [];
+        $this->salarySignatures = [];
+        $this->statementAvailableBalance = null;
+        $this->statementBalanceAccountId = '';
     }
 
     public function clearPreview(): void
@@ -195,6 +288,9 @@ class StatementImportHub extends Component
         $this->salaryContractChoice = '';
         $this->salaryAccountId = '';
         $this->salaryPendingChoices = [];
+        $this->salarySignatures = [];
+        $this->statementAvailableBalance = null;
+        $this->statementBalanceAccountId = '';
     }
 
     public function selectAllPreviewRows(): void
@@ -358,6 +454,14 @@ class StatementImportHub extends Component
         if ($workspace && in_array($workspace->type, ['business', 'company'], true)) {
             app(BusinessAccessService::class)->assert('manage_financials', auth()->user(), $workspace);
         }
+    }
+
+    private function statementFileRules(): string
+    {
+        $isOfx = $this->statementFile instanceof UploadedFile
+            && strtolower($this->statementFile->getClientOriginalExtension()) === 'ofx';
+
+        return 'required|file|max:10240|'.($isOfx ? 'extensions:ofx' : 'mimes:pdf,csv,txt');
     }
 
     public function render()

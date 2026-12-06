@@ -946,7 +946,7 @@
                         <p class="mt-1 text-3xl font-black tracking-tight tabular-nums text-white transition-transform duration-300 group-hover:translate-x-1 sm:text-4xl">{{ number_format($dashboardBankCardBalance, 2, ',', ' ') }} <span class="text-xl text-red-100">€</span></p>
                     </div>
                     <div class="grid grid-cols-3 gap-2 border-t border-white/20 pt-2">
-                        <div class="min-w-0 transition-all duration-300" :class="privacyMode ? 'blur-md select-none' : ''"><p class="text-[8px] font-bold uppercase tracking-[0.12em] text-red-100/70">Saldo da conta</p><p class="mt-1 truncate text-[10px] font-bold tabular-nums text-white sm:text-[11px]">{{ number_format((float) ($dashboardBankCardAccount?->balance ?? 0), 2, ',', ' ') }} €</p></div>
+                        <div class="min-w-0 transition-all duration-300" :class="privacyMode ? 'blur-md select-none' : ''"><p class="text-[8px] font-bold uppercase tracking-[0.12em] text-red-100/70">Saldo da conta</p><p class="mt-1 truncate text-[10px] font-bold tabular-nums text-white sm:text-[11px]">{{ number_format($dashboardBankCardBase, 2, ',', ' ') }} €</p></div>
                         <div class="min-w-0 text-center transition-all duration-300" :class="privacyMode ? 'blur-md select-none' : ''"><p class="text-[8px] font-bold uppercase tracking-[0.12em] text-red-100/70">Receitas</p><p class="mt-1 truncate text-[10px] font-bold tabular-nums text-white sm:text-[11px]">+ {{ number_format($dashboardBankCardIncome, 2, ',', ' ') }} €</p></div>
                         <div class="min-w-0 text-right transition-all duration-300" :class="privacyMode ? 'blur-md select-none' : ''"><p class="text-[8px] font-bold uppercase tracking-[0.12em] text-red-100/70">Despesas</p><p class="mt-1 truncate text-[10px] font-bold tabular-nums text-white sm:text-[11px]">− {{ number_format($dashboardBankCardExpense, 2, ',', ' ') }} €</p></div>
                     </div>
@@ -1216,8 +1216,8 @@
                     <div class="rounded-2xl border border-red-100 p-4 dark:border-red-900/50">
                         <h4 class="text-xs font-black uppercase tracking-wider text-red-700 dark:text-red-300">Como é calculado este cartão?</h4>
                         <div class="mt-3 space-y-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
-                            <p>O saldo da conta é somado às receitas e reduzido pelas despesas registadas até hoje. Receitas já lançadas no saldo não são somadas novamente.</p>
-                            <p><strong>Fórmula:</strong> {{ number_format((float) ($dashboardBankCardAccount?->balance ?? 0), 2, ',', ' ') }} € + {{ number_format($dashboardBankCardIncome, 2, ',', ' ') }} € − {{ number_format($dashboardBankCardExpense, 2, ',', ' ') }} € = {{ number_format($dashboardBankCardBalance, 2, ',', ' ') }} €.</p>
+                            <p>@if($dashboardBankCardAccount?->statement_available_balance !== null) O saldo disponível do extrato de {{ $dashboardBankCardAccount->statement_balance_date->format('d/m/Y') }} é a referência; movimentos já incluídos não são somados novamente. @else O saldo da conta é somado às receitas e reduzido pelas despesas registadas até hoje. Receitas já lançadas no saldo não são somadas novamente. @endif</p>
+                            <p><strong>Fórmula:</strong> {{ number_format($dashboardBankCardBase, 2, ',', ' ') }} € + {{ number_format($dashboardBankCardIncome, 2, ',', ' ') }} € − {{ number_format($dashboardBankCardExpense, 2, ',', ' ') }} € = {{ number_format($dashboardBankCardBalance, 2, ',', ' ') }} €.</p>
                             <p>Não são incluídas previsões. O saldo e o histórico mostram os registos até hoje, independentemente do período selecionado.</p>
                         </div>
                     </div>

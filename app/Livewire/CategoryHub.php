@@ -914,6 +914,7 @@ class CategoryHub extends Component
 
             if ($account) {
                 $available = (float) $account->current_balance;
+                $original = null;
 
                 // Ao editar, devolve o valor antigo desta despesa antes de validar o novo montante
                 if ($this->editingId) {
@@ -924,12 +925,13 @@ class CategoryHub extends Component
                     }
 
                     $original = $originalQuery->find($this->editingId);
-                    if ($original && (int) $original->bank_account_id === (int) $this->bankAccountId) {
+                    if ($original && (int) $original->bank_account_id === (int) $this->bankAccountId
+                        && $account->expenseAffectsCurrentBalance($original, $original->spent_at->toDateString())) {
                         $available += (float) $original->amount;
                     }
                 }
 
-                if ((float) $this->amount > $available) {
+                if ($account->expenseAffectsCurrentBalance($original, $this->spent_at) && (float) $this->amount > $available) {
                     $this->addError('bankAccountId', 'Saldo insuficiente nesta conta.');
                     $this->dispatch('toast', variant: 'error', text: 'Saldo insuficiente em "'.$account->name.'": disponível '.number_format($available, 2, ',', '.').'€.');
 

@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\CalendarVacation;
 use App\Models\RecurringIncome;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -33,19 +32,9 @@ class MealAllowanceWorkingDays
         $end = $contractEnd->lessThan($monthEnd) ? $contractEnd : $monthEnd;
 
         if ($vacationDates === null) {
-            $vacationDates = [];
-            $periods = CalendarVacation::where('workspace_id', $income->workspace_id)
-                ->where('user_id', $income->user_id)
-                ->whereDate('start_date', '<=', $monthEnd->toDateString())
-                ->whereDate('end_date', '>=', $monthStart->toDateString())
-                ->get();
-            foreach ($periods as $period) {
-                $first = $period->start_date->greaterThan($monthStart) ? $period->start_date->copy() : $monthStart->copy();
-                $last = $period->end_date->lessThan($monthEnd) ? $period->end_date->copy() : $monthEnd->copy();
-                for ($day = $first; $day->lessThanOrEqualTo($last); $day = $day->addDay()) {
-                    $vacationDates[$day->toDateString()] = true;
-                }
-            }
+            $service = app(CalendarVacationPeriods::class);
+            $periods = $service->forMonth((int) $income->workspace_id, (int) $income->user_id, $monthStart, (int) $income->id);
+            $vacationDates = $service->dateKeys($periods, $monthStart);
         }
 
         $holidays = app(PortugalPublicHolidays::class)->all($monthStart->year);

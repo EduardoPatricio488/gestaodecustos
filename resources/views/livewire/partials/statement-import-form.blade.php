@@ -73,9 +73,38 @@
                 </div>
             </div>
 
+            @if($statementAvailableBalance !== null)
+                <div class="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-800 dark:bg-blue-950/30">
+                    <p class="font-black">Saldo disponível no extrato: {{ number_format((float) $statementAvailableBalance['amount'], 2, ',', ' ') }} €</p>
+                    <p class="mt-1 text-xs">Saldo em {{ \Carbon\Carbon::parse($statementAvailableBalance['date'])->format('d/m/Y') }}. Ao confirmar, será a referência da conta selecionada; movimentos já refletidos no extrato não serão somados novamente.</p>
+                    <p class="mt-1 text-xs">Para aparecer no cartão do banco, a conta tem de estar ativa e incluída no total.</p>
+                    <label class="mt-3 block text-xs font-bold">Conta à qual pertence o extrato
+                        <select wire:model="statementBalanceAccountId" class="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950">
+                            <option value="">Seleciona a conta bancária</option>
+                            @foreach($salaryAccounts as $account)
+                                <option value="{{ $account->id }}">{{ $account->name }} ({{ $account->currency }})</option>
+                            @endforeach
+                        </select>
+                    </label>
+                    @if(($statementAvailableBalance['iban'] ?? null) && ! $statementBalanceAccountId)
+                        <p class="mt-1 text-xs">Confirma a conta indicada no extrato; não foi possível identificá-la automaticamente.</p>
+                    @endif
+                    @error('statementBalanceAccountId') <p class="mt-2 text-xs text-red-600">{{ $message }}</p> @enderror
+                    @error('statementImport') <p class="mt-2 text-xs text-red-600">{{ $message }}</p> @enderror
+                </div>
+            @elseif(($preview['source_file_type'] ?? null) === 'pdf')
+                <p class="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/30 dark:text-amber-300">O extrato não indica um saldo disponível. A importação não atualizará o saldo da conta.</p>
+            @endif
+
             @if(collect($preview['rows'] ?? [])->contains(fn ($row) => ($row['type'] ?? null) === 'salary' && in_array($row['signature'] ?? '', $selectedSignatures, true)))
                 <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm dark:border-emerald-800 dark:bg-emerald-950/30">
                     <p class="font-black">Ordenado da MIND identificado</p>
+                    @if($salaryContracts->isEmpty())
+                    <p class="mt-1 text-xs font-bold">Não existe um contrato correspondente à MIND. O ordenado ficará pendente para associação posterior, sem ser registado como receita ou transferência. Não será criado nenhum contrato.</p>
+                    @if($statementAvailableBalance !== null)
+                        <p class="mt-1 text-xs">O saldo disponível do extrato será aplicado à conta selecionada e pode já incluir este ordenado.</p>
+                    @endif
+                    @else
                     <p class="mt-1 text-xs">Ao confirmar, os pagamentos selecionados serão associados ao contrato e adicionados à conta escolhida. Pagamentos já registados com a mesma data e valor serão ignorados; pagamentos diferentes no mesmo mês serão mantidos.</p>
                     <div class="mt-4 grid gap-3 sm:grid-cols-2">
                         <label class="text-xs font-bold">Contrato
@@ -84,23 +113,23 @@
                                 @foreach($salaryContracts as $contract)
                                     <option value="{{ $contract->id }}">{{ $contract->description }}</option>
                                 @endforeach
-                                <option value="new">Criar contrato provisório</option>
                             </select>
                             @error('salaryContractChoice') <span class="text-red-600">{{ $message }}</span> @enderror
                         </label>
-                        <label class="text-xs font-bold">Conta bancária
-                            <select wire:model="salaryAccountId" class="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950">
-                                <option value="">Seleciona uma conta</option>
-                                @foreach($salaryAccounts as $account)
-                                    <option value="{{ $account->id }}">{{ $account->name }} ({{ $account->currency }})</option>
-                                @endforeach
-                            </select>
-                            @error('salaryAccountId') <span class="text-red-600">{{ $message }}</span> @enderror
-                        </label>
+                        @if($statementAvailableBalance === null)
+                            <label class="text-xs font-bold">Conta bancária
+                                <select wire:model="salaryAccountId" class="mt-1 w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-950">
+                                    <option value="">Seleciona uma conta</option>
+                                    @foreach($salaryAccounts as $account)
+                                        <option value="{{ $account->id }}">{{ $account->name }} ({{ $account->currency }})</option>
+                                    @endforeach
+                                </select>
+                                @error('salaryAccountId') <span class="text-red-600">{{ $message }}</span> @enderror
+                            </label>
+                        @else
+                            <p class="text-xs">O ordenado será associado à conta selecionada para o extrato.</p>
+                        @endif
                     </div>
-                    @if($salaryContractChoice === 'new')
-                        <p class="mt-3 text-xs">Será criado um contrato provisório com a empresa MIND, o valor recebido e o dia observado no extrato. O salário bruto, a data de início e os restantes dados não são conhecidos. Completa e ativa o contrato em Receitas; até lá não serão feitas previsões.</p>
-                    @endif
                     @foreach($salaryPendingPayments as $pending)
                         <label class="mt-3 block rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs dark:border-amber-800 dark:bg-amber-950/30">
                             <span class="font-bold">Existe uma previsão pendente para {{ sprintf('%02d/%04d', $pending->payment_month, $pending->payment_year) }}: {{ number_format((float) $pending->net_received, 2, ',', ' ') }} €.</span>
@@ -112,7 +141,10 @@
                             <span class="mt-1 block">Se mantiveres a previsão, poderá ser creditada separadamente quando vencer. Se a substituíres, a previsão e os dados nela editados serão eliminados; ao apagar a importação não serão restaurados.</span>
                         </label>
                     @endforeach
-                    @error('salaryImport') <p class="mt-2 text-xs text-red-600">{{ $message }}</p> @enderror
+                    @if($statementAvailableBalance === null)
+                        @error('salaryImport') <p class="mt-2 text-xs text-red-600">{{ $message }}</p> @enderror
+                    @endif
+                    @endif
                 </div>
             @endif
 
@@ -187,8 +219,8 @@
 
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-t border-zinc-100 dark:border-zinc-800 pt-5">
                 <p class="text-xs text-zinc-500">Os movimentos só entram nas tuas contas depois de carregares em confirmar.</p>
-                <flux:button type="button" variant="primary" class="rounded-xl font-black" wire:click="importStatement" :disabled="count($selectedSignatures) === 0">
-                    Confirmar {{ count($selectedSignatures) }} movimentos
+                <flux:button type="button" variant="primary" class="rounded-xl font-black" wire:click="importStatement" :disabled="count($selectedSignatures) === 0 && $statementAvailableBalance === null">
+                    {{ $statementAvailableBalance !== null ? 'Confirmar saldo e' : 'Confirmar' }} {{ count($selectedSignatures) }} movimentos
                 </flux:button>
             </div>
         </div>

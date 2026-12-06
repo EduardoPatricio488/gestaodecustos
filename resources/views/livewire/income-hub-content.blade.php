@@ -1448,7 +1448,7 @@
                     <section class="rounded-2xl border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-700 dark:bg-zinc-800/50">
                         <div class="mb-4">
                             <h3 class="text-sm font-semibold text-zinc-900 dark:text-white">Valor do prémio</h3>
-                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Indica um único valor bruto em euros. Com 0 €, o prémio atual é removido.</p>
+                            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Indica o valor bruto ou líquido; o outro valor e os descontos são calculados pelas taxas selecionadas. Com 0 €, o prémio atual é removido.</p>
                         </div>
                         <div>
                             <label for="salary-bonus-gross" class="mb-2 block text-sm font-semibold text-zinc-900 dark:text-white">Valor bruto</label>
@@ -1470,7 +1470,7 @@
                                 </label>
                                 <label for="salary-bonus-irs-rate" class="mb-2 mt-4 block text-xs font-medium text-zinc-500">Percentagem de IRS</label>
                                 <div class="relative">
-                                    <input id="salary-bonus-irs-rate" type="number" min="0" max="100" step="0.01" wire:model.live.debounce.300ms="recBonusIrsPercentage" class="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 pr-10 text-sm font-semibold text-zinc-900 dark:border-zinc-600 dark:bg-zinc-900 dark:text-white">
+                                    <input id="salary-bonus-irs-rate" type="number" min="0" max="100" step="0.0001" wire:model.live.debounce.300ms="recBonusIrsPercentage" class="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 pr-10 text-sm font-semibold text-zinc-900 dark:border-zinc-600 dark:bg-zinc-900 dark:text-white">
                                     <span class="absolute inset-y-0 right-3 flex items-center text-sm font-semibold text-zinc-400">%</span>
                                 </div>
                                 @error('recBonusIrsPercentage')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
@@ -1483,7 +1483,7 @@
                                 </label>
                                 <label for="salary-bonus-ss-rate" class="mb-2 mt-4 block text-xs font-medium text-zinc-500">Percentagem de Segurança Social</label>
                                 <div class="relative">
-                                    <input id="salary-bonus-ss-rate" type="number" min="0" max="100" step="0.01" wire:model.live.debounce.300ms="recBonusSocialSecurityPercentage" class="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 pr-10 text-sm font-semibold text-zinc-900 dark:border-zinc-600 dark:bg-zinc-900 dark:text-white">
+                                    <input id="salary-bonus-ss-rate" type="number" min="0" max="100" step="0.0001" wire:model.live.debounce.300ms="recBonusSocialSecurityPercentage" class="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 pr-10 text-sm font-semibold text-zinc-900 dark:border-zinc-600 dark:bg-zinc-900 dark:text-white">
                                     <span class="absolute inset-y-0 right-3 flex items-center text-sm font-semibold text-zinc-400">%</span>
                                 </div>
                                 @error('recBonusSocialSecurityPercentage')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
@@ -1500,9 +1500,10 @@
                             @error('recBonusDate')<p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
                         </div>
                         <div class="flex flex-col justify-center rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-900/40 dark:bg-emerald-900/20">
-                            <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Valor líquido estimado</p>
-                            <p class="mt-1 text-2xl font-black tabular-nums text-emerald-700 dark:text-emerald-300">{{ number_format((float) $recBonusNet, 2, ',', ' ') }} €</p>
-                            <p class="text-xs text-emerald-700/80 dark:text-emerald-300/80">Bruto menos IRS e Segurança Social selecionados</p>
+                            <label for="salary-bonus-net" class="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Valor líquido estimado (€)</label>
+                            <input id="salary-bonus-net" type="number" min="0" max="99999999.99" step="0.01" inputmode="decimal" wire:model.live.debounce.300ms="recBonusNet" class="mt-1 h-11 w-full rounded-xl border border-emerald-300 bg-white px-3 text-lg font-bold tabular-nums text-emerald-700 dark:border-emerald-800 dark:bg-zinc-900 dark:text-emerald-300">
+                            @error('recBonusNet')<p class="mt-1 text-xs font-medium text-red-600">{{ $message }}</p>@enderror
+                            <p class="mt-1 text-xs text-emerald-700/80 dark:text-emerald-300/80">Bruto menos IRS e Segurança Social selecionados</p>
                         </div>
                     </section>
                 </div>
@@ -1564,6 +1565,7 @@
                             @endif
                             @if($canManage && in_array($extra->salary_income_type, ['holiday_allowance', 'christmas_allowance'], true) && $extra->received_at && $extra->received_at->toDateString() <= now()->toDateString())
                                 <button type="button" wire:click="editAnnualAllowance({{ $extra->id }})" class="rounded-lg p-2 text-indigo-500 transition hover:bg-indigo-50 hover:text-indigo-700 dark:hover:bg-indigo-950/30" aria-label="Editar valor do subsídio"><flux:icon name="pencil-square" class="size-4" /></button>
+                                <button type="button" wire:click="deleteAnnualAllowance({{ $extra->id }})" wire:confirm="Eliminar este registo de subsídio? O saldo e as poupanças associados poderão ser ajustados e o registo não será recriado automaticamente neste ano." class="rounded-lg p-2 text-zinc-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30" aria-label="Eliminar registo do subsídio"><flux:icon name="trash" class="size-4" /></button>
                             @endif
                             @if($isOwner && !in_array($extra->salary_income_type, ['holiday_allowance', 'christmas_allowance'], true))
                                 <button type="button" wire:click="deleteExtra({{ $extra->id }})" wire:confirm="Apagar esta entrada extra?" class="rounded-lg p-2 text-zinc-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/30" aria-label="Apagar entrada extra">
@@ -2846,7 +2848,14 @@
         @php
             $historyAllPayments = $salaryPaymentHistoryPayments;
             $historyAllowances = $salaryPaymentHistoryAllowances;
-            $historyStatementSalaries = $receivedStatementSalaries->where('salary_recurring_income_id', $salaryPaymentHistoryContract->id);
+            $historyStatementSalaries = $salaryExtraIncomes->where('salary_recurring_income_id', $salaryPaymentHistoryContract->id)
+                ->where('salary_income_type', 'statement_salary')
+                ->filter(fn ($income) => $income->received_at && $income->received_at->toDateString() <= now()->toDateString());
+            $canRestoreCurrentForecast = $salaryPaymentHistoryContract->is_active
+                && ($salaryPaymentHistoryContract->metadata['contract_status'] ?? 'active') === 'active'
+                && $salaryPaymentHistoryContract->paymentDateInMonth(now())->toDateString() > now()->toDateString()
+                && $historyStatementSalaries->contains(fn ($income) => $income->received_at->format('Y-m') === now()->format('Y-m'))
+                && ! $historyAllPayments->contains(fn ($payment) => (int) $payment->payment_year === now()->year && (int) $payment->payment_month === now()->month);
             $historyReceivedAllowances = $historyAllowances->filter(fn ($income) => $income->received_at->toDateString() <= now()->toDateString());
             $historyEntries = $historyAllPayments
                 ->map(fn ($payment) => [
@@ -2889,6 +2898,12 @@
                 </header>
 
                 <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+                    @if($canManage && $canRestoreCurrentForecast)
+                        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                            <p>Já existe um ordenado importado neste mês. Se for outro pagamento, podes repor a previsão do salário, que será registada automaticamente como paga na data prevista.</p>
+                            <button type="button" wire:click="restoreCurrentSalaryForecast" wire:confirm="Confirmas que o ordenado importado é outro pagamento e que o salário previsto ainda está por receber?" wire:loading.attr="disabled" class="rounded-lg bg-amber-600 px-3 py-2 font-bold text-white hover:bg-amber-700">Repor previsão deste mês</button>
+                        </div>
+                    @endif
                     <div class="overflow-x-auto overflow-y-hidden rounded-xl border border-zinc-200 dark:border-zinc-800">
                         <table class="w-full min-w-[980px] text-left text-sm">
                             <thead class="bg-zinc-50 text-[10px] font-black uppercase tracking-wider text-zinc-500 dark:bg-zinc-900">

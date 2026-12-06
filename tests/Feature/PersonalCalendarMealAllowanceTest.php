@@ -1624,6 +1624,38 @@ class PersonalCalendarMealAllowanceTest extends TestCase
         $this->assertFalse($paidSalaryEvents->contains(fn (array $event): bool => $event['date'] < '2026-11-12'));
     }
 
+    public function test_vacation_days_use_holiday_background_even_when_filtered_and_restore_after_removal(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 19:00:00'));
+        $user = User::factory()->create();
+        $workspace = Workspace::factory()->create(['owner_id' => $user->id]);
+        $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+        $this->actingAs($user);
+
+        $calendar = Livewire::test(PersonalCalendar::class)
+            ->call('openVacationModal')
+            ->set('vacationForm.start_date', '2026-12-01')
+            ->set('vacationForm.end_date', '2026-12-06')
+            ->call('saveVacationPeriod')
+            ->assertHasNoErrors()
+            ->assertSee('Feriados e férias');
+
+        $holiday = '~wire:click="openDayDetail\(\'2026-12-01\'\)"[^>]*data-day-type="holiday"[^>]*bg-amber-50/80 dark:bg-amber-950/20~';
+        $vacation = '~wire:click="openDayDetail\(\'2026-12-05\'\)"[^>]*data-day-type="vacation"[^>]*bg-amber-50/80 dark:bg-amber-950/20~';
+        $weekdayVacation = '~wire:click="openDayDetail\(\'2026-12-02\'\)"[^>]*data-day-type="vacation"[^>]*bg-amber-50/80 dark:bg-amber-950/20~';
+        $weekend = '~wire:click="openDayDetail\(\'2026-12-05\'\)"[^>]*data-day-type="non-working"[^>]*bg-zinc-100/70~';
+        $this->assertMatchesRegularExpression($holiday, $calendar->html());
+        $this->assertMatchesRegularExpression($vacation, $calendar->html());
+        $this->assertMatchesRegularExpression($weekdayVacation, $calendar->html());
+
+        $calendar->call('toggleFilter', 'vacations');
+        $this->assertMatchesRegularExpression($vacation, $calendar->html());
+
+        $calendar->call('deleteVacationPeriod', CalendarVacation::firstOrFail()->id);
+        $this->assertMatchesRegularExpression($weekend, $calendar->html());
+        $this->assertMatchesRegularExpression($holiday, $calendar->html());
+    }
+
     public function test_vacation_period_hides_daily_allowance_events_and_can_be_removed(): void
     {
         $this->travelTo(Carbon::parse('2026-11-17')->setTime(19, 0));

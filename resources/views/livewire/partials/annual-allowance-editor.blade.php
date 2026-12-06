@@ -5,6 +5,6 @@
         <button type="submit" class="rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white">Guardar</button>
         <button type="button" wire:click="$set('editingAnnualAllowanceId', null)" class="rounded-xl bg-zinc-100 px-4 text-xs font-bold text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Cancelar</button>
     </div>
-    <p class="text-xs text-zinc-500">A conta bancária associada é ajustada pela diferença.</p>
+    <p class="text-xs text-zinc-500">O saldo da conta é recalculado; um saldo de extrato já registado continua a ser a referência.</p>
     @error('annualAllowanceAmount')<p role="alert" class="text-xs text-red-700 dark:text-red-300">{{ $message }}</p>@enderror
 </form>
