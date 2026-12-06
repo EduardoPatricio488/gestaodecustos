@@ -22,7 +22,7 @@ function setup({ version = 'old', online = true, latest = 'old', pageVersion = l
         };
     }
     const banner = {
-        dataset: { version, versionUrl: '/build/version.txt' },
+        dataset: { version, versionUrl: '/build/version.txt', updatesUrl: '/mobile/novidades' },
         hidden: true,
         querySelector: selector => elements[selector.match(/data-mobile-update-(.+)\]/)[1]],
     };
@@ -36,7 +36,11 @@ function setup({ version = 'old', online = true, latest = 'old', pageVersion = l
     const window = {
         addEventListener: (event, callback) => { listeners[event] = callback; },
         confirm: () => confirm,
-        location: { href: 'https://example.test/mobile?existing=1', replace: url => { destination = url; } },
+        location: {
+            href: 'https://example.test/mobile?existing=1',
+            replace: url => { destination = url; },
+            assign: url => { destination = url; },
+        },
         history: { state: null, replaceState: (state, title, url) => { listeners.cleanedUrl = url; } },
     };
     const sessionStorage = {
@@ -112,6 +116,10 @@ test('a new version can be confirmed and progress reaches 100 only after the new
     assert.equal(newPage.elements.message.textContent, 'A nova versão está pronta.');
     assert.equal(newPage.storage.size, 0);
     assert.equal(newPage.listeners.cleanedUrl, 'https://example.test/mobile?existing=1');
+    assert.equal(newPage.destination(), undefined);
+    assert.equal(newPage.timerDelays.at(-1), 1500);
+    newPage.timers.at(-1)();
+    assert.equal(newPage.destination(), '/mobile/novidades');
 });
 
 test('a stale page or failed request displays a retry instead of a false success', async () => {
@@ -134,6 +142,7 @@ test('a stale page or failed request displays a retry instead of a false success
     wrongPage.listeners.load();
     assert.equal(wrongPage.elements.title.textContent, 'Não foi possível atualizar');
     assert.notEqual(wrongPage.elements.percent.textContent, '100%');
+    assert.equal(wrongPage.destination(), undefined);
 });
 
 test('offline and failed version checks do not display a false update', async () => {
@@ -175,7 +184,7 @@ test('a new version is still announced when the app is reopened after deployment
     assert.equal(seenVersions.get('finance-pro-mobile-seen-version'), 'new');
     await flush();
     updated.timers.at(-1)();
-    assert.equal(updated.banner.hidden, true);
+    assert.equal(updated.destination(), '/mobile/novidades');
 
     const nextVisit = setup({ version: 'new', latest: 'new', seenVersions });
     await flush();

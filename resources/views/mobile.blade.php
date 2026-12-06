@@ -182,7 +182,7 @@
             $versionFile = public_path('build/version.txt');
             $appVersion = is_file($versionFile) ? trim(file_get_contents($versionFile)) : '';
         @endphp
-        <div data-mobile-update data-version="{{ $appVersion }}" data-version-url="{{ asset('build/version.txt') }}" hidden role="status" class="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950 shadow-sm dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100">
+        <div data-mobile-update data-version="{{ $appVersion }}" data-version-url="{{ asset('build/version.txt') }}" data-updates-url="{{ route('mobile.updates') }}" hidden role="status" class="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950 shadow-sm dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100">
             <div class="flex items-center justify-between gap-3">
                 <div class="min-w-0 flex-1">
                     <p data-mobile-update-title class="text-sm font-bold">Nova versão disponível</p>

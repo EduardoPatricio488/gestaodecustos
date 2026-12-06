@@ -349,6 +349,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         return view('mobile');
     })->name('mobile.home');
     Route::view('/mobile/calendario', 'mobile-calendar')->name('mobile.calendar');
+    Route::view('/mobile/novidades', 'mobile-updates')->name('mobile.updates');
     Route::get('/noticias', NewsHub::class)->name('hub.news');
     Route::get('/atividades', ActivityFeed::class)->name('activity-log');
     Route::get('/planos', SubscriptionPlans::class)->name('hub.pricing');

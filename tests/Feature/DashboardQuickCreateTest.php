@@ -907,8 +907,26 @@ class DashboardQuickCreateTest extends TestCase
             ->get(route('mobile.home'))
             ->assertOk()
             ->assertSee('data-mobile-update', false)
+            ->assertSee('data-updates-url="'.route('mobile.updates').'"', false)
             ->assertSee('hidden role="status"', false)
             ->assertSeeInOrder(['Nova versão disponível', 'Navegação móvel', 'Registo rápido', 'Resumo da conta']);
+    }
+
+    public function test_mobile_updates_page_is_accessible_in_mobile_mode(): void
+    {
+        $this->signInWithWorkspace();
+
+        $this->withSession(['mobile_access_mode' => 'mobile'])
+            ->get(route('mobile.updates'))
+            ->assertOk()
+            ->assertSee('O que há de novo')
+            ->assertSee('Nova assinatura no mobile')
+            ->assertSee('href="'.route('mobile.home').'"', false);
+    }
+
+    public function test_mobile_updates_page_requires_authentication(): void
+    {
+        $this->get(route('mobile.updates'))->assertRedirect(route('login'));
     }
 
     public function test_mobile_page_disables_the_requested_navigation_shortcuts(): void

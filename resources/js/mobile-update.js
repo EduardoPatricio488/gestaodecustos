@@ -3,6 +3,7 @@ const banner = document.querySelector('[data-mobile-update]');
 if (banner) {
     const currentVersion = banner.dataset.version;
     const versionUrl = banner.dataset.versionUrl;
+    const updatesUrl = banner.dataset.updatesUrl;
     const button = banner.querySelector('[data-mobile-update-reload]');
     const title = banner.querySelector('[data-mobile-update-title]');
     const message = banner.querySelector('[data-mobile-update-message]');
@@ -110,8 +111,11 @@ if (banner) {
             button.hidden = true;
             setProgress(100, 'A nova versão está pronta.');
             setTimeout(() => {
-                if (!updateAvailable && !updating) banner.hidden = true;
-            }, 5000);
+                if (!updateAvailable && !updating) {
+                    if (updatesUrl) window.location.assign(updatesUrl);
+                    else banner.hidden = true;
+                }
+            }, 1500);
         } catch (error) {
             showError(error);
         }

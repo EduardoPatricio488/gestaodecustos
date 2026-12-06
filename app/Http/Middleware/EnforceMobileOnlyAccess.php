@@ -16,6 +16,7 @@ class EnforceMobileOnlyAccess
             && ! $request->routeIs(
                 'mobile.home',
                 'mobile.calendar',
+                'mobile.updates',
                 'logout',
                 'device.mode',
                 'device.access',
