@@ -886,7 +886,24 @@ class DashboardQuickCreateTest extends TestCase
         $this->travelTo(\Carbon\Carbon::parse('2026-12-10 12:00:00'));
         $this->signInWithWorkspace();
 
-        Livewire::test(PersonalCalendar::class, ['mobileCalendar' => true])
+        $calendar = Livewire::test(PersonalCalendar::class, ['mobileCalendar' => true]);
+        $html = $calendar->html();
+        $document = new \DOMDocument();
+        $document->loadHTML('<?xml encoding="UTF-8">'.$html, LIBXML_NOERROR | LIBXML_NOWARNING);
+        $xpath = new \DOMXPath($document);
+        $toggle = $xpath->query('//button[@aria-controls="calendar-navigation"]')->item(0);
+        $navigation = $xpath->query('//*[@id="calendar-navigation"]')->item(0);
+        $filterToggle = $xpath->query('//button[@aria-label="Filtros"]')->item(0);
+        $this->assertNotNull($toggle);
+        $this->assertNotNull($navigation);
+        $this->assertNotNull($filterToggle);
+        $this->assertTrue($toggle->parentNode->isSameNode($filterToggle->parentNode));
+        $this->assertStringContainsString('calendarNavigationOpen: false', $html);
+        $this->assertSame('calendarNavigationOpen.toString()', $toggle->getAttribute(':aria-expanded'));
+        $this->assertSame('calendarNavigationOpen', $navigation->getAttribute('x-show'));
+        $this->assertTrue($navigation->hasAttribute('x-cloak'));
+
+        $calendar
             ->assertSeeHtml('wire:submit="applyCalendarMonth"')
             ->assertSeeHtml('id="calendar-month"')
             ->assertSeeHtml('id="calendar-year"')
@@ -954,7 +971,7 @@ class DashboardQuickCreateTest extends TestCase
 
         Livewire::test(PersonalCalendar::class)
             ->assertDontSee('id="mobile-calendar-summary"', false)
-            ->assertSee('Balanço do ano 2026');
+            ->assertSee('A carregar o balanço anual');
     }
 
     public function test_mobile_calendar_defers_annual_balance_and_forms_until_needed(): void

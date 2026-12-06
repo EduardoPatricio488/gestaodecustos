@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Smalot\PdfParser\Parser;
 use Tests\TestCase;
@@ -843,6 +844,7 @@ class PersonalCalendarMealAllowanceTest extends TestCase
         ]);
 
         $calendar = Livewire::test(PersonalCalendar::class)
+            ->assertSee('A carregar o balanço anual')
             ->assertDontSeeHtml('title="Croissant Nutela"')
             ->assertDontSeeHtml('title="Receitas do dia"')
             ->assertDontSeeHtml('title="Despesas do dia"')
@@ -865,7 +867,6 @@ class PersonalCalendarMealAllowanceTest extends TestCase
             ->assertSee('Entradas previstas no mês')
             ->assertSee('Saídas previstas no mês')
             ->assertSee('Saldo previsto do mês')
-            ->assertSee('Balanço do ano')
             ->assertDontSee('Maior saída do mês')
             ->assertSee('6,00 €')
             ->assertSee('Croissant Nutela')
@@ -1140,14 +1141,83 @@ class PersonalCalendarMealAllowanceTest extends TestCase
             'spent_at' => '2026-11-13',
         ]);
 
-        Livewire::test(PersonalCalendar::class)
+        $calendar = Livewire::test(PersonalCalendar::class)
             ->assertDontSeeHtml('bg-red-50/70')
             ->assertDontSeeHtml('ring-red-200')
             ->call('openDayDetail', '2026-11-13')
+            ->assertSee('A verificar o saldo projetado')
+            ->assertDontSee('Dia de risco');
+
+        $matched = preg_match('/wire:snapshot="([^"]+)"[^>]*x-init="\$wire\.__lazyLoad\(&#039;([^&]+)&#039;\)"/', $calendar->html(), $matches);
+        $this->assertSame(1, $matched);
+        $this->postJson(route('default-livewire.update'), ['components' => [[
+            'snapshot' => html_entity_decode($matches[1], ENT_QUOTES, 'UTF-8'),
+            'updates' => [],
+            'calls' => [['path' => '', 'method' => '__lazyLoad', 'params' => [$matches[2]]]],
+        ]]], ['X-Livewire' => 'true'])->assertOk()
+            ->assertJsonPath('components.0.effects.html', fn ($html) => str_contains($html, 'Dia de risco') && str_contains($html, '10,00€'));
+
+        $risk = Livewire::test(PersonalCalendar::class, ['riskDate' => '2026-11-13'])
             ->assertSee('Dia de risco')
             ->assertSee('Saldo projetado acumulado negativo')
             ->assertSee('10,00€')
             ->assertSeeHtml('bg-indigo-50 dark:bg-indigo-950/30');
+
+        Income::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'description' => 'Receita', 'amount' => 20, 'received_at' => '2026-11-13',
+        ]);
+        $risk->dispatch('dashboard-record-created')->assertDontSee('Dia de risco');
+        $calendar->call('openDayDetail', '2026-11-11')->assertDontSee('A verificar o saldo projetado');
+    }
+
+    public function test_opening_and_editing_many_events_do_not_repeat_permission_queries_or_project_future_months(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-12 17:00:00'));
+        $user = User::factory()->create();
+        $workspace = Workspace::factory()->create(['owner_id' => $user->id]);
+        $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+        $this->actingAs($user);
+        BankAccount::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'name' => 'Conta', 'balance' => 100, 'include_in_total' => true,
+        ]);
+        for ($i = 0; $i < 15; $i++) {
+            $income = Income::create([
+                'user_id' => $user->id, 'workspace_id' => $workspace->id,
+                'description' => 'Receita', 'amount' => 10, 'received_at' => '2028-11-13',
+            ]);
+        }
+
+        $calendar = Livewire::test(PersonalCalendar::class, ['mobileCalendar' => true])
+            ->set('year', 2028);
+        $queries = 0;
+        $roleQueries = 0;
+        DB::listen(function ($query) use (&$queries, &$roleQueries) {
+            $queries++;
+            if (str_contains($query->sql, 'workspace_user')) {
+                $roleQueries++;
+            }
+        });
+        $calendar->call('openDayDetail', '2028-11-13')->assertSee('A verificar o saldo projetado');
+        $this->assertLessThanOrEqual(30, $queries);
+        $this->assertLessThanOrEqual(2, $roleQueries);
+
+        $queries = $roleQueries = 0;
+        $calendar->call('beginEditEvent', 'income:'.$income->id)->assertSet('editingEventKey', 'income:'.$income->id);
+        $this->assertLessThanOrEqual(30, $queries);
+        $this->assertLessThanOrEqual(3, $roleQueries);
+
+        $desktop = Livewire::test(PersonalCalendar::class)->set('year', 2028);
+        $queries = $roleQueries = 0;
+        $desktop->call('openDayDetail', '2028-11-13')->assertSee('A verificar o saldo projetado');
+        $this->assertLessThanOrEqual(70, $queries);
+        $this->assertLessThanOrEqual(3, $roleQueries);
+        $desktop->call('beginEditEvent', 'income:'.$income->id)
+            ->set('eventEditForm.amount', '12')
+            ->call('saveEvent', 'income:'.$income->id)
+            ->assertDispatched('calendar-annual-refresh')
+            ->assertDispatched('calendar-risk-refresh');
     }
 
     public function test_monthly_forecast_includes_future_income_and_all_known_outflows(): void
@@ -1278,16 +1348,17 @@ class PersonalCalendarMealAllowanceTest extends TestCase
         ]);
 
         $calendar = Livewire::test(PersonalCalendar::class)
-            ->assertSee('Balanço do ano 2026')
-            ->assertSee('-200,00 €')
+            ->assertSee('A carregar o balanço anual')
             ->assertDontSee('Maior saída do mês')
             ->call('toggleFilter', 'holidays');
         $this->assertSame(-200.0, $calendar->instance()->annualFinanceInsights['balance']);
+        Livewire::test(PersonalCalendar::class, ['annualOnly' => true, 'year' => 2026])
+            ->assertSee('Balanço do ano 2026')->assertSee('-200,00 €');
 
-        $calendar->set('summaryYearInput', 2027)->call('applySummaryDate')
-            ->assertSee('Balanço do ano 2027')
-            ->assertSee('-40,00 €');
+        $calendar->set('summaryYearInput', 2027)->call('applySummaryDate');
         $this->assertSame(-40.0, $calendar->instance()->annualFinanceInsights['balance']);
+        Livewire::test(PersonalCalendar::class, ['annualOnly' => true, 'year' => 2027])
+            ->assertSee('Balanço do ano 2027')->assertSee('-40,00 €');
     }
 
     public function test_monthly_forecast_uses_the_selected_future_month(): void

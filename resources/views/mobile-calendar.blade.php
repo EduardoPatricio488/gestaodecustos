@@ -32,6 +32,11 @@
         @media (orientation: portrait) and (max-width: 767px) {
             .orientation-tip { display: flex; }
         }
+        @media (orientation: landscape) and (max-height: 600px) {
+            .mobile-calendar .calendar-day-heading { flex-direction: column; align-items: flex-start; }
+            .mobile-calendar .calendar-day-total { max-width: 100%; align-self: flex-start; flex-wrap: wrap; white-space: normal; }
+            .mobile-calendar .calendar-day-amount { min-width: 0; overflow-wrap: anywhere; }
+        }
     </style>
 </head>
 <body class="mobile-page mobile-calendar min-h-[100dvh] bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-white">

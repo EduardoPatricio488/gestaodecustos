@@ -9,6 +9,7 @@
     data-calendar-refresh-delay="{{ $calendarRefreshDelay }}"
     x-data="{
         filterOpen: false,
+        calendarNavigationOpen: false,
         quickAddModal: false,
         selectedDate: '',
         formattedDate: '',
@@ -68,9 +69,17 @@
         </div>
 
         <div class="ml-auto flex max-w-full flex-wrap items-start justify-end gap-3">
-            <button type="button" aria-label="Filtros" :aria-expanded="filterOpen.toString()" @click="filterOpen = !filterOpen" :class="filterOpen ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-zinc-900 text-zinc-500'" class="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm transition-all hover:scale-105">
-                <flux:icon name="adjustments-horizontal" class="size-5" />
-            </button>
+            <div class="flex items-center gap-2">
+                <button type="button" aria-label="Filtros" :aria-expanded="filterOpen.toString()" @click="filterOpen = !filterOpen" :class="filterOpen ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-zinc-900 text-zinc-500'" class="inline-flex size-11 shrink-0 items-center justify-center rounded-2xl border border-zinc-200 dark:border-zinc-800 shadow-sm transition-all hover:scale-105">
+                    <flux:icon name="adjustments-horizontal" class="size-5" />
+                </button>
+                @if($mobileCalendar)
+                    <button type="button" aria-controls="calendar-navigation" :aria-expanded="calendarNavigationOpen.toString()" @click="calendarNavigationOpen = !calendarNavigationOpen" :class="calendarNavigationOpen ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-zinc-900 text-zinc-500'" class="inline-flex h-11 items-center gap-2 rounded-2xl border border-zinc-200 px-3 text-xs font-bold shadow-sm transition-all dark:border-zinc-800">
+                        <flux:icon name="calendar-days" class="size-5" />
+                        Mês e ano
+                    </button>
+                @endif
+            </div>
 
             <div class="flex flex-wrap justify-end gap-2">
                 <button type="button" wire:click="exportPdf" wire:loading.attr="disabled" wire:target="exportPdf" title="Exporta todos os registos do mês, mesmo com filtros ativos" class="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-zinc-200 bg-white px-4 text-xs font-black uppercase tracking-wider text-zinc-600 shadow-sm transition hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800">
@@ -90,7 +99,7 @@
     </div>
 
     @if($mobileCalendar)
-        <form wire:submit="applyCalendarMonth" class="calendar-navigation flex w-fit max-w-full flex-wrap items-end gap-2 self-start rounded-2xl border border-indigo-100 bg-white p-3 shadow-sm dark:border-indigo-900/50 dark:bg-zinc-900">
+        <form id="calendar-navigation" x-show="calendarNavigationOpen" x-collapse x-cloak wire:submit="applyCalendarMonth" class="calendar-navigation flex w-fit max-w-full flex-wrap items-end gap-2 self-start rounded-2xl border border-indigo-100 bg-white p-3 shadow-sm dark:border-indigo-900/50 dark:bg-zinc-900">
             <span class="hidden size-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 sm:flex dark:bg-indigo-500/10 dark:text-indigo-400" aria-hidden="true">
                 <flux:icon name="calendar-days" class="size-5" />
             </span>
@@ -332,7 +341,7 @@
                     class="relative min-h-[110px] sm:min-h-[150px] border-r border-b border-zinc-100 dark:border-zinc-800 p-3 transition-all hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 group/day cursor-pointer {{ in_array($dayType, ['holiday', 'vacation'], true) ? 'bg-amber-50/80 dark:bg-amber-950/20' : ($dayType === 'non-working' ? 'bg-zinc-100/70 dark:bg-zinc-950/50' : 'bg-emerald-50/30 dark:bg-emerald-950/10') }}"
                 >
                     {{-- Cabeçalho da Célula --}}
-                    <div class="flex flex-col items-start gap-1 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="calendar-day-heading flex flex-col items-start gap-1 sm:flex-row sm:items-start sm:justify-between">
                         <div class="inline-flex items-center gap-1">
                             <span @class([
                                 'font-black transition-all group-hover/day:scale-110',
@@ -345,9 +354,9 @@
                         @if($hasFinancialRecords)
                             <span
                                 title="{{ $isPendingDay ? 'Total previsto (pendente)' : 'Total do dia' }}"
-                                class="inline-flex min-w-0 items-center self-end whitespace-nowrap rounded-lg px-1.5 py-1 text-[8px] font-black tabular-nums shadow-sm sm:self-auto {{ $isPendingDay ? 'sm:text-[9px] md:text-[10px] border border-dashed border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-300' : 'sm:text-[10px] md:text-xs '.($dailyTotal > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : ($dailyTotal < 0 ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300')) }}"
+                                class="calendar-day-total inline-flex min-w-0 items-center self-end whitespace-nowrap rounded-lg px-1.5 py-1 text-[8px] font-black tabular-nums shadow-sm sm:self-auto {{ $isPendingDay ? 'sm:text-[9px] md:text-[10px] border border-dashed border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-600 dark:bg-amber-950/40 dark:text-amber-300' : 'sm:text-[10px] md:text-xs '.($dailyTotal > 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' : ($dailyTotal < 0 ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300')) }}"
                             >
-                                <span>{{ $isPendingDay ? 'Prev. ' : 'Total ' }}</span><span class="{{ $isPendingDay ? 'text-[8px] sm:text-[10px]' : 'text-[9px] sm:text-xs lg:text-sm' }}">{{ $dailyTotal > 0 ? '+' : ($dailyTotal < 0 ? '−' : '') }}{{ number_format(abs($dailyTotal), 2, ',', '.') }}€</span>
+                                <span>{{ $isPendingDay ? 'Prev. ' : 'Total ' }}</span><span class="calendar-day-amount {{ $isPendingDay ? 'text-[8px] sm:text-[10px]' : 'text-[9px] sm:text-xs lg:text-sm' }}">{{ $dailyTotal > 0 ? '+' : ($dailyTotal < 0 ? '−' : '') }}{{ number_format(abs($dailyTotal), 2, ',', '.') }}€</span>
                             </span>
                         @endif
                     </div>
@@ -631,7 +640,9 @@
 
     {{-- ── MODAL: DETALHE COMPLETO DO DIA ── --}}
     @if($showDayDetailModal)
-        @php($canEditCalendar = !auth()->user()->isViewer())
+        @php
+            $canEditCalendar = !auth()->user()->isViewer();
+        @endphp
         <div class="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6">
             <div class="absolute inset-0 bg-zinc-950/60 backdrop-blur-md" wire:click="closeDayDetail"></div>
 
