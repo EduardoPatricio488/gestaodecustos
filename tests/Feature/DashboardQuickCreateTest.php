@@ -1767,6 +1767,23 @@ class DashboardQuickCreateTest extends TestCase
             ->assertRedirect(route('mobile.home'));
     }
 
+    public function test_daily_push_controls_are_inside_the_mobile_account_menu(): void
+    {
+        $this->signInWithWorkspace();
+
+        $html = $this->get(route('mobile.home'))->assertOk()->getContent();
+        $previous = libxml_use_internal_errors(true);
+        $document = new \DOMDocument;
+        $document->loadHTML($html);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        $xpath = new \DOMXPath($document);
+
+        $this->assertSame(1, $xpath->query('//*[@data-daily-push]')->length);
+        $this->assertSame(1, $xpath->query('//*[@id="mobile-account"]//*[@data-daily-push]')->length);
+        $this->assertSame(1, $xpath->query('//*[@id="mobile-account"]//*[@data-daily-push-send]')->length);
+    }
+
     public function test_mobile_initial_page_preloads_enabled_quick_actions(): void
     {
         [, $workspace] = $this->signInWithWorkspace();

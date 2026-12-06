@@ -10,7 +10,7 @@
         <article class="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <p class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Notificações</p>
             <h3 class="mt-1 font-bold">Balanço diário no telemóvel</h3>
-            <p class="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">Ativa o aviso para receberes, às 18h de Lisboa, as receitas, despesas e balanço do dia.</p>
+            <p class="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-300">No menu do perfil, ativa o aviso das 18h ou envia o balanço de hoje para o teu telemóvel.</p>
         </article>
         <article class="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
             <p class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Mobile</p>

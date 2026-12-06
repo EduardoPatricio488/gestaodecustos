@@ -145,7 +145,7 @@ class DailyBalancePushTest extends TestCase
         $workspace = Workspace::factory()->create(['owner_id' => $user->id, 'type' => 'personal', 'currency' => 'EUR']);
         $workspace->users()->attach($user->id, ['role' => 'admin']);
         $user->forceFill(['current_workspace_id' => $workspace->id])->save();
-        $publicKey = $encode("\x04".$details['ec']['x'].$details['ec']['y']);
+        $publicKey = $encode("\x04".str_pad($details['ec']['x'], 32, "\0", STR_PAD_LEFT).str_pad($details['ec']['y'], 32, "\0", STR_PAD_LEFT));
         $auth = $encode(str_repeat('a', 16));
         $first = $user->updatePushSubscription('https://fcm.googleapis.com/fcm/send/manual-first', $publicKey, $auth, 'aes128gcm');
         $second = $user->updatePushSubscription('https://fcm.googleapis.com/fcm/send/manual-second', $publicKey, $auth, 'aes128gcm');
@@ -267,7 +267,7 @@ class DailyBalancePushTest extends TestCase
         $details = openssl_pkey_get_details($browserKey);
         $this->assertIsArray($details);
         $encode = fn (string $bytes): string => rtrim(strtr(base64_encode($bytes), '+/', '-_'), '=');
-        $publicKey = $encode("\x04".$details['ec']['x'].$details['ec']['y']);
+        $publicKey = $encode("\x04".str_pad($details['ec']['x'], 32, "\0", STR_PAD_LEFT).str_pad($details['ec']['y'], 32, "\0", STR_PAD_LEFT));
         $auth = $encode(str_repeat('a', 16));
 
         $client = new class implements ClientInterface
