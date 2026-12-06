@@ -168,16 +168,25 @@ class CategoryHub extends Component
     // ─────────────────────────────────────────────────────────────────
     //  MOUNT
     // ─────────────────────────────────────────────────────────────────
-    public function mount($slug): void
+    #[\Livewire\Attributes\Locked]
+    public ?int $mobileRecentExpenseId = null;
+
+    public function mount($slug, ?int $mobileRecentExpenseId = null): void
     {
         $this->slug = $slug;
+        $this->mobileRecentExpenseId = $mobileRecentExpenseId;
         $this->spent_at = now()->format('Y-m-d');
         $this->currency = auth()->user()->currentWorkspace->currency ?? 'EUR';
         $this->setHubConfig();
+        if ($mobileRecentExpenseId) {
+            $expense = \App\Support\MobileRecord::find('expense', $mobileRecentExpenseId);
+            abort_unless($expense->category?->slug === $slug, 404);
+            $this->dbName = $expense->category->name;
+        }
 
         // A revisão de uma fatura já analisada não precisa de consultar a quota
         // externa da IA; evita atrasar a abertura do formulário no telemóvel.
-        if (! request()->boolean('open_scan_review')) {
+        if (! $mobileRecentExpenseId && ! request()->boolean('open_scan_review')) {
             $this->refreshScannerQuota();
         }
 
@@ -762,6 +771,9 @@ class CategoryHub extends Component
             ->when(auth()->user()->currentWorkspace?->type === 'personal', fn ($q) => $q->where('user_id', auth()->id()))
             ->findOrFail($id);
 
+        if ($expense->category?->slug === $this->slug) {
+            $this->dbName = $expense->category->name;
+        }
         $this->editingId = $expense->id;
         $this->savedDocumentPath = $expense->receipt_path && Storage::disk('public')->exists($expense->receipt_path)
             ? $expense->receipt_path
@@ -771,22 +783,35 @@ class CategoryHub extends Component
         $this->pendingDocumentMime = null;
         $this->document = null;
         $this->amount = $expense->amount;
+        $this->currency = $expense->currency ?: (auth()->user()->currentWorkspace->currency ?? 'EUR');
         $this->spent_at = $expense->spent_at->format('Y-m-d');
-        $this->subcategory = trim($expense->subcategory);
+        $this->subcategory = trim((string) $expense->subcategory);
         $this->description = $expense->description;
         if (! in_array($this->subcategory, $this->subcategories)) {
-            $this->customSubcategory = $this->subcategory;
+            $this->customSubcategory = $expense->subcategory === null ? null : $this->subcategory;
             $this->subcategory = 'Outro';
         }
         // Carregar os metadados (campos personalizados)
         $metaRaw = $expense->metadata;
         $this->meta = is_array($metaRaw) ? $metaRaw : (json_decode($metaRaw, true) ?? []);
+        if (! array_key_exists('vat_amount', $this->meta) && (float) $expense->vat_amount > 0) {
+            $this->meta['vat_amount'] = $expense->vat_amount;
+        }
         $this->bankAccountId = ($this->meta['payment_source'] ?? null) === 'meal_card'
             ? 'meal_card'
             : ($expense->bank_account_id ?: '');
 
         // Abre o modal via Alpine
         $this->dispatch('open-add-expense-modal');
+    }
+
+    #[\Livewire\Attributes\On('mobile-open-recent-scanned-expense')]
+    public function openRecentScannedExpense(int $id): void
+    {
+        abort_unless($this->mobileRecentExpenseId === $id, 404);
+        $expense = \App\Support\MobileRecord::find('expense', $id);
+        abort_unless($expense->category?->slug === $this->slug && $expense->category?->name === $this->dbName, 404);
+        $this->editExpense($id);
     }
 
     public function updateBudget(): void
@@ -849,6 +874,11 @@ class CategoryHub extends Component
 
     public function save(): void
     {
+        if ($this->mobileRecentExpenseId) {
+            abort_if($this->transportPassMode, 403);
+            abort_unless($this->editingId === $this->mobileRecentExpenseId, 403);
+            \App\Support\MobileRecord::find('expense', $this->mobileRecentExpenseId);
+        }
         if ($this->duplicateExpenseWarning && ! $this->allowDuplicateExpense) {
             return;
         }
@@ -908,11 +938,18 @@ class CategoryHub extends Component
             }
         }
 
-        $category = Category::firstOrCreate([
-            'name' => $this->dbName,
-            'workspace_id' => auth()->user()->current_workspace_id,
-            'user_id' => auth()->id(),
-        ]);
+        $existingExpense = $this->editingId
+            ? Expense::where('workspace_id', auth()->user()->current_workspace_id)
+                ->when(auth()->user()->currentWorkspace?->type === 'personal', fn ($q) => $q->where('user_id', auth()->id()))
+                ->findOrFail($this->editingId)
+            : null;
+        $category = $existingExpense?->category?->slug === $this->slug
+            ? $existingExpense->category
+            : Category::firstOrCreate([
+                'name' => $this->dbName,
+                'workspace_id' => auth()->user()->current_workspace_id,
+                'user_id' => auth()->id(),
+            ]);
 
         $metadata = $this->meta;
         if ($isMealCardPayment) {
@@ -935,11 +972,6 @@ class CategoryHub extends Component
             'metadata' => ! empty($metadata) ? $metadata : null,
         ];
 
-        $existingExpense = $this->editingId
-            ? Expense::where('workspace_id', auth()->user()->current_workspace_id)
-                ->when(auth()->user()->currentWorkspace?->type === 'personal', fn ($q) => $q->where('user_id', auth()->id()))
-                ->find($this->editingId)
-            : null;
         $previousReceiptPath = $existingExpense?->receipt_path;
 
         if ($this->document) {
@@ -964,9 +996,7 @@ class CategoryHub extends Component
         $user = auth()->user();
 
         if ($this->editingId) {
-            $expense = Expense::where('workspace_id', auth()->user()->current_workspace_id)
-                ->when(auth()->user()->currentWorkspace?->type === 'personal', fn ($q) => $q->where('user_id', auth()->id()))
-                ->findOrFail($this->editingId);
+            $expense = $existingExpense;
             $expense->update($data);
             $msg = 'Registo atualizado! ✅';
         } else {
@@ -995,6 +1025,9 @@ class CategoryHub extends Component
         $this->spent_at = now()->format('Y-m-d');
 
         $this->dispatch('modal-close-add-expense');
+        if ($this->mobileRecentExpenseId) {
+            $this->dispatch('dashboard-record-created');
+        }
         $this->dispatch('toast', variant: 'success', text: $msg);
     }
 
@@ -1127,6 +1160,26 @@ class CategoryHub extends Component
 
         $categoryColor = $category->color ?? '#6366f1';
 
+        $categoryFields = [];
+        if ($category && $category->fields->count() > 0) {
+            $categoryFields[$this->slug] = [
+                'icon' => $category->icon ?? 'tag',
+                'fields' => $category->fields->sortBy('order')->map(fn ($f) => [
+                    'name' => $f->key,
+                    'label' => $f->label,
+                    'type' => $f->type,
+                    'options' => $f->options ?? [],
+                ])->toArray(),
+            ];
+        }
+
+        if ($this->mobileRecentExpenseId) {
+            return view('livewire.category-hub', [
+                'categoryFields' => $categoryFields,
+                'categoryColor' => $categoryColor,
+            ]);
+        }
+
         // Apenas as categorias ativas apresentadas no Cofre de Categorias,
         // pela mesma ordem definida no sistema.
         $categoryOrder = array_flip([
@@ -1157,20 +1210,6 @@ class CategoryHub extends Component
             ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
             ->when(! $isAllCategories, fn ($q) => $q->whereHas('category', fn ($categoryQuery) => $categoryQuery->where('name', $this->dbName)))
             ->when($isAllCategories && $this->categoryFilter !== 'all', fn ($q) => $q->where('category_id', $this->categoryFilter));
-
-        // 3. Carrega os campos dinâmicos
-        $categoryFields = [];
-        if ($category && $category->fields->count() > 0) {
-            $categoryFields[$this->slug] = [
-                'icon' => $category->icon ?? 'tag',
-                'fields' => $category->fields->sortBy('order')->map(fn ($f) => [
-                    'name' => $f->key,
-                    'label' => $f->label,
-                    'type' => $f->type,
-                    'options' => $f->options ?? [],
-                ])->toArray(),
-            ];
-        }
 
         return view('livewire.category-hub', [
             'expenses' => (clone $query)->latest('spent_at')->get(),

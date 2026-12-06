@@ -19,9 +19,25 @@
             } finally {
                 this.loading = null;
             }
+        },
+        async openRecord({ type, id }) {
+            if (this.loading) return;
+            if (type !== 'expense' && $wire.loaded[type]) {
+                $dispatch('mobile-open-recent-' + type, { id });
+                return;
+            }
+            this.loading = 'registo';
+            try {
+                await $wire.openRecord(type, id);
+            } catch {
+                $dispatch('toast', { variant: 'error', text: 'Não foi possível abrir o registo. Tenta novamente.' });
+            } finally {
+                this.loading = null;
+            }
         }
     }"
     x-on:mobile-request-action.window="openAction($event.detail)"
+    x-on:mobile-request-record.window="openRecord($event.detail)"
 >
     <div x-cloak x-show="loading" class="fixed inset-0 z-[100000] flex items-center justify-center bg-zinc-950/45 p-4" role="status">
         <div class="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 text-sm font-semibold text-zinc-900 shadow-xl dark:bg-zinc-900 dark:text-white">
@@ -33,6 +49,10 @@
     @if($loaded['expense'] ?? false)
         <livewire:expenses :dashboard-mode="true" :key="'mobile-expenses'" />
         <livewire:expense-form :dashboard-mode="true" :key="'mobile-expense-form'" />
+    @endif
+
+    @if($recentScannedExpense)
+        <livewire:category-hub :slug="$recentScannedExpense['slug']" :mobile-recent-expense-id="$recentScannedExpense['id']" :key="'mobile-recent-scanned-expense-'.$recentScannedExpense['id']" />
     @endif
 
     @if($loaded['scan-review'] ?? false)
@@ -67,7 +87,7 @@
     @endif
 
     @if($loaded['subscription'] ?? false)
-        <livewire:subscription-hub :dashboard-mode="true" :key="'mobile-subscriptions'" />
+        <livewire:subscription-hub :dashboard-mode="true" :mobile-mode="true" :key="'mobile-subscriptions'" />
     @endif
 
     @if($loaded['statement'] ?? false)

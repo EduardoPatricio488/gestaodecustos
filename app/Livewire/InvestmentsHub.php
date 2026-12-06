@@ -32,6 +32,7 @@ class InvestmentsHub extends Component
 
     public bool $showNetValues = false;
 
+    #[\Livewire\Attributes\Locked]
     public bool $mobileMode = false;
 
     public $filterType = 'Todos';
@@ -115,7 +116,17 @@ class InvestmentsHub extends Component
         // Na versão móvel só são necessários os formulários; não carregar análises nesta fase.
         if (! $this->mobileMode) {
             $this->loadLatestPortfolioAnalysis();
+            if (($id = request()->integer('edit_record')) > 0) {
+                $this->openRecentInvestment($id);
+            }
         }
+    }
+
+    #[\Livewire\Attributes\On('mobile-open-recent-investment')]
+    public function openRecentInvestment(int $id): void
+    {
+        \App\Support\MobileRecord::find('investment', $id);
+        $this->editAsset($id);
     }
 
     private function portfolioAnalysisQuery()
@@ -1234,6 +1245,10 @@ class InvestmentsHub extends Component
 
     public function save(): void
     {
+        abort_if(Auth::user()->isViewer(), 403);
+        if ($this->mobileMode && $this->editingId) {
+            \App\Support\MobileRecord::find('investment', $this->editingId);
+        }
         $this->validate(['bank_account_id' => 'required|integer|exists:bank_accounts,id', 'symbol' => 'required|string|max:20', 'isin' => 'nullable|string|max:12', 'broker' => 'nullable|string|max:100', 'operation_date' => 'nullable|date', 'quantity' => 'required|numeric|gt:0', 'product_type' => 'nullable|in:CA,CT', 'average_price' => 'required|numeric|gt:0', 'fees' => 'nullable|numeric|min:0', 'interest_rate' => 'nullable|numeric|min:0', 'capitalization_date' => 'nullable|date']);
         $account = BankAccount::where('workspace_id', Auth::user()->current_workspace_id)->when(Auth::user()->currentWorkspace?->type === 'personal', fn ($q) => $q->where('user_id', Auth::id()))->findOrFail($this->bank_account_id);
         $normalizedSymbol = strtoupper(trim((string) $this->symbol));
@@ -1245,6 +1260,9 @@ class InvestmentsHub extends Component
                 ->findOrFail($this->editingId)
                 ->update($data);
             $msg = 'Ativo atualizado no cofre!';
+            if ($this->mobileMode) {
+                $this->dispatch('dashboard-record-created');
+            }
         } else {
             $data['current_price'] = (float) $this->average_price;
             Investment::create($data);

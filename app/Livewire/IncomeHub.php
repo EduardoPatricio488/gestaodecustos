@@ -10,6 +10,7 @@ use App\Models\SalaryDocument;
 use App\Models\SalaryPayment;
 use App\Models\Workspace;
 use App\Services\CurrencyService;
+use App\Services\MealAllowanceWorkingDays;
 use App\Services\PortugueseNetPayCalculator;
 use App\Services\SalaryPaymentAutomationService;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -162,6 +163,8 @@ class IncomeHub extends Component
 
     public ?int $salaryBonusId = null;
 
+    public ?int $mobileRecentBonusIncomeId = null;
+
     public bool $showCalendarBonusContractPicker = false;
 
     public array $calendarBonusContracts = [];
@@ -171,6 +174,10 @@ class IncomeHub extends Component
     public ?int $salaryIncomeHistoryId = null;
 
     public string $salaryIncomeHistoryType = 'service';
+
+    public ?int $editingAnnualAllowanceId = null;
+
+    public $annualAllowanceAmount = '';
 
     public int $statementExportMonth = 1;
 
@@ -204,9 +211,13 @@ class IncomeHub extends Component
 
     public $recHolidayAllowanceGross = 0;
 
+    public string $recHolidayAllowancePaymentDate = '';
+
     public bool $recChristmasAllowanceSameAsSalary = true;
 
     public $recChristmasAllowanceGross = 0;
+
+    public string $recChristmasAllowancePaymentDate = '';
 
     public bool $recAllowancesInDuodecimos = false;
 
@@ -595,8 +606,24 @@ class IncomeHub extends Component
             'recIrsJovemStartYear' => 'nullable|integer|between:2022,2100',
             'recHolidayAllowanceSameAsSalary' => 'boolean',
             'recHolidayAllowanceGross' => 'required|numeric|min:0',
+            'recHolidayAllowancePaymentDate' => [
+                'nullable',
+                function ($attribute, $value, $fail): void {
+                    if ($value !== null && $value !== '' && ! $this->isValidAnnualPaymentDate($value)) {
+                        $fail('Indica uma data válida para o subsídio de férias.');
+                    }
+                },
+            ],
             'recChristmasAllowanceSameAsSalary' => 'boolean',
             'recChristmasAllowanceGross' => 'required|numeric|min:0',
+            'recChristmasAllowancePaymentDate' => [
+                'nullable',
+                function ($attribute, $value, $fail): void {
+                    if ($value !== null && $value !== '' && ! $this->isValidAnnualPaymentDate($value)) {
+                        $fail('Indica uma data válida para o subsídio de Natal.');
+                    }
+                },
+            ],
             'recAllowancesInDuodecimos' => 'boolean',
             'recDuodecimosStartDate' => 'nullable|date_format:Y-m-d',
             'recSalaryDestination' => [
@@ -621,7 +648,9 @@ class IncomeHub extends Component
                         ->all(),
                 )),
             ],
-        ], ['recDuodecimosStartDate.date_format' => 'Indica uma data de início válida para os duodécimos.']);
+        ], [
+            'recDuodecimosStartDate.date_format' => 'Indica uma data de início válida para os duodécimos.',
+        ]);
 
         $isSeparateMealCard = $this->recMealDestination === 'meal_card';
         $mealCardIncomeId = null;
@@ -720,8 +749,16 @@ class IncomeHub extends Component
                     : null,
                 'holiday_allowance_same_as_salary' => $this->recHolidayAllowanceSameAsSalary,
                 'holiday_allowance_gross' => $this->recHolidayAllowanceGross,
+                'holiday_allowance_payment_month_day' => $this->recHolidayAllowancePaymentDate
+                    ? $this->annualPaymentMonthDay($this->recHolidayAllowancePaymentDate)
+                    : null,
                 'christmas_allowance_same_as_salary' => $this->recChristmasAllowanceSameAsSalary,
                 'christmas_allowance_gross' => $this->recChristmasAllowanceGross,
+                'christmas_allowance_payment_month_day' => $this->recChristmasAllowancePaymentDate
+                    ? $this->annualPaymentMonthDay($this->recChristmasAllowancePaymentDate)
+                    : null,
+                'annual_allowance_records' => $existingSalary?->metadata['annual_allowance_records'] ?? [],
+                'annual_allowance_pending_amounts' => $existingSalary?->metadata['annual_allowance_pending_amounts'] ?? [],
                 'allowances_in_duodecimos' => $this->recDuodecimosPercentage > 0 || $this->recAllowancesInDuodecimos,
                 'monthly_duodecimos' => $configuredDuodecimos,
                 'duodecimos_start_date' => $scheduled ? $this->recDuodecimosStartDate : null,
@@ -809,6 +846,8 @@ class IncomeHub extends Component
                 $salary->save();
             }
 
+            app(SalaryPaymentAutomationService::class)->processAnnualAllowances($salary);
+
             return $salary->id;
         });
 
@@ -849,7 +888,8 @@ class IncomeHub extends Component
         $this->reset([
             'recDescription', 'recAmount', 'recSalaryGross', 'recMealAllowance', 'recDay',
             'recBankAccountId', 'editingFixedId', 'recIrsJovem', 'calculatedIRSBeforeJovem',
-            'recHolidayAllowanceGross', 'recChristmasAllowanceGross', 'recAllowancesInDuodecimos',
+            'recHolidayAllowanceGross', 'recHolidayAllowancePaymentDate',
+            'recChristmasAllowanceGross', 'recChristmasAllowancePaymentDate', 'recAllowancesInDuodecimos',
             'recMealDestination', 'recSalaryDestination', 'recSalaryReceivedThisMonth',
             'recBonusGross', 'recBonusNet',
             'recPosition', 'recDepartment', 'recContractType', 'recContractStatus',
@@ -896,6 +936,10 @@ class IncomeHub extends Component
         $salaryHistoryId = request()->integer('salary_history');
         if ($salaryHistoryId > 0) {
             $this->openSalaryPaymentHistory($salaryHistoryId);
+        }
+
+        if (! $dashboardMode && ($recordId = request()->integer('edit_record')) > 0) {
+            $this->openRecentIncome($recordId);
         }
     }
 
@@ -1000,6 +1044,7 @@ class IncomeHub extends Component
     public function saveExtra()
     {
         $user = auth()->user();
+        abort_if($user->isViewer(), 403);
         $salary = null;
         if ($this->extraSalaryId) {
             $salary = RecurringIncome::where('workspace_id', $user->current_workspace_id)
@@ -1080,6 +1125,9 @@ class IncomeHub extends Component
         ];
 
         if ($extra) {
+            $incomeData['type'] = $extra->type;
+            $incomeData['source'] = $extra->source;
+            $incomeData['frequency'] = $extra->frequency;
             $extra->fill($incomeData)->save();
         } else {
             Income::create($incomeData);
@@ -1097,8 +1145,10 @@ class IncomeHub extends Component
         $this->showExtraModal = false;
         $this->dispatch('modal-close-receita-extra');
 
-        if ($this->dashboardMode && ! $wasEditing) {
+        if ($this->dashboardMode) {
             $this->dispatch('dashboard-record-created');
+        }
+        if ($this->dashboardMode && ! $wasEditing) {
             $this->dispatch('dashboard-quick-create-saved');
             $this->dispatch(
                 'toast',
@@ -1282,6 +1332,37 @@ class IncomeHub extends Component
         $this->openExtraModal();
     }
 
+    #[On('mobile-open-recent-income')]
+    public function openRecentIncome(int $id): void
+    {
+        $income = \App\Support\MobileRecord::find('income', $id);
+        if (! $income->salary_recurring_income_id) {
+            $this->editUnlinkedExtraIncome($id);
+
+            return;
+        }
+
+        if ($income->salary_income_type === 'prize') {
+            $salary = RecurringIncome::where('workspace_id', auth()->user()->current_workspace_id)
+                ->where('user_id', auth()->id())
+                ->findOrFail($income->salary_recurring_income_id);
+            abort_unless((int) ($salary->metadata['bonus']['income_id'] ?? 0) === $id, 404);
+            $this->editSalaryBonus($salary->id);
+            $this->mobileRecentBonusIncomeId = $id;
+
+            return;
+        }
+
+        if (in_array($income->salary_income_type, ['holiday_allowance', 'christmas_allowance'], true)) {
+            $this->openSalaryIncomeHistory($income->salary_recurring_income_id, 'allowances');
+
+            return;
+        }
+
+        $this->salaryIncomeHistoryId = $income->salary_recurring_income_id;
+        $this->editSalaryExtraIncome($id);
+    }
+
     public function openExtraModal(?int $salaryId = null, ?int $quantity = null)
     {
         $this->reset(['description', 'amount', 'tax_estimate', 'notes', 'bankAccountId', 'extraSalaryId', 'serviceUnitAmount', 'editingSalaryExtraIncomeId']);
@@ -1350,7 +1431,7 @@ class IncomeHub extends Component
             ->where('user_id', auth()->id())
             ->where('salary_recurring_income_id', $salary->id)
             ->where(function ($query): void {
-                $query->whereNull('salary_income_type')->orWhere('salary_income_type', '!=', 'prize');
+                $query->whereNull('salary_income_type')->orWhere('salary_income_type', 'service');
             })
             ->findOrFail($incomeId);
 
@@ -1363,6 +1444,7 @@ class IncomeHub extends Component
         $this->amount = round((float) $this->serviceUnitAmount * $this->serviceQuantity, 2);
         $this->currency = strtoupper($income->currency);
         $this->received_at = $income->received_at?->format('Y-m-d') ?? now()->format('Y-m-d');
+        $this->tax_estimate = $income->tax_estimate;
         $this->notes = $income->notes ?? '';
         $this->extraDestination = $income->added_to_salary ? 'salary' : ($income->bank_account_id ? 'bank:'.$income->bank_account_id : 'cash');
         $this->showExtraModal = true;
@@ -1409,8 +1491,10 @@ class IncomeHub extends Component
         $this->recMealAllowance = 0;
         $this->recHolidayAllowanceSameAsSalary = true;
         $this->recHolidayAllowanceGross = 0;
+        $this->recHolidayAllowancePaymentDate = '';
         $this->recChristmasAllowanceSameAsSalary = true;
         $this->recChristmasAllowanceGross = 0;
+        $this->recChristmasAllowancePaymentDate = '';
         $this->recAllowancesInDuodecimos = false;
         $this->recIrsJovem = false;
         $this->recIrsJovemYear = 1;
@@ -1464,6 +1548,7 @@ class IncomeHub extends Component
         $this->salaryPaymentHistoryContractId = $salary->id;
         $this->editingSalaryPaymentId = null;
         $this->salaryPaymentForm = [];
+        $this->reset(['editingAnnualAllowanceId', 'annualAllowanceAmount']);
     }
 
     public function closeSalaryPaymentHistory(): void
@@ -1471,6 +1556,7 @@ class IncomeHub extends Component
         $this->salaryPaymentHistoryContractId = null;
         $this->editingSalaryPaymentId = null;
         $this->salaryPaymentForm = [];
+        $this->reset(['editingAnnualAllowanceId', 'annualAllowanceAmount']);
     }
 
     public function openIncomeSource(string $source): void
@@ -1622,6 +1708,9 @@ class IncomeHub extends Component
             $nextAccountId = $this->salaryPaymentForm['bank_account_id'] ?: null;
             $nextMealAccountId = $mealBankAccountId;
             $nextIsAutomatic = (bool) ($this->salaryPaymentForm['is_automatic'] ?? false);
+            $mealAllowanceChanged = abs(
+                (float) $this->salaryPaymentForm['meal_allowance'] - (float) $payment->meal_allowance
+            ) >= 0.01;
             $rebuildMainBalance = $wasAutomatic && (! $nextIsAutomatic || (int) $previousAccountId !== (int) $nextAccountId);
             $rebuildMealBalance = $wasAutomatic && (! $nextIsAutomatic || (int) $previousMealAccountId !== (int) $nextMealAccountId);
 
@@ -1648,6 +1737,7 @@ class IncomeHub extends Component
                 'bank_account_id' => $nextAccountId,
                 'meal_allowance_destination' => $mealBankAccountId ? 'bank' : 'meal_card',
                 'meal_allowance_bank_account_id' => $mealBankAccountId,
+                'meal_allowance_manual_override' => (bool) $payment->meal_allowance_manual_override || $mealAllowanceChanged,
                 'is_automatic' => $nextIsAutomatic,
                 'bank_balance_amount' => $this->salaryPaymentForm['bank_balance_amount'],
                 'salary_base_gross' => $this->salaryPaymentForm['salary_base_gross'],
@@ -1708,13 +1798,19 @@ class IncomeHub extends Component
         }
 
         $mealGoesToBank = ($payment->meal_allowance_destination ?? 'meal_card') === 'bank';
+        $startDate = ! empty($salary->metadata['start_date'])
+            ? Carbon::parse($salary->metadata['start_date'])
+            : null;
+        $partialMonth = $startDate && $startDate->year === (int) $payment->payment_year
+            && $startDate->month === (int) $payment->payment_month && $startDate->day > 1;
+        $netIncludesMeal = ! $partialMonth && (! $mealGoesToBank || $payment->meal_allowance_bank_account_id);
         $targetMainAmount = 0.0;
         $targetMealAmount = 0.0;
 
         if ($payment->status === 'paid') {
             if ($payment->bank_account_id) {
                 $targetMainAmount = (float) $payment->net_received
-                    - ($mealGoesToBank ? 0 : (float) $payment->meal_allowance);
+                    - ($netIncludesMeal ? (float) $payment->meal_allowance : 0);
                 $targetMainAmount = round(max(0, $targetMainAmount), 2);
             }
             if ($mealGoesToBank && $payment->meal_allowance_bank_account_id) {
@@ -1899,8 +1995,10 @@ class IncomeHub extends Component
             };
             $this->recHolidayAllowanceSameAsSalary = (bool) ($meta['holiday_allowance_same_as_salary'] ?? true);
             $this->recHolidayAllowanceGross = $meta['holiday_allowance_gross'] ?? 0;
+            $this->recHolidayAllowancePaymentDate = $this->annualPaymentDateInput($meta['holiday_allowance_payment_month_day'] ?? null);
             $this->recChristmasAllowanceSameAsSalary = (bool) ($meta['christmas_allowance_same_as_salary'] ?? true);
             $this->recChristmasAllowanceGross = $meta['christmas_allowance_gross'] ?? 0;
+            $this->recChristmasAllowancePaymentDate = $this->annualPaymentDateInput($meta['christmas_allowance_payment_month_day'] ?? null);
             $this->recAllowancesInDuodecimos = (bool) ($meta['allowances_in_duodecimos'] ?? false);
             $this->recIrsJovem = (bool) ($meta['irs_jovem'] ?? false);
             $this->recIrsJovemYear = (int) ($meta['irs_jovem_year'] ?? 1);
@@ -1970,6 +2068,7 @@ class IncomeHub extends Component
 
     public function editSalaryBonus(int $id): void
     {
+        $this->mobileRecentBonusIncomeId = null;
         $salary = RecurringIncome::where('workspace_id', auth()->user()->current_workspace_id)
             ->where('user_id', auth()->id())
             ->where('source', 'emprego')
@@ -2144,12 +2243,13 @@ class IncomeHub extends Component
     public function closeSalaryBonusModal(): void
     {
         $this->showSalaryBonusModal = false;
+        $this->mobileRecentBonusIncomeId = null;
         $this->dispatch('modal-close-salary-bonus');
     }
 
     public function openSalaryIncomeHistory(int $salaryId, string $type = 'service'): void
     {
-        abort_unless(in_array($type, ['service', 'prize'], true), 422);
+        abort_unless(in_array($type, ['service', 'prize', 'allowances'], true), 422);
 
         $user = auth()->user();
         $salary = RecurringIncome::where('workspace_id', $user->current_workspace_id)
@@ -2160,12 +2260,75 @@ class IncomeHub extends Component
 
         $this->salaryIncomeHistoryId = $salary->id;
         $this->salaryIncomeHistoryType = $type;
+        $this->reset(['editingAnnualAllowanceId', 'annualAllowanceAmount']);
     }
 
     public function closeSalaryIncomeHistory(): void
     {
         $this->salaryIncomeHistoryId = null;
         $this->salaryIncomeHistoryType = 'service';
+        $this->reset(['editingAnnualAllowanceId', 'annualAllowanceAmount']);
+    }
+
+    public function editAnnualAllowance(int $incomeId): void
+    {
+        abort_if(auth()->user()->isViewer(), 403);
+        $income = $this->annualAllowanceHistoryQuery()->findOrFail($incomeId);
+
+        if ($this->editingAnnualAllowanceId === $income->id) {
+            $this->reset(['editingAnnualAllowanceId', 'annualAllowanceAmount']);
+            $this->resetValidation('annualAllowanceAmount');
+
+            return;
+        }
+
+        $this->editingAnnualAllowanceId = $income->id;
+        $this->annualAllowanceAmount = (float) $income->amount;
+        $this->resetValidation('annualAllowanceAmount');
+    }
+
+    public function saveAnnualAllowance(): void
+    {
+        abort_if(auth()->user()->isViewer(), 403);
+        $data = $this->validate(['annualAllowanceAmount' => 'required|numeric|min:0.01|max:999999999']);
+
+        DB::transaction(function () use ($data): void {
+            $income = $this->annualAllowanceHistoryQuery()
+                ->lockForUpdate()
+                ->findOrFail($this->editingAnnualAllowanceId);
+            $previousAmount = (float) $income->amount;
+            $income->amount = round((float) $data['annualAllowanceAmount'], 2);
+            if (! str_contains((string) $income->notes, 'Valor líquido corrigido manualmente.')) {
+                $income->notes = trim(($income->notes ?? '').' Valor líquido corrigido manualmente.');
+            }
+            $income->save();
+
+            $difference = round((float) $income->amount - $previousAmount, 2);
+            if ($income->bank_account_id && $difference !== 0.0) {
+                $updated = BankAccount::withoutGlobalScopes()
+                    ->where('workspace_id', $income->workspace_id)
+                    ->whereKey($income->bank_account_id)
+                    ->increment('balance', $difference);
+                if (! $updated) {
+                    throw new \RuntimeException('Não foi possível atualizar o saldo da conta associada ao subsídio.');
+                }
+            }
+        });
+
+        $this->reset(['editingAnnualAllowanceId', 'annualAllowanceAmount']);
+        $this->dispatch('toast', text: 'Valor do subsídio atualizado.');
+    }
+
+    private function annualAllowanceHistoryQuery()
+    {
+        return Income::where('workspace_id', auth()->user()->current_workspace_id)
+            ->where('user_id', auth()->id())
+            ->whereIn('salary_recurring_income_id', array_filter([
+                $this->salaryIncomeHistoryId,
+                $this->salaryPaymentHistoryContractId,
+            ]))
+            ->whereIn('salary_income_type', ['holiday_allowance', 'christmas_allowance'])
+            ->whereDate('received_at', '<=', now()->toDateString());
     }
 
     public function updated($propertyName)
@@ -2670,6 +2833,41 @@ class IncomeHub extends Component
         return round(($allowancesGross * $percentage / 100) / 12, 2);
     }
 
+    private function annualPaymentDateInput(mixed $monthDay): string
+    {
+        if (! is_string($monthDay)
+            || ! preg_match('/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/', $monthDay)) {
+            return '';
+        }
+
+        [$month, $day] = array_map('intval', explode('-', $monthDay));
+        $referenceMonth = Carbon::create(2000, $month, 1);
+        if ($day > $referenceMonth->daysInMonth) {
+            return '';
+        }
+
+        return sprintf('%02d/%02d', $day, $month);
+    }
+
+    private function isValidAnnualPaymentDate(mixed $dayMonth): bool
+    {
+        if (! is_string($dayMonth)
+            || ! preg_match('/^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])$/', $dayMonth)) {
+            return false;
+        }
+
+        [$day, $month] = array_map('intval', explode('/', $dayMonth));
+
+        return checkdate($month, $day, 2000);
+    }
+
+    private function annualPaymentMonthDay(string $dayMonth): string
+    {
+        [$day, $month] = array_map('intval', explode('/', $dayMonth));
+
+        return sprintf('%02d-%02d', $month, $day);
+    }
+
     public function updateFixed()
     {
         if (auth()->user()->isViewer()) {
@@ -2717,13 +2915,41 @@ class IncomeHub extends Component
             ->whereKey($id)->firstOrFail();
         abort_if($fixed->source === 'emprego' && (int) $fixed->user_id !== (int) auth()->id(), 404);
 
+        $documentPaths = $this->salaryDocumentsQuery($fixed)->pluck('file_path');
         DB::transaction(function () use ($fixed): void {
-            foreach ($this->salaryDocumentsQuery($fixed)->get() as $document) {
-                if (Storage::disk('local')->exists($document->file_path) && ! Storage::disk('local')->delete($document->file_path)) {
-                    throw new \RuntimeException('Não foi possível eliminar um documento do contrato.');
-                }
-            }
             $mealCardIncomeId = $fixed->metadata['meal_card_income_id'] ?? null;
+            $mealCardReference = $mealCardIncomeId
+                ? RecurringIncome::where('workspace_id', $fixed->workspace_id)
+                    ->where('user_id', $fixed->user_id)
+                    ->whereKey($mealCardIncomeId)->value('created_at')
+                : null;
+            $mealCardReference = $mealCardReference
+                ? Carbon::parse($mealCardReference)->toDateString()
+                : $fixed->created_at?->toDateString();
+
+            SalaryPayment::where('workspace_id', $fixed->workspace_id)
+                ->where('user_id', $fixed->user_id)
+                ->where('recurring_income_id', $fixed->id)
+                ->where('status', 'paid')
+                ->lockForUpdate()
+                ->get()
+                ->each(function (SalaryPayment $payment) use ($fixed, $mealCardReference): void {
+                    $payment->setRelation('recurringIncome', $fixed);
+                    $isMealCard = $payment->isReceivedOnMealCard();
+                    $payment->contract_description = $fixed->description;
+                    $payment->meal_card_reference_date = $isMealCard ? $mealCardReference : null;
+                    $payment->meal_allowance_destination = $isMealCard ? 'meal_card' : 'bank';
+                    $payment->save();
+                });
+            SalaryPayment::where('workspace_id', $fixed->workspace_id)
+                ->where('user_id', $fixed->user_id)
+                ->where('recurring_income_id', $fixed->id)
+                ->where('status', '!=', 'paid')
+                ->delete();
+            \App\Models\IncomeSimulation::where('workspace_id', $fixed->workspace_id)
+                ->where('user_id', $fixed->user_id)
+                ->where('recurring_income_id', $fixed->id)
+                ->delete();
             if ($mealCardIncomeId) {
                 RecurringIncome::where('workspace_id', $fixed->workspace_id)
                     ->where('user_id', $fixed->user_id)
@@ -2732,6 +2958,18 @@ class IncomeHub extends Component
             }
             $fixed->delete();
         });
+        $documentDeletionFailed = false;
+        foreach ($documentPaths as $path) {
+            if (Storage::disk('local')->exists($path) && ! Storage::disk('local')->delete($path)) {
+                \Illuminate\Support\Facades\Log::error('Não foi possível eliminar um documento do contrato.', ['path' => $path]);
+                $documentDeletionFailed = true;
+            }
+        }
+        if ($documentDeletionFailed) {
+            $this->dispatch('toast', variant: 'error', text: 'Contrato removido, mas não foi possível eliminar um documento associado.');
+
+            return;
+        }
         $this->dispatch('toast', text: 'Registo removido.');
     }
 
@@ -2742,9 +2980,16 @@ class IncomeHub extends Component
 
             return;
         }
-        Income::where('workspace_id', auth()->user()->current_workspace_id)
+        $income = Income::where('workspace_id', auth()->user()->current_workspace_id)
             ->when(auth()->user()->currentWorkspace?->type === 'personal', fn ($q) => $q->where('user_id', auth()->id()))
-            ->whereKey($id)->delete();
+            ->whereKey($id)
+            ->firstOrFail();
+        if (in_array($income->salary_income_type, ['holiday_allowance', 'christmas_allowance'], true)) {
+            $this->dispatch('toast', variant: 'error', text: 'Altera as datas dos subsídios no contrato salarial.');
+
+            return;
+        }
+        $income->delete();
         $this->dispatch('toast', text: 'Receita removida.');
     }
 
@@ -3063,9 +3308,11 @@ class IncomeHub extends Component
         $salaryIncomeHistory = $salaryIncomeHistoryContract
             ? $salaryExtraIncomes
                 ->where('salary_recurring_income_id', $salaryIncomeHistoryContract->id)
-                ->filter(fn ($extra) => $this->salaryIncomeHistoryType === 'prize'
-                    ? $extra->salary_income_type === 'prize'
-                    : ($extra->salary_income_type ?? 'service') !== 'prize')
+                ->filter(fn ($extra) => match ($this->salaryIncomeHistoryType) {
+                    'prize' => $extra->salary_income_type === 'prize',
+                    'allowances' => in_array($extra->salary_income_type, ['holiday_allowance', 'christmas_allowance'], true),
+                    default => in_array($extra->salary_income_type ?? 'service', ['service'], true),
+                })
                 ->values()
             : collect();
 
@@ -3078,6 +3325,21 @@ class IncomeHub extends Component
                 ->orderBy('payment_month')
                 ->orderBy('id')
                 ->get()
+            : collect();
+        if ($salaryPaymentHistoryContract) {
+            $salaryPaymentHistoryPayments
+                ->each(function (SalaryPayment $payment) use ($salaryPaymentHistoryContract): void {
+                    $month = Carbon::create($payment->payment_year, $payment->payment_month, 1);
+                    $payment->setAttribute('meal_working_days_breakdown', app(MealAllowanceWorkingDays::class)
+                        ->breakdown($salaryPaymentHistoryContract, $month));
+                });
+        }
+        $salaryPaymentHistoryAllowances = $salaryPaymentHistoryContract
+            ? $salaryExtraIncomes
+                ->where('salary_recurring_income_id', $salaryPaymentHistoryContract->id)
+                ->whereIn('salary_income_type', ['holiday_allowance', 'christmas_allowance'])
+                ->filter(fn (Income $income): bool => $income->received_at !== null && ! $income->added_to_salary)
+                ->values()
             : collect();
 
         $salaryDetails = $this->salaryDetailsId ? $this->salaryDetailsContract($this->salaryDetailsId) : null;
@@ -3117,7 +3379,17 @@ class IncomeHub extends Component
         $projectedSalaryAnnualTotal = round($projectedSalaryNetTotal * 12 + $projectedSalaryContracts->sum(
             fn (RecurringIncome $income): float => $this->projectedEmploymentDeposits($income) - (float) $income->estimated_salary_amount * 12,
         ), 2);
-        $projectedMealAllowanceTotal = $projectedSalaryContracts->sum(fn (RecurringIncome $income) => (float) ($income->metadata['calculated_sa'] ?? 0));
+        $projectedMealCardContracts = $projectedSalaryContracts
+            ->filter(function (RecurringIncome $income): bool {
+                $metadata = $income->metadata ?? [];
+                $destination = $metadata['meal_allowance_destination']
+                    ?? (! empty($metadata['meal_card_income_id']) ? 'meal_card' : null);
+
+                return $destination === 'meal_card' && (float) ($metadata['calculated_sa'] ?? 0) > 0;
+            })
+            ->values();
+        $projectedMealAllowanceTotal = $projectedMealCardContracts
+            ->sum(fn (RecurringIncome $income) => (float) ($income->metadata['calculated_sa'] ?? 0));
         $salaryAnnualTotal = $projectedSalaryContracts->sum(fn (RecurringIncome $income) => (float) ($income->annual_net_estimate ?? ((float) $income->amount * (int) ($income->metadata['annual_payments'] ?? 12))));
 
         // Total anual líquido de todos os rendimentos recorrentes ativos do workspace.
@@ -3152,14 +3424,41 @@ class IncomeHub extends Component
         $allRecordsAnnualNetTotal = round($allRecordsAnnualNetTotal, 2);
 
         // Histórico detalhado apresentado nos cartões de salário e alimentação.
-        $projectedSalaryHistoryPayments = SalaryPayment::with(['recurringIncome', 'bankAccount'])
+        $salaryHistoryPayments = SalaryPayment::with(['recurringIncome', 'bankAccount'])
             ->where('workspace_id', $workspaceId)
             ->where('user_id', $user->id)
-            ->whereIn('recurring_income_id', $salaryContractIds)
+            ->where(fn ($q) => $q->whereIn('recurring_income_id', $salaryContractIds)
+                ->orWhere(fn ($orphan) => $orphan->whereNull('recurring_income_id')->where('status', 'paid')))
             ->orderBy('payment_year')
             ->orderBy('payment_month')
             ->orderBy('paid_at')
             ->get();
+        $projectedSalaryHistoryPayments = $salaryHistoryPayments
+            ->where('status', 'paid')
+            ->values();
+        $receivedMealCardPayments = $salaryHistoryPayments
+            ->filter(fn (SalaryPayment $payment): bool => $payment->isReceivedOnMealCard())
+            ->values();
+        $receivedMealAllowanceTotal = round((float) $receivedMealCardPayments->sum('meal_allowance'), 2);
+        $receivedSalaryPayments = $bankReceivedSalaryPayments
+            ->filter(fn (SalaryPayment $payment) => $payment->recurring_income_id === null
+                || in_array((int) $payment->recurring_income_id, $salaryContractIds, true))
+            ->values();
+        $receivedAnnualAllowances = $salaryExtraIncomes->concat($unlinkedExtraIncomes)
+            ->whereIn('salary_income_type', ['holiday_allowance', 'christmas_allowance'])
+            ->filter(fn (Income $income): bool => $income->bank_account_id !== null
+                && ! $income->added_to_salary
+                && $income->received_at !== null
+                && $income->received_at->toDateString() <= now()->toDateString())
+            ->values();
+        $receivedSalaryTotal = round((float) $receivedSalaryPayments->sum(function (SalaryPayment $payment): float {
+            $mealCard = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card';
+            $salaryAmount = (float) $payment->bank_balance_amount > 0
+                ? (float) $payment->bank_balance_amount
+                : max(0, (float) $payment->net_received - ($mealCard ? (float) $payment->meal_allowance : 0));
+
+            return $salaryAmount + (float) $payment->meal_allowance_bank_balance_amount;
+        }) + (float) $receivedAnnualAllowances->sum(fn (Income $income): float => (float) ($income->amount_converted ?? $income->amount)), 2);
 
         $projectedSalaryHistoryExtras = $salaryExtraIncomes
             ->sortByDesc(fn (Income $income) => $income->received_at?->timestamp ?? 0)
@@ -3281,6 +3580,7 @@ class IncomeHub extends Component
             'salaryDetails' => $salaryDetails,
             'salaryPaymentHistoryContract' => $salaryPaymentHistoryContract,
             'salaryPaymentHistoryPayments' => $salaryPaymentHistoryPayments,
+            'salaryPaymentHistoryAllowances' => $salaryPaymentHistoryAllowances,
             'salaryDetailsPayroll' => $salaryDetailsPayroll,
             'salaryDetailsDuodecimos' => $salaryDetailsDuodecimos,
             'salaryDetailsAmount' => $salaryDetailsAmount,
@@ -3291,9 +3591,15 @@ class IncomeHub extends Component
             'salaryAnnualTotal' => $salaryAnnualTotal,
             'allRecordsAnnualNetTotal' => $allRecordsAnnualNetTotal,
             'projectedSalaryContracts' => $projectedSalaryContracts,
+            'projectedMealCardContracts' => $projectedMealCardContracts,
             'projectedSalaryNetTotal' => $projectedSalaryNetTotal,
             'projectedSalaryAnnualTotal' => $projectedSalaryAnnualTotal,
             'projectedMealAllowanceTotal' => $projectedMealAllowanceTotal,
+            'receivedMealCardPayments' => $receivedMealCardPayments,
+            'receivedMealAllowanceTotal' => $receivedMealAllowanceTotal,
+            'receivedSalaryPayments' => $receivedSalaryPayments,
+            'receivedAnnualAllowances' => $receivedAnnualAllowances,
+            'receivedSalaryTotal' => $receivedSalaryTotal,
             'projectedSalaryHistoryPayments' => $projectedSalaryHistoryPayments,
             'projectedSalaryHistoryExtras' => $projectedSalaryHistoryExtras,
             'salaryExtraIncomes' => $salaryExtraIncomes,

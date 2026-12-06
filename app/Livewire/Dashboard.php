@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use Carbon\Carbon;
 use App\Models\BankAccount;
+use App\Models\BankTransfer;
 use App\Models\Category;
 use App\Models\DailyMealAllowance;
 use App\Models\Debt;
@@ -1172,16 +1173,36 @@ class Dashboard extends Component
             ];
         });
 
-        $dashboardSalaryContracts = RecurringIncome::where('workspace_id', $currentWs->id)
+        $allDashboardSalaryContracts = RecurringIncome::where('workspace_id', $currentWs->id)
             ->where('user_id', $user->id)
             ->where('source', 'emprego')
             ->get()
             ->reject(fn (RecurringIncome $income) => ($income->metadata['income_type'] ?? null) === 'meal_card_allowance')
+            ->values();
+        $dashboardSalaryContracts = $allDashboardSalaryContracts
             ->filter(fn (RecurringIncome $income) => ($income->metadata['contract_status'] ?? ($income->is_active ? 'active' : 'suspended')) === 'active')
             ->values();
         $dashboardMealCardSalaryContracts = $dashboardSalaryContracts
-            ->filter(fn (RecurringIncome $income): bool => ($income->metadata['meal_allowance_destination'] ?? null) === 'meal_card')
+            ->filter(function (RecurringIncome $income): bool {
+                $metadata = $income->metadata ?? [];
+                $destination = $metadata['meal_allowance_destination']
+                    ?? (! empty($metadata['meal_card_income_id']) ? 'meal_card' : null);
+
+                return $destination === 'meal_card' && (float) ($metadata['calculated_sa'] ?? 0) > 0;
+            })
             ->values();
+        $dashboardReceivedMealCardPayments = SalaryPayment::with('recurringIncome')
+            ->where('workspace_id', $currentWs->id)
+            ->where('user_id', $user->id)
+            ->where(fn ($q) => $q->whereIn('recurring_income_id', $allDashboardSalaryContracts->modelKeys())
+                ->orWhereNull('recurring_income_id'))
+            ->where('status', 'paid')
+            ->get()
+            ->filter(fn (SalaryPayment $payment): bool => $payment->isReceivedOnMealCard())
+            ->values();
+        $dashboardReceivedMealAllowanceTotal = round((float) $dashboardReceivedMealCardPayments->sum('meal_allowance'), 2);
+        $dashboardConfiguredMealAllowance = round($dashboardMealCardSalaryContracts
+            ->sum(fn (RecurringIncome $income): float => (float) ($income->metadata['calculated_sa'] ?? 0)), 2);
         $mealCardIncomeIds = $dashboardMealCardSalaryContracts
             ->map(fn (RecurringIncome $income): ?int => ! empty($income->metadata['meal_card_income_id'])
                 ? (int) $income->metadata['meal_card_income_id']
@@ -1204,6 +1225,9 @@ class Dashboard extends Component
                     ? Carbon::parse($createdAt)->toDateString()
                     : $income->created_at?->toDateString();
             })
+            ->concat($dashboardReceivedMealCardPayments
+                ->whereNull('recurring_income_id')
+                ->map(fn (SalaryPayment $payment) => $payment->meal_card_reference_date?->toDateString()))
             ->filter()
             ->sort()
             ->first();
@@ -1261,90 +1285,122 @@ class Dashboard extends Component
                 return (float) ($metadata['calculated_sa'] ?? 0) * $projectedMonths;
             }), 2);
 
-        // Cartão bancário do dashboard: saldo real da conta + salário líquido projetado.
-        // O saldo real exclui rendimentos recorrentes ainda não recebidos, para não duplicar o salário.
         $dashboardBankCardAccount = BankAccount::where('workspace_id', $currentWs->id)
             ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
             ->where('include_in_total', true)
+            ->where('status', '!=', 'archived')
             ->orderByRaw("CASE WHEN LOWER(COALESCE(bank_name, '')) LIKE ? THEN 0 ELSE 1 END", ['%santander%'])
             ->orderBy('name')
             ->first(['id', 'name', 'bank_name', 'iban', 'account_number', 'swift', 'holder_name', 'balance', 'color', 'opened_at', 'created_at']);
 
+        $dashboardBankCardIncome = $dashboardBankCardAccount
+            ? (float) Income::where('workspace_id', $currentWs->id)
+                ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
+                ->where('bank_account_id', $dashboardBankCardAccount->id)
+                ->contributingToCurrentBalance()
+                ->whereDate('received_at', '<=', now()->toDateString())
+                ->sum('amount')
+            : 0.0;
+        $dashboardBankCardExpense = $dashboardBankCardAccount
+            ? (float) Expense::where('workspace_id', $currentWs->id)
+                ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
+                ->where('bank_account_id', $dashboardBankCardAccount->id)
+                ->whereDate('spent_at', '<=', now()->toDateString())
+                ->sum('amount')
+            : 0.0;
+        $dashboardBankCardBalance = round(
+            (float) ($dashboardBankCardAccount?->balance ?? 0) + $dashboardBankCardIncome - $dashboardBankCardExpense,
+            2
+        );
+
+        $dashboardBankCardMovements = collect();
         if ($dashboardBankCardAccount) {
-            // O saldo introduzido no registo é o saldo de referência na data de abertura/registo.
-            // Só somamos movimentos ocorridos a partir dessa data, evitando contar movimentos anteriores.
-            // O saldo base é o valor introduzido quando a conta foi registada no Finance Pro.
-            // Não usar opened_at: essa data pode ser anterior à introdução do saldo.
-            $bankBalanceReferenceDate = $dashboardBankCardAccount->created_at?->toDateString();
-            $bankBalancePeriodEnd = $isCurrentDashboardPeriod ? now()->endOfDay() : $periodEnd->copy()->endOfDay();
-
-            if ($bankBalanceReferenceDate && Carbon::parse($bankBalanceReferenceDate)->startOfDay()->greaterThan($bankBalancePeriodEnd)) {
-                $dashboardBankCardCurrentBalance = 0.0;
-            } else {
-                $accountIncomeUntilPeriod = (float) Income::where('workspace_id', $currentWs->id)
-                    ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
-                    ->where('bank_account_id', $dashboardBankCardAccount->id)
-                    ->when($bankBalanceReferenceDate, fn ($q) => $q->whereDate('received_at', '>=', $bankBalanceReferenceDate))
-                    ->where('received_at', '<=', $bankBalancePeriodEnd)
-                    ->sum(DB::raw('COALESCE(amount_converted, amount)'));
-                $accountExpensesUntilPeriod = (float) Expense::where('workspace_id', $currentWs->id)
-                    ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
-                    ->where('bank_account_id', $dashboardBankCardAccount->id)
-                    ->when($bankBalanceReferenceDate, fn ($q) => $q->whereDate('spent_at', '>', $bankBalanceReferenceDate))
-                    ->where('spent_at', '<=', $bankBalancePeriodEnd)
-                    ->sum(DB::raw('COALESCE(amount_converted, amount)'));
-
-                $dashboardBankCardCurrentBalance = round(
-                    (float) $dashboardBankCardAccount->balance + $accountIncomeUntilPeriod - $accountExpensesUntilPeriod,
-                    2
-                );
-            }
-
-            $dashboardBankCardSalaryAmount = $isCurrentDashboardPeriod ? $dashboardProjectedSalaryNet : 0.0;
-            $dashboardBankCardBalance = round($dashboardBankCardCurrentBalance + $dashboardBankCardSalaryAmount, 2);
-        } else {
-            $dashboardBankCardCurrentBalance = $totalBankBalance;
-            $dashboardBankCardSalaryAmount = $isCurrentDashboardPeriod ? $dashboardProjectedSalaryNet : 0.0;
-            $dashboardBankCardBalance = round($dashboardBankCardCurrentBalance + $dashboardBankCardSalaryAmount, 2);
-        }
-
-        // Movimentos apresentados no separador Histórico do cartão bancário.
-        $dashboardBankCardIncomes = $dashboardBankCardAccount
-            ? Income::where('workspace_id', $currentWs->id)
+            $accountId = $dashboardBankCardAccount->id;
+            $dashboardBankCardMovements = $dashboardBankCardMovements->concat(Income::where('workspace_id', $currentWs->id)
                 ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
-                ->where('bank_account_id', $dashboardBankCardAccount->id)
-                ->whereBetween('received_at', [$periodStart, $periodEnd])
-                ->orderByDesc('received_at')
-                ->limit(30)
-                ->get()
-            : collect();
+                ->where('bank_account_id', $accountId)
+                ->where(fn ($q) => $q->whereNull('added_to_salary')->orWhere('added_to_salary', false))
+                ->whereDate('received_at', '<=', now()->toDateString())
+                ->get()->map(fn (Income $income) => [
+                    'title' => $income->description ?: 'Entrada bancária',
+                    'date' => $income->received_at,
+                    'detail' => $income->bank_balance_posted ? 'Já incluída no saldo da conta' : 'Receita',
+                    'amount' => (float) $income->amount,
+                    'direction' => 'in',
+                    'url' => route('hub.incomes'),
+                ]));
 
-        $dashboardBankCardExpenses = $dashboardBankCardAccount
-            ? Expense::where('workspace_id', $currentWs->id)
+            $dashboardBankCardMovements = $dashboardBankCardMovements->concat(Expense::where('workspace_id', $currentWs->id)
                 ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
-                ->where('bank_account_id', $dashboardBankCardAccount->id)
-                ->when($dashboardBankCardAccount->created_at, fn ($q, $createdAt) => $q->whereDate('spent_at', '>', $createdAt->toDateString()))
-                ->whereBetween('spent_at', [$periodStart, $periodEnd])
+                ->where('bank_account_id', $accountId)
+                ->whereDate('spent_at', '<=', now()->toDateString())
                 ->with('category')
-                ->orderByDesc('spent_at')
-                ->limit(30)
-                ->get()
-            : collect();
+                ->get()->map(fn (Expense $expense) => [
+                    'title' => $expense->description ?: 'Despesa bancária',
+                    'date' => $expense->spent_at,
+                    'detail' => $expense->category?->name ?? 'Categoria não indicada',
+                    'amount' => (float) $expense->amount,
+                    'direction' => 'out',
+                    'url' => route('hub.category', ['slug' => $expense->category?->slug ?: ($expense->category?->name ? Str::slug($expense->category->name) : 'todas-as-categorias'), 'open_expense' => $expense->id]),
+                ]));
 
-        $dashboardSalaryContracts->each(function (RecurringIncome $income) use ($periodStart): void {
-            $metadata = $income->metadata ?? [];
-            $mealAllowance = (float) ($metadata['calculated_sa'] ?? 0);
-            $income->setAttribute(
-                'projected_salary_net',
-                round(max(0, $income->amountOnPaymentDate($income->paymentDateInMonth($periodStart)) - (empty($metadata['meal_card_income_id']) ? $mealAllowance : 0)), 2),
-            );
-        });
+            $dashboardBankCardMovements = $dashboardBankCardMovements->concat(SalaryPayment::with('recurringIncome')
+                ->where('workspace_id', $currentWs->id)
+                ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
+                ->where('status', 'paid')
+                ->where(fn ($q) => $q->whereNull('paid_at')->orWhereDate('paid_at', '<=', now()->toDateString()))
+                ->where(fn ($q) => $q->where('bank_account_id', $accountId)->orWhere('meal_allowance_bank_account_id', $accountId))
+                ->get()->flatMap(function (SalaryPayment $payment) use ($accountId): array {
+                    $movements = [];
+                    $contract = $payment->contractDescription();
+                    if ((int) $payment->bank_account_id === (int) $accountId && $payment->salaryMovementAmount() > 0) {
+                        $movements[] = [
+                            'title' => 'Salário — '.$contract,
+                            'date' => $payment->paid_at,
+                            'detail' => (float) $payment->bank_balance_amount > 0
+                                ? 'Já incluído no saldo da conta'
+                                : 'Líquido registado, pode incluir alimentação; lançamento no saldo não confirmado',
+                            'amount' => $payment->salaryMovementAmount(),
+                            'direction' => 'in',
+                            'url' => route('hub.incomes'),
+                        ];
+                    }
+                    if ((int) $payment->meal_allowance_bank_account_id === (int) $accountId
+                        && (float) $payment->meal_allowance_bank_balance_amount > 0) {
+                        $movements[] = [
+                            'title' => 'Subsídio de alimentação — '.$contract,
+                            'date' => $payment->paid_at,
+                            'detail' => 'Já incluído no saldo da conta',
+                            'amount' => (float) $payment->meal_allowance_bank_balance_amount,
+                            'direction' => 'in',
+                            'url' => route('hub.incomes'),
+                        ];
+                    }
+
+                    return $movements;
+                }));
+
+            $dashboardBankCardMovements = $dashboardBankCardMovements->concat(BankTransfer::where('workspace_id', $currentWs->id)
+                ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
+                ->where('status', 'completed')
+                ->whereDate('transferred_at', '<=', now()->toDateString())
+                ->where(fn ($q) => $q->where('from_account_id', $accountId)->orWhere('to_account_id', $accountId))
+                ->get()->map(fn (BankTransfer $transfer) => [
+                    'title' => $transfer->description ?: 'Transferência bancária',
+                    'date' => $transfer->transferred_at,
+                    'detail' => 'Transferência',
+                    'amount' => (float) $transfer->amount,
+                    'direction' => (int) $transfer->to_account_id === (int) $accountId ? 'in' : 'out',
+                    'url' => route('hub.debts'),
+                ]))->sortByDesc(fn (array $movement) => $movement['date']?->getTimestamp() ?? 0)->values();
+        }
 
         $dashboardSalaryContractIds = $dashboardSalaryContracts->modelKeys();
         $projectedSalaryHistoryPayments = SalaryPayment::with(['recurringIncome', 'bankAccount'])
             ->where('workspace_id', $currentWs->id)
             ->where('user_id', $user->id)
-            ->whereIn('recurring_income_id', $dashboardSalaryContractIds)
+            ->where(fn ($q) => $q->whereIn('recurring_income_id', $dashboardSalaryContractIds)
+                ->orWhere(fn ($orphan) => $orphan->whereNull('recurring_income_id')->where('status', 'paid')))
             ->when($this->dashboardPeriodType === 'year', fn ($q) => $q->where('payment_year', (int) $this->dashboardSelectedYear))
             ->when($this->dashboardPeriodType === 'month', function ($q): void {
                 [$selectedYear, $selectedMonth] = array_map('intval', explode('-', $this->dashboardSelectedMonth));
@@ -1357,8 +1413,13 @@ class Dashboard extends Component
 
         // Valores efetivamente registados no cartão para o mês/ano selecionado.
         $dashboardMealCardPayments = $projectedSalaryHistoryPayments->filter(function (SalaryPayment $payment): bool {
+            if ($payment->recurring_income_id === null) {
+                return $payment->isReceivedOnMealCard();
+            }
             $metadata = $payment->recurringIncome?->metadata ?? [];
-            if (($metadata['meal_allowance_destination'] ?? null) !== 'meal_card') {
+            if (($metadata['meal_allowance_destination'] ?? null) !== 'meal_card'
+                || ($payment->meal_allowance_destination ?? 'meal_card') !== 'meal_card'
+                || ($payment->status === 'paid' && ! $payment->isReceivedOnMealCard())) {
                 return false;
             }
 
@@ -1407,11 +1468,16 @@ class Dashboard extends Component
             ->orderByDesc('id')
             ->limit(30)
             ->get();
-        $dashboardMealCardHistory = $dashboardMealCardPayments
+        $dashboardMealCardHistory = $dashboardReceivedMealCardPayments
+            ->filter(function (SalaryPayment $payment) use ($periodStart, $periodEnd): bool {
+                $paymentMonth = Carbon::create((int) $payment->payment_year, (int) $payment->payment_month, 1)->startOfMonth();
+
+                return $paymentMonth->betweenIncluded($periodStart->copy()->startOfMonth(), $periodEnd->copy()->endOfMonth());
+            })
             ->map(fn (SalaryPayment $payment): array => [
                 'type' => 'payment',
                 'date' => $payment->paid_at ?? Carbon::create((int) $payment->payment_year, (int) $payment->payment_month, 1),
-                'title' => $payment->recurringIncome?->description ?? 'Subsídio de alimentação',
+                'title' => $payment->contractDescription(),
                 'subtitle' => 'Período: '.str_pad((string) $payment->payment_month, 2, '0', STR_PAD_LEFT).'/'.$payment->payment_year
                     .' · '.($payment->paid_at?->format('d/m/Y') ?? 'Sem data de pagamento'),
                 'amount' => (float) $payment->meal_allowance,
@@ -1533,19 +1599,22 @@ class Dashboard extends Component
                 : ($isCurrentDashboardPeriod ? 'Mês atual' : $periodStart->translatedFormat('F Y')),
 
             'dashboardBankCardAccount' => $dashboardBankCardAccount,
-            'dashboardBankCardCurrentBalance' => $dashboardBankCardCurrentBalance,
             'dashboardBankCardBalance' => $dashboardBankCardBalance,
-            'dashboardBankCardSalaryAmount' => $dashboardBankCardSalaryAmount,
-            'dashboardBankCardIncomes' => $dashboardBankCardIncomes,
-            'dashboardBankCardExpenses' => $dashboardBankCardExpenses,
+            'dashboardBankCardIncome' => $dashboardBankCardIncome,
+            'dashboardBankCardExpense' => $dashboardBankCardExpense,
+            'dashboardBankCardMovements' => $dashboardBankCardMovements,
             'isCurrentDashboardPeriod' => $isCurrentDashboardPeriod,
             'dashboardProjectedMealAllowance' => $dashboardProjectedMealAllowance,
             'mealAllowanceAdjustment' => $mealAllowanceAdjustment,
             'dashboardMealCardBalance' => $dashboardMealCardBalance,
             'dashboardMealCardExpensesTotal' => $dashboardMealCardExpensesTotal,
             'dashboardMealCardHistory' => $dashboardMealCardHistory,
+            'dashboardReceivedMealCardPayments' => $dashboardReceivedMealCardPayments,
+            'dashboardReceivedMealAllowanceTotal' => $dashboardReceivedMealAllowanceTotal,
+            'dashboardConfiguredMealAllowance' => $dashboardConfiguredMealAllowance,
             'dashboardMealAllowanceAnnualProjection' => $dashboardMealAllowanceAnnualProjection,
             'dashboardMealAllowanceMonthlyProjection' => $dashboardMealAllowanceMonthlyProjection,
+            'dashboardMealCardSalaryContracts' => $dashboardMealCardSalaryContracts,
             'dashboardSalaryLabels' => $dashboardSalaryLabels,
             'dashboardSalaryContracts' => $dashboardSalaryContracts,
             'projectedSalaryHistoryPayments' => $projectedSalaryHistoryPayments,

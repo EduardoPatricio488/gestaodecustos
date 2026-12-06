@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exports\BusinessExport;
 use App\Models\Expense;
 use App\Models\Income;
+use App\Models\SalaryPayment;
 use App\Models\Subscription;
 use App\Models\SubscriptionPayment;
 use App\Models\BankTransfer;
@@ -142,6 +143,23 @@ class ExportController extends Controller
                     'amount' => (float) $item->amount,
                     'direction' => 'Entrada',
                     'status' => 'Recebida',
+                ]);
+            });
+
+        $scope(SalaryPayment::query()->with(['recurringIncome', 'bankAccount']))
+            ->where('status', 'paid')
+            ->where(fn ($q) => $q->whereNull('paid_at')->orWhereDate('paid_at', '<=', now()->toDateString()))
+            ->get()->each(function (SalaryPayment $payment) use ($rows) {
+                $rows->push([
+                    'date' => $payment->paid_at,
+                    'type' => 'Salário',
+                    'description' => 'Salário — '.$payment->contractDescription(),
+                    'detail' => (float) $payment->bank_balance_amount > 0
+                        ? ($payment->bankAccount?->name ?: 'Valor creditado na conta')
+                        : 'Líquido registado; pode incluir subsídio de alimentação',
+                    'amount' => $payment->salaryMovementAmount(),
+                    'direction' => 'Entrada',
+                    'status' => 'Recebido',
                 ]);
             });
 

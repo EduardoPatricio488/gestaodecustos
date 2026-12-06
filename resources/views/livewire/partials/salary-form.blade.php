@@ -168,7 +168,7 @@
                             </span>
                         </label>
                         @unless($recAllowancesInDuodecimos)
-                            <p class="text-[10px] text-zinc-500">Recebidos por inteiro nos meses correspondentes; não incluídos na estimativa mensal.</p>
+                            <p class="text-[10px] text-zinc-500">Não são incluídos na estimativa mensal. Define abaixo as datas para os registar automaticamente.</p>
                         @endunless
                         @if($recAllowancesInDuodecimos)
                             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -209,13 +209,67 @@
                                 <p role="status" class="text-xs font-semibold text-zinc-700 dark:text-zinc-200">A estimativa deste mês ainda não inclui duodécimos.</p>
                             @endif
                         @endif
+
+                        <div class="grid grid-cols-1 gap-3 border-t border-sky-100 pt-4 dark:border-sky-900/30 sm:grid-cols-2">
+                            @foreach([
+                                'recHolidayAllowancePaymentDate' => 'Data anual do subsídio de férias',
+                                'recChristmasAllowancePaymentDate' => 'Data anual do subsídio de Natal',
+                            ] as $field => $label)
+                                <fieldset class="relative" x-data="{
+                                    value: @entangle($field),
+                                    open: false,
+                                    setDay(day) {
+                                        const month = this.value.split('/')[1] || '';
+                                        this.value = day || month ? day + '/' + month : '';
+                                    },
+                                    setMonth(month) {
+                                        const day = this.value.split('/')[0] || '';
+                                        this.value = day || month ? day + '/' + month : '';
+                                    }
+                                }" @click.outside="open = false" @keydown.escape.stop="open = false">
+                                    <legend class="text-[9px] font-black uppercase text-zinc-500">{{ $label }}</legend>
+                                    <div class="mt-1 flex h-11 overflow-hidden rounded-xl border border-sky-100 bg-white dark:border-sky-900/30 dark:bg-zinc-800">
+                                        <input type="text" inputmode="numeric" maxlength="5" placeholder="DD/MM" aria-label="{{ $label }}" x-model="value" class="min-w-0 flex-1 border-0 bg-transparent px-3 text-sm font-bold text-zinc-900 focus:ring-0 dark:text-white">
+                                        <button type="button" aria-label="Escolher dia e mês - {{ $label }}" aria-controls="annual-date-picker-{{ $field }}-{{ $this->getId() }}" :aria-expanded="open" @click="open = !open" class="flex w-11 items-center justify-center border-l border-sky-100 text-sky-700 hover:bg-sky-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 dark:border-sky-900/30 dark:text-sky-300 dark:hover:bg-zinc-700">
+                                            <flux:icon name="calendar-days" class="size-5" />
+                                        </button>
+                                    </div>
+                                    <div id="annual-date-picker-{{ $field }}-{{ $this->getId() }}" x-show="open" x-cloak class="absolute z-50 mt-2 w-full min-w-56 rounded-xl border border-sky-100 bg-white p-3 shadow-xl dark:border-sky-900/30 dark:bg-zinc-800">
+                                        <div class="grid grid-cols-2 gap-2">
+                                            <select aria-label="Dia - {{ $label }}" :value="value.split('/')[0] || ''" @change="setDay($event.target.value)" class="h-11 w-full rounded-xl border border-sky-100 bg-white px-3 text-sm font-bold text-zinc-900 dark:border-sky-900/30 dark:bg-zinc-800 dark:text-white">
+                                                <option value="">Dia</option>
+                                                @for($day = 1; $day <= 31; $day++)
+                                                    <option value="{{ sprintf('%02d', $day) }}">{{ $day }}</option>
+                                                @endfor
+                                            </select>
+                                            <select aria-label="Mês - {{ $label }}" :value="value.split('/')[1] || ''" @change="setMonth($event.target.value)" class="h-11 w-full rounded-xl border border-sky-100 bg-white px-3 text-sm font-bold text-zinc-900 dark:border-sky-900/30 dark:bg-zinc-800 dark:text-white">
+                                                <option value="">Mês</option>
+                                                @foreach(['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'] as $month)
+                                                    <option value="{{ sprintf('%02d', $loop->iteration) }}">{{ $month }}</option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div class="mt-3 flex justify-between gap-2 text-xs font-bold">
+                                            <button type="button" @click="value = ''; open = false" class="text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">Limpar</button>
+                                            <button type="button" @click="open = false" class="text-sky-700 hover:text-sky-900 dark:text-sky-300">Concluído</button>
+                                        </div>
+                                    </div>
+                                    @error($field)
+                                        <span role="alert" class="mt-1 block text-xs text-red-700 dark:text-red-300">{{ $message }}</span>
+                                    @enderror
+                                </fieldset>
+                            @endforeach
+                        </div>
+                        <p class="text-[10px] text-zinc-500">Indica ou escolhe o dia e o mês (DD/MM); as datas repetem-se todos os anos. Se escolheres 29 de fevereiro, o pagamento será registado a 28 de fevereiro nos anos não bissextos. O sistema regista automaticamente apenas a parte ainda não paga em duodécimos e atualiza a conta bancária associada, se existir. Deixa o campo em branco para não criar um registo automático. Requer 14 pagamentos anuais.</p>
+                        <p class="text-[10px] text-zinc-500">Alterar a data anual não altera nem anula pagamentos já registados.</p>
+                        <p class="text-[10px] text-zinc-500">O valor é estimado desde o início do contrato ou 1 de janeiro até à data de pagamento: 1/12 por mês, proporcional aos dias úteis (segunda a sexta, excluindo feriados nacionais). Não desconta ausências nem feriados municipais. Sem data de início assume-se 1 de janeiro.</p>
                     </div>
 
                     {{-- SUBSIDIO ALIMENTAÇÃO --}}
                     <div class="p-4 bg-amber-50 dark:bg-amber-900/10 rounded-3xl border border-amber-100 dark:border-amber-900/30">
                         <p class="text-[10px] font-black uppercase text-amber-600 mb-4 ml-1 tracking-widest">Subsídio de Alimentação</p>
                         <p class="text-[10px] text-amber-800 dark:text-amber-200 mb-4">
-                            A estimativa anual considera 11 meses: normalmente não há subsídio de alimentação durante o mês de férias. O valor por dia e os dias trabalhados são editáveis.
+                            A configuração usa os dias mensais indicados como estimativa. Nos pagamentos previstos, o valor diário é multiplicado pelos dias de segunda a sexta, excluindo feriados nacionais e férias registadas no calendário. Sem data de início, considera-se todo o mês.
                         </p>
                         <div class="grid grid-cols-2 gap-4">
                             <div class="relative">

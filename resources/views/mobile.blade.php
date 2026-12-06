@@ -199,24 +199,6 @@
 
     <livewire:mobile-quick-actions />
 
-    <div
-        x-data="{ notice: null, timer: null, show(detail) {
-            clearTimeout(this.timer);
-            this.notice = detail;
-            this.timer = setTimeout(() => this.notice = null, detail.actionUrl ? 10000 : 5000);
-        }, destroy() { clearTimeout(this.timer) } }"
-        x-on:toast.window="if ($event.detail?.text) show($event.detail)"
-        class="pointer-events-none fixed inset-x-0 bottom-0 z-[100100] mx-auto w-full max-w-md px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
-    >
-        <div x-cloak x-show="notice" class="pointer-events-auto flex items-start gap-3 rounded-2xl border border-zinc-200 bg-white p-3 text-sm text-zinc-900 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
-            <div class="min-w-0 flex-1">
-                <p role="status" class="break-words font-semibold" x-text="notice?.text"></p>
-                <a x-show="notice?.actionUrl" x-bind:href="notice?.actionUrl || null" class="inline-flex min-h-11 items-center font-bold text-emerald-800 underline dark:text-emerald-300" x-text="notice?.actionLabel || 'Ver registo'"></a>
-            </div>
-            <button type="button" x-on:click="notice = null" aria-label="Fechar aviso" class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 dark:bg-zinc-800"><flux:icon name="x-mark" class="size-5" /></button>
-        </div>
-    </div>
-
     <script>
         (() => {
             let startY = 0, startX = 0, tracking = false, pullDistance = 0, refreshing = false;
@@ -255,5 +237,6 @@
 
     @livewireScripts
     @fluxScripts
+    @include('partials.action-toast')
 </body>
 </html>

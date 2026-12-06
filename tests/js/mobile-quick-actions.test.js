@@ -33,6 +33,41 @@ test('preloaded mobile shortcuts open without a form-loading request', async () 
     assert.equal(component.loading, null);
 });
 
+test('opening a recent record loads its editor and reports failures', async () => {
+    const method = quickActions.match(/async openRecord\(\{ type, id \}\) \{[\s\S]*?\n        \}/)[0];
+    const calls = [];
+    const events = [];
+    const $wire = {
+        loaded: { goal: false, income: false },
+        async openRecord(type, id) {
+            calls.push([type, id]);
+            if (id === 2) throw new Error('not found');
+        },
+    };
+    const component = vm.runInNewContext(`({ ${method} })`, {
+        $wire,
+        $dispatch: (name, detail) => events.push([name, detail.text]),
+    });
+    component.loading = null;
+    await component.openRecord({ type: 'goal', id: 1 });
+    await component.openRecord({ type: 'income', id: 2 });
+    assert.deepEqual(calls, [['goal', 1], ['income', 2]]);
+    assert.equal(component.loading, null);
+    assert.deepEqual(events, [['toast', 'Não foi possível abrir o registo. Tenta novamente.']]);
+});
+
+test('preloaded recent editors open without an extra loading request', async () => {
+    const method = quickActions.match(/async openRecord\(\{ type, id \}\) \{[\s\S]*?\n        \}/)[0];
+    const events = [];
+    const component = vm.runInNewContext(`({ ${method} })`, {
+        $wire: { loaded: { goal: true }, openRecord: () => { throw new Error('unexpected loading request'); } },
+        $dispatch: (name, detail) => events.push([name, detail.id]),
+    });
+    component.loading = null;
+    await component.openRecord({ type: 'goal', id: 7 });
+    assert.deepEqual(events, [['mobile-open-recent-goal', 7]]);
+});
+
 test('the first goal and reminder forms open locally and later openings reset on the server', () => {
     for (const [file, event, method, state] of [
         ['goals-hub.blade.php', 'open-mobile-goal-create', 'openGoalModal', 'open'],

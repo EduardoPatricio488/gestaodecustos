@@ -1692,7 +1692,7 @@ class PersonalCalendarMealAllowanceTest extends TestCase
 
         $this->assertContains('Quinta-feira da Ascensão', $mafraHolidayEvents->pluck('label')->all());
         $this->assertContains('Salário diário estimado · Contrato de trabalho', $mafraHolidayEvents->pluck('label')->all());
-        $this->assertNotContains('Subsídio de alimentação', $mafraHolidayEvents->pluck('label')->all());
+        $this->assertContains('Subsídio de alimentação', $mafraHolidayEvents->pluck('label')->all());
 
         $this->travelTo(Carbon::parse('2026-06-13')->setTime(19, 0));
         Livewire::test(PersonalCalendar::class)

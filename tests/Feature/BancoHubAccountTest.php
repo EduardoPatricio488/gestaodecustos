@@ -2,6 +2,7 @@
 
 use App\Livewire\BancoHub;
 use App\Models\BankAccount;
+use App\Models\Income;
 use App\Models\User;
 use App\Models\Workspace;
 use Dompdf\Dompdf;
@@ -57,6 +58,38 @@ test('bank hub creates an account without mass assigning a null id', function ()
         'name' => 'Santander',
         'balance' => 100,
     ]);
+});
+
+test('editing an account shows the calculated balance without allowing it to be changed', function () {
+    $user = User::factory()->create();
+    $workspace = Workspace::create(['name' => 'Finanças pessoais', 'owner_id' => $user->id, 'type' => 'personal']);
+    $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+    $this->actingAs($user);
+
+    $account = BankAccount::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id,
+        'name' => 'Conta', 'type' => 'corrente', 'balance' => 100, 'currency' => 'EUR',
+    ]);
+    Income::create([
+        'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+        'description' => 'Receita', 'amount' => 25, 'received_at' => now()->toDateString(),
+    ]);
+
+    $hub = Livewire::test(BancoHub::class)
+        ->call('openAccountModal', $account->id)
+        ->assertSet('acc_current_balance', 125.0)
+        ->assertSeeHtml('id="acc_balance" type="number" value="125.00" readonly')
+        ->assertSee('O saldo é atualizado automaticamente e não pode ser alterado aqui.')
+        ->set('acc_name', 'Conta atualizada')
+        ->set('acc_balance', 999)
+        ->call('save')
+        ->assertHasErrors(['acc_balance' => 'prohibited']);
+    expect($account->fresh()->balance)->toBe(100.0);
+
+    $account->increment('balance', 30);
+    $hub->set('acc_balance', null)->call('save')->assertHasNoErrors();
+    expect($account->fresh()->balance)->toBe(130.0)
+        ->and($account->fresh()->name)->toBe('Conta atualizada');
 });
 
 test('bank hub deletes an account from the current personal workspace', function () {

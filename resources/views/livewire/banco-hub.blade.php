@@ -1477,6 +1477,7 @@
                 @if($modalType === 'account')
                     @include('livewire.partials.bank-account-form', [
                         'accountFields' => ['name' => 'acc_name', 'type' => 'acc_type', 'balance' => 'acc_balance', 'bank_name' => 'acc_bank_name', 'currency' => 'acc_currency', 'account_number' => 'acc_account_number', 'iban' => 'acc_iban', 'holder_name' => 'acc_holder', 'swift' => 'acc_swift', 'color' => 'acc_color', 'alert_below' => 'acc_alert_below', 'is_business' => 'acc_is_business', 'include_in_total' => 'acc_include'],
+                        'balanceReadOnly' => (bool) $editingId, 'currentBalance' => $acc_current_balance,
                         'modePath' => 'accountEntryMode', 'entryMode' => $accountEntryMode,
                         'proofPath' => 'ibanProof', 'proofInputId' => 'iban-proof-upload',
                         'proofMessage' => $ibanProofMessage, 'formColor' => $acc_color,

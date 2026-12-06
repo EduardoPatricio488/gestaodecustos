@@ -53,6 +53,9 @@
                 {{-- SCROLL INTERNO --}}
                 <div class="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-5 sm:p-6 space-y-6">
 
+                    @if(!empty($mobileMode) && $editingId)
+                        @include('partials.mobile-record-site-link', ['type' => 'investment', 'id' => $editingId])
+                    @endif
                     @include('livewire.partials.onboarding-validation-errors')
                     {{-- CABEÇALHO PREMIUM --}}
                     <div class="flex items-center gap-4 pb-4 border-b border-zinc-200 dark:border-zinc-800">

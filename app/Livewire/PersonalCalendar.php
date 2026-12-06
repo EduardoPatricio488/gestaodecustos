@@ -17,6 +17,8 @@ use App\Models\SalaryPayment;
 use App\Models\Subscription;
 use App\Models\SubscriptionPayment;
 use App\Services\BusinessAccessService;
+use App\Services\MealAllowanceWorkingDays;
+use App\Services\PortugalPublicHolidays;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -576,7 +578,7 @@ class PersonalCalendar extends Component
         $dateKeys = [];
 
         for ($year = $startDate->year; $year <= $endDate->year; $year++) {
-            foreach (array_keys($this->portugalPublicHolidays($year)) as $dateKey) {
+            foreach (array_keys(app(PortugalPublicHolidays::class)->nationalDateKeys($year)) as $dateKey) {
                 if ($dateKey >= $startDate->toDateString() && $dateKey <= $endDate->toDateString()) {
                     $dateKeys[$dateKey] = true;
                 }
@@ -593,58 +595,7 @@ class PersonalCalendar extends Component
 
     private function portugalPublicHolidays(int $year): array
     {
-        $holidays = [];
-        $addHoliday = function (Carbon $date, string $label, string $scope) use (&$holidays): void {
-            $holidays[$date->toDateString()][] = [
-                'label' => $label,
-                'scope' => $scope,
-            ];
-        };
-        $nationalHolidays = [
-            [1, 1, 'Ano Novo'],
-            [4, 25, 'Dia da Liberdade'],
-            [5, 1, 'Dia do Trabalhador'],
-            [6, 10, 'Dia de Portugal, de Camões e das Comunidades Portuguesas'],
-            [8, 15, 'Assunção de Nossa Senhora'],
-            [10, 5, 'Implantação da República'],
-            [11, 1, 'Todos os Santos'],
-            [12, 1, 'Restauração da Independência'],
-            [12, 8, 'Imaculada Conceição'],
-            [12, 25, 'Natal'],
-        ];
-
-        foreach ($nationalHolidays as [$month, $day, $label]) {
-            $addHoliday(Carbon::create($year, $month, $day), $label, 'Feriado nacional');
-        }
-
-        $easter = $this->easterSunday($year);
-        $addHoliday($easter->copy()->subDays(2), 'Sexta-feira Santa', 'Feriado nacional');
-        $addHoliday($easter, 'Domingo de Páscoa', 'Feriado nacional');
-        $addHoliday($easter->copy()->addDays(39), 'Quinta-feira da Ascensão', 'Feriado municipal · Mafra');
-        $addHoliday($easter->copy()->addDays(60), 'Corpo de Deus', 'Feriado nacional');
-        $addHoliday(Carbon::create($year, 6, 13), 'Santo António', 'Feriado municipal · Lisboa');
-
-        return $holidays;
-    }
-
-    private function easterSunday(int $year): Carbon
-    {
-        $a = $year % 19;
-        $b = intdiv($year, 100);
-        $c = $year % 100;
-        $d = intdiv($b, 4);
-        $e = $b % 4;
-        $f = intdiv($b + 8, 25);
-        $g = intdiv($b - $f + 1, 3);
-        $h = (19 * $a + $b - $d - $g + 15) % 30;
-        $i = intdiv($c, 4);
-        $k = $c % 4;
-        $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7;
-        $m = intdiv($a + 11 * $h + 22 * $l, 451);
-        $month = intdiv($h + $l - 7 * $m + 114, 31);
-        $day = (($h + $l - 7 * $m + 114) % 31) + 1;
-
-        return Carbon::create($year, $month, $day)->startOfDay();
+        return app(PortugalPublicHolidays::class)->all($year);
     }
 
     private function publicHolidayEvents(Carbon $start, Carbon $end): \Illuminate\Support\Collection
@@ -817,45 +768,7 @@ class PersonalCalendar extends Component
 
     private function mealAllowanceScheduleDates(RecurringIncome $income, Carbon $monthStart, array $excludedDateKeys = []): \Illuminate\Support\Collection
     {
-        $metadata = $income->metadata ?? [];
-        $monthStart = $monthStart->copy()->startOfMonth();
-        $monthEnd = $monthStart->copy()->endOfMonth();
-        $contractStart = ! empty($metadata['start_date'])
-            ? Carbon::parse($metadata['start_date'])->startOfDay()
-            : $income->created_at?->copy()->startOfDay() ?? $monthStart->copy();
-        $contractEnd = ! empty($metadata['end_date'])
-            ? Carbon::parse($metadata['end_date'])->endOfDay()
-            : $monthEnd->copy();
-        $rangeStart = $contractStart->greaterThan($monthStart) ? $contractStart : $monthStart;
-        $rangeEnd = $contractEnd->lessThan($monthEnd) ? $contractEnd : $monthEnd;
-
-        if ($rangeEnd->lessThan($rangeStart)) {
-            return collect();
-        }
-
-        $workingDays = max(0, (int) ($metadata['working_days'] ?? 0));
-        $publicHolidayDateKeys = $this->publicHolidayDateKeys($monthStart->year);
-        $dates = collect();
-        $scheduledWorkingDays = 0;
-        for ($date = $rangeStart->copy(); $date->lessThanOrEqualTo($rangeEnd); $date->addDay()) {
-            $dateKey = $date->toDateString();
-            if (! $date->isWeekday() || isset($publicHolidayDateKeys[$dateKey])) {
-                continue;
-            }
-
-            if ($workingDays > 0 && $scheduledWorkingDays >= $workingDays) {
-                break;
-            }
-
-            $scheduledWorkingDays++;
-            if (isset($excludedDateKeys[$dateKey])) {
-                continue;
-            }
-
-            $dates->push($dateKey);
-        }
-
-        return $dates;
+        return app(MealAllowanceWorkingDays::class)->dates($income, $monthStart, $excludedDateKeys);
     }
 
     private function mealAllowanceDailyAmount(RecurringIncome $income, ?Carbon $monthStart = null): float

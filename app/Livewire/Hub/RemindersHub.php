@@ -52,6 +52,16 @@ class RemindersHub extends Component
     public function mount(bool $dashboardMode = false): void
     {
         $this->dashboardMode = $dashboardMode;
+        if (! $dashboardMode && ($id = request()->integer('edit_record')) > 0) {
+            $this->openRecentReminder($id);
+        }
+    }
+
+    #[On('mobile-open-recent-reminder')]
+    public function openRecentReminder(int $id): void
+    {
+        \App\Support\MobileRecord::find('reminder', $id);
+        $this->openReminderModal($id);
     }
 
     /**

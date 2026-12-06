@@ -6,6 +6,7 @@ use App\Models\BankAccount;
 use App\Models\Income;
 use App\Models\RecurringIncome;
 use App\Models\SalaryPayment;
+use App\Models\Workspace;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,8 @@ class SalaryPaymentAutomationService
                     if ($this->ensureMonthlyPayment($salary->id, $date)) {
                         $created++;
                     }
+
+                    $this->processAnnualAllowances($salary, $date);
                 }
             });
 
@@ -38,7 +41,12 @@ class SalaryPaymentAutomationService
 
     public function processSalaryPayment(RecurringIncome $salary, ?CarbonInterface $date = null): bool
     {
-        return $this->ensureMonthlyPayment($salary->id, $date?->copy() ?? now());
+        $date = $date?->copy() ?? now();
+        $firstPaymentProcessed = $this->processOverdueFirstPayment($salary, $date);
+        $currentPaymentProcessed = $this->ensureMonthlyPayment($salary->id, $date);
+        $annualAllowancesProcessed = $this->processAnnualAllowances($salary, $date) > 0;
+
+        return $firstPaymentProcessed || $currentPaymentProcessed || $annualAllowancesProcessed;
     }
 
     public function scheduleUpcomingSalaryPayment(RecurringIncome $salary, ?CarbonInterface $date = null): bool
@@ -46,6 +54,34 @@ class SalaryPaymentAutomationService
         $targetDate = $date?->copy() ?? now()->addMonthNoOverflow()->startOfMonth();
 
         return $this->ensureMonthlyPayment($salary->id, $targetDate, true);
+    }
+
+    private function processOverdueFirstPayment(RecurringIncome $salary, CarbonInterface $date): bool
+    {
+        $startDateValue = ($salary->metadata ?? [])['start_date'] ?? null;
+        if (! $startDateValue) {
+            return false;
+        }
+
+        $startDate = Carbon::parse($startDateValue)->startOfDay();
+        $firstPaymentDate = $salary->paymentDateInMonth($startDate);
+        if ($firstPaymentDate->lt($startDate)
+            || $firstPaymentDate->greaterThanOrEqualTo($date)
+            || $firstPaymentDate->greaterThanOrEqualTo($date->copy()->startOfMonth())) {
+            return false;
+        }
+
+        $existingPayment = SalaryPayment::query()
+            ->where('recurring_income_id', $salary->id)
+            ->where('payment_year', $firstPaymentDate->year)
+            ->where('payment_month', $firstPaymentDate->month)
+            ->first();
+
+        if ($existingPayment && ! $existingPayment->is_automatic) {
+            return false;
+        }
+
+        return $this->ensureMonthlyPayment($salary->id, $firstPaymentDate);
     }
 
     private function ensureMonthlyPayment(int $salaryId, CarbonInterface $date, bool $forcePending = false): bool
@@ -71,67 +107,15 @@ class SalaryPaymentAutomationService
 
             $metadata = $salary->metadata ?? [];
             $duodecimos = $salary->duodecimosOn($paymentDate);
-            $partialMonth = $this->calculatePartialMonth($metadata, $paymentDate, $duodecimos, 0);
+            $workingDays = $payment?->status !== 'paid' && is_numeric($metadata['meal_allowance'] ?? null)
+                ? app(MealAllowanceWorkingDays::class)->dates($salary, $paymentDate)->count()
+                : null;
+            $monthlyMealAllowance = $workingDays === null
+                ? null
+                : round(max(0, (float) $metadata['meal_allowance']) * $workingDays, 2);
+            $partialMonth = $this->calculatePartialMonth($metadata, $paymentDate, $duodecimos, 0, $workingDays);
 
             if ($payment?->status === 'paid') {
-                if ($payment->is_automatic && $partialMonth) {
-                    $previousBalanceAmount = (float) $payment->bank_balance_amount;
-                    $previousMealAccountId = $payment->meal_allowance_bank_account_id;
-                    $previousMealBalanceAmount = (float) $payment->meal_allowance_bank_balance_amount;
-                    $payment->salary_base_gross = $partialMonth['salary_gross'];
-                    $payment->social_security = $partialMonth['social_security'];
-                    $payment->irs = $partialMonth['irs'];
-                    $payment->meal_allowance = $partialMonth['meal_allowance'];
-                    $payment->net_received = $partialMonth['salary_net'];
-                    $payment->notes = $partialMonth['note'];
-
-                    $mealCard = ($payment->meal_allowance_destination ?? 'meal_card') === 'meal_card';
-                    $targetBalanceAmount = $payment->bank_account_id
-                        ? round(max(0, (float) $payment->net_received), 2)
-                        : 0;
-                    $balanceDelta = round($targetBalanceAmount - $previousBalanceAmount, 2);
-
-                    if ($payment->bank_account_id && $balanceDelta > 0) {
-                        BankAccount::withoutGlobalScopes()
-                            ->where('workspace_id', $salary->workspace_id)
-                            ->whereKey($payment->bank_account_id)
-                            ->increment('balance', $balanceDelta);
-                    } elseif ($payment->bank_account_id && $balanceDelta < 0) {
-                        BankAccount::withoutGlobalScopes()
-                            ->where('workspace_id', $salary->workspace_id)
-                            ->whereKey($payment->bank_account_id)
-                            ->decrement('balance', abs($balanceDelta));
-                    }
-
-                    $payment->bank_balance_amount = $targetBalanceAmount;
-
-                    $targetMealBalanceAmount = ($payment->meal_allowance_destination ?? 'meal_card') === 'bank'
-                        && $payment->meal_allowance_bank_account_id
-                        ? round(max(0, (float) $payment->meal_allowance), 2)
-                        : 0;
-                    if ($previousMealAccountId === $payment->meal_allowance_bank_account_id && $payment->meal_allowance_bank_account_id) {
-                        $mealDelta = round($targetMealBalanceAmount - $previousMealBalanceAmount, 2);
-                        if ($mealDelta > 0) {
-                            BankAccount::withoutGlobalScopes()->where('workspace_id', $salary->workspace_id)
-                                ->whereKey($payment->meal_allowance_bank_account_id)->increment('balance', $mealDelta);
-                        } elseif ($mealDelta < 0) {
-                            BankAccount::withoutGlobalScopes()->where('workspace_id', $salary->workspace_id)
-                                ->whereKey($payment->meal_allowance_bank_account_id)->decrement('balance', abs($mealDelta));
-                        }
-                    } else {
-                        if ($previousMealAccountId && $previousMealBalanceAmount > 0) {
-                            BankAccount::withoutGlobalScopes()->where('workspace_id', $salary->workspace_id)
-                                ->whereKey($previousMealAccountId)->decrement('balance', $previousMealBalanceAmount);
-                        }
-                        if ($payment->meal_allowance_bank_account_id && $targetMealBalanceAmount > 0) {
-                            BankAccount::withoutGlobalScopes()->where('workspace_id', $salary->workspace_id)
-                                ->whereKey($payment->meal_allowance_bank_account_id)->increment('balance', $targetMealBalanceAmount);
-                        }
-                    }
-                    $payment->meal_allowance_bank_balance_amount = $targetMealBalanceAmount;
-                    $payment->save();
-                }
-
                 return false;
             }
 
@@ -157,12 +141,22 @@ class SalaryPaymentAutomationService
                 }
             }
 
+            if ($payment?->is_automatic && ! $payment->meal_allowance_manual_override
+                && $monthlyMealAllowance !== null && ! $partialMonth) {
+                $mealDifference = round($monthlyMealAllowance - (float) $payment->meal_allowance, 2);
+                $payment->meal_allowance = $monthlyMealAllowance;
+                $payment->net_received = round(max(0, (float) $payment->net_received + $mealDifference), 2);
+                $payment->save();
+            }
+
             if ($payment && ! $due) {
                 if ($payment->is_automatic && $partialMonth) {
                     $payment->salary_base_gross = $partialMonth['salary_gross'];
                     $payment->social_security = $partialMonth['social_security'];
                     $payment->irs = $partialMonth['irs'];
-                    $payment->meal_allowance = $partialMonth['meal_allowance'];
+                    if (! $payment->meal_allowance_manual_override) {
+                        $payment->meal_allowance = $partialMonth['meal_allowance'];
+                    }
                     $payment->net_received = $partialMonth['salary_net'];
                     $payment->notes = $partialMonth['note'];
                     $payment->save();
@@ -187,7 +181,9 @@ class SalaryPaymentAutomationService
                     $payment->salary_base_gross = $partialMonth['salary_gross'];
                     $payment->social_security = $partialMonth['social_security'];
                     $payment->irs = $partialMonth['irs'];
-                    $payment->meal_allowance = $partialMonth['meal_allowance'];
+                    if (! $payment->meal_allowance_manual_override) {
+                        $payment->meal_allowance = $partialMonth['meal_allowance'];
+                    }
                     $payment->net_received = $partialMonth['salary_net'];
                     $payment->notes = $partialMonth['note'];
                 }
@@ -212,7 +208,7 @@ class SalaryPaymentAutomationService
                 $payment->save();
 
                 $targetBalanceAmount = $payment->bank_account_id
-                    ? round(max(0, (float) $payment->net_received - ($partialMonth ? 0 : ($mealCard ? (float) $payment->meal_allowance : 0))), 2)
+                    ? round(max(0, (float) $payment->net_received - ($partialMonth || (! $mealCard && ! $payment->meal_allowance_bank_account_id) ? 0 : (float) $payment->meal_allowance)), 2)
                     : 0;
 
                 if ($previousAccountId === $payment->bank_account_id && $payment->bank_account_id) {
@@ -279,13 +275,13 @@ class SalaryPaymentAutomationService
                 + (float) ($metadata['overtime'] ?? 0)
                 + (float) ($metadata['other_income'] ?? 0)
                 + $salaryServiceAdditions;
-            $partialMonth = $this->calculatePartialMonth($metadata, $paymentDate, $duodecimos, $salaryServiceAdditions);
+            $partialMonth = $this->calculatePartialMonth($metadata, $paymentDate, $duodecimos, $salaryServiceAdditions, $workingDays);
             $payrollMetadata = $partialMonth['metadata'] ?? $metadata;
             $payroll = $this->calculator->calculateEmployment($payrollMetadata, $duodecimos, $salaryServiceAdditions);
             $scheduledPayroll = $duodecimos !== $configuredDuodecimos
                 ? $this->calculator->calculateEmployment($metadata, $duodecimos, $monthlyBonus)
                 : null;
-            $mealAllowance = $partialMonth['meal_allowance'] ?? (float) ($metadata['calculated_sa'] ?? $payroll['meal_total']);
+            $mealAllowance = $partialMonth['meal_allowance'] ?? $monthlyMealAllowance ?? (float) ($metadata['calculated_sa'] ?? $payroll['meal_total']);
             $irs = ($metadata['withholding_status'] ?? 'normal') === 'exempt'
                 ? 0
                 : (float) ($scheduledPayroll['irs'] ?? $metadata['calculated_irs'] ?? $payroll['irs']);
@@ -310,7 +306,9 @@ class SalaryPaymentAutomationService
                 'meal_allowance' => $mealAllowance,
                 'net_received' => $partialMonth
                     ? round(max(0, $payroll['gross'] - $payroll['social_security'] - $payroll['irs']), 2)
-                    : round($depositAmount + $salaryServiceAdditions + ($mealCard ? $mealAllowance : 0), 2),
+                    : round($depositAmount + $salaryServiceAdditions + ($mealCard
+                        ? $mealAllowance
+                        : $mealAllowance - (float) ($metadata['calculated_sa'] ?? $payroll['meal_total'])), 2),
                 'paid_at' => $due ? $paymentDate->toDateString() : null,
                 'status' => $due ? 'paid' : 'pending',
                 'notes' => $partialMonth
@@ -326,7 +324,7 @@ class SalaryPaymentAutomationService
             $balanceAmount = $due && $payment->bank_account_id
                 ? ($partialMonth
                     ? (float) $payment->net_received
-                    : ($payment->net_received - ($mealCard ? $mealAllowance : 0)))
+                    : ($payment->net_received - (($mealCard || $mealBankAccountId) ? $mealAllowance : 0)))
                 : 0;
             if ($payment->bank_account_id && $balanceAmount > 0) {
                 BankAccount::withoutGlobalScopes()
@@ -352,6 +350,177 @@ class SalaryPaymentAutomationService
         });
     }
 
+    public function processAnnualAllowances(RecurringIncome $salary, ?CarbonInterface $date = null): int
+    {
+        $date = $date?->copy() ?? now();
+
+        return DB::transaction(function () use ($salary, $date): int {
+            $salary = RecurringIncome::withoutGlobalScopes()
+                ->whereKey($salary->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $salary || ! $salary->is_active) {
+                return 0;
+            }
+
+            $metadata = $salary->metadata ?? [];
+            if (($metadata['contract_status'] ?? 'active') !== 'active'
+                || (int) ($metadata['annual_payments'] ?? 14) !== 14) {
+                return 0;
+            }
+
+            $created = 0;
+            foreach ([
+                'holiday_allowance' => 'holiday_allowance_payment_month_day',
+                'christmas_allowance' => 'christmas_allowance_payment_month_day',
+            ] as $allowanceType => $dateKey) {
+                $monthDay = $metadata[$dateKey] ?? null;
+                if (! is_string($monthDay)
+                    || ! preg_match('/^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/', $monthDay)) {
+                    continue;
+                }
+
+                [$month, $day] = array_map('intval', explode('-', $monthDay));
+                $monthStart = Carbon::create((int) $date->year, $month, 1)->startOfDay();
+                $paymentDate = $monthStart->copy()->day(min($day, $monthStart->daysInMonth));
+                if ($paymentDate->greaterThan($date->copy()->startOfDay()) || ! $this->isEligible($salary, $paymentDate)) {
+                    continue;
+                }
+
+                $year = (string) $paymentDate->year;
+                $incomeId = $metadata['annual_allowance_records'][$year][$allowanceType] ?? null;
+                $alreadyRecorded = $incomeId || Income::query()
+                    ->where('workspace_id', $salary->workspace_id)
+                    ->where('user_id', $salary->user_id)
+                    ->where('salary_recurring_income_id', $salary->id)
+                    ->where('salary_income_type', $allowanceType)
+                    ->whereYear('received_at', $paymentDate->year)
+                    ->exists();
+                if ($alreadyRecorded) {
+                    continue;
+                }
+
+                $grossAllowance = $allowanceType === 'holiday_allowance'
+                    ? (float) (($metadata['holiday_allowance_same_as_salary'] ?? true)
+                        ? ($metadata['salary_gross'] ?? 0)
+                        : ($metadata['holiday_allowance_gross'] ?? 0))
+                    : (float) (($metadata['christmas_allowance_same_as_salary'] ?? true)
+                        ? ($metadata['salary_gross'] ?? 0)
+                        : ($metadata['christmas_allowance_gross'] ?? 0));
+                $duodecimos = $salary->duodecimosOn($paymentDate);
+                $percentage = $duodecimos > 0
+                    ? max(0, min(100, (int) ($metadata['duodecimos_percentage'] ?? (! empty($metadata['allowances_in_duodecimos']) ? 100 : 0))))
+                    : 0;
+                $accruedMonths = $this->annualAllowanceAccruedMonths($metadata, $paymentDate);
+                $grossAllowance = round($grossAllowance * $accruedMonths / 12 * (100 - $percentage) / 100, 2);
+                $pendingAmount = $metadata['annual_allowance_pending_amounts'][$year][$allowanceType] ?? null;
+                if ($grossAllowance <= 0 && $pendingAmount === null) {
+                    continue;
+                }
+
+                $basePayroll = $this->calculator->calculateEmployment($metadata, $duodecimos);
+                $allowancePayroll = $this->calculator->calculateEmployment($metadata, $duodecimos, $grossAllowance);
+                $netAllowance = round(max(0, $allowancePayroll['net'] - $basePayroll['net']), 2);
+                if ($pendingAmount !== null) {
+                    if (! is_numeric($pendingAmount) || (float) $pendingAmount <= 0) {
+                        throw new \RuntimeException('O valor pendente do subsídio é inválido.');
+                    }
+                    $netAllowance = round((float) $pendingAmount, 2);
+                }
+                if ($netAllowance <= 0) {
+                    continue;
+                }
+
+                $workspaceCurrency = Workspace::withoutGlobalScopes()
+                    ->whereKey($salary->workspace_id)
+                    ->value('currency') ?: 'EUR';
+                $income = new Income([
+                    'user_id' => $salary->user_id,
+                    'workspace_id' => $salary->workspace_id,
+                    'salary_recurring_income_id' => $salary->id,
+                    'salary_income_type' => $allowanceType,
+                    'bank_account_id' => $salary->bank_account_id,
+                    'description' => mb_substr(
+                        ($allowanceType === 'holiday_allowance' ? 'Subsídio de férias — ' : 'Subsídio de Natal — ').$salary->description,
+                        0,
+                        255,
+                    ),
+                    'amount' => $netAllowance,
+                    'currency' => $workspaceCurrency,
+                    'received_at' => $paymentDate->toDateString(),
+                    'type' => 'Extra',
+                    'source' => 'emprego',
+                    'frequency' => 'pontual',
+                    'notes' => sprintf(
+                        'Pagamento automático estimado: %.4f meses proporcionais até %s, considerando dias úteis e feriados nacionais, sem ausências. Bruto: %s €. IRS estimado: %s €. Segurança Social estimada: %s €.',
+                        $accruedMonths,
+                        $paymentDate->format('d/m/Y'),
+                        number_format($grossAllowance, 2, ',', ' '),
+                        number_format(max(0, $allowancePayroll['irs'] - $basePayroll['irs']), 2, ',', ' '),
+                        number_format(max(0, $allowancePayroll['social_security'] - $basePayroll['social_security']), 2, ',', ' '),
+                    ),
+                ]);
+                $income->bank_balance_posted = (bool) $salary->bank_account_id;
+                if ($pendingAmount !== null) {
+                    $income->notes .= ' Valor líquido corrigido manualmente.';
+                }
+                $income->save();
+
+                if ($income->bank_account_id) {
+                    $updated = BankAccount::withoutGlobalScopes()
+                        ->where('workspace_id', $salary->workspace_id)
+                        ->whereKey($income->bank_account_id)
+                        ->increment('balance', $netAllowance);
+                    if (! $updated) {
+                        throw new \RuntimeException('Não foi possível atualizar o saldo da conta associada ao subsídio.');
+                    }
+                }
+
+                $metadata['annual_allowance_records'][$year][$allowanceType] = $income->id;
+                unset($metadata['annual_allowance_pending_amounts'][$year][$allowanceType]);
+                $salary->metadata = $metadata;
+                $salary->save();
+                $created++;
+            }
+
+            return $created;
+        });
+    }
+
+    private function annualAllowanceAccruedMonths(array $metadata, CarbonInterface $paymentDate): float
+    {
+        $yearStart = $paymentDate->copy()->startOfYear()->startOfDay();
+        $start = ! empty($metadata['start_date'])
+            ? Carbon::parse($metadata['start_date'])->startOfDay()
+            : $yearStart->copy();
+        if ($start->lessThan($yearStart)) {
+            $start = $yearStart->copy();
+        }
+
+        $holidays = app(PortugalPublicHolidays::class)->nationalDateKeys((int) $paymentDate->year);
+        $months = 0.0;
+        for ($month = $yearStart->copy(); $month->lessThanOrEqualTo($paymentDate); $month->addMonth()) {
+            $totalDays = 0;
+            $workedDays = 0;
+            for ($day = $month->copy(); $day->month === $month->month; $day->addDay()) {
+                if (! $day->isWeekday() || isset($holidays[$day->toDateString()])) {
+                    continue;
+                }
+
+                $totalDays++;
+                if ($day->greaterThanOrEqualTo($start) && $day->lessThanOrEqualTo($paymentDate)) {
+                    $workedDays++;
+                }
+            }
+            if ($totalDays > 0) {
+                $months += $workedDays / $totalDays;
+            }
+        }
+
+        return $months;
+    }
+
     private function isEligible(RecurringIncome $salary, CarbonInterface $date): bool
     {
         $metadata = $salary->metadata ?? [];
@@ -370,7 +539,7 @@ class SalaryPaymentAutomationService
      * Calcula o primeiro mês de contrato proporcionalmente aos dias de calendário
      * e o subsídio de refeição pelos dias úteis efetivamente abrangidos.
      */
-    private function calculatePartialMonth(array $metadata, CarbonInterface $paymentDate, float $duodecimos, float $additionalGross): ?array
+    private function calculatePartialMonth(array $metadata, CarbonInterface $paymentDate, float $duodecimos, float $additionalGross, ?int $workingDays = null): ?array
     {
         $startDateValue = $metadata['start_date'] ?? null;
         if (! $startDateValue) {
@@ -389,14 +558,16 @@ class SalaryPaymentAutomationService
         }
 
         $calendarDays = $monthStart->daysInMonth;
-        $daysInContractMonth = $startDate->diffInDays($monthEnd) + 1;
+        $daysInContractMonth = $startDate->diffInDays($monthEnd->copy()->startOfDay()) + 1;
         $factor = $daysInContractMonth / $calendarDays;
         $salaryGross = round((float) ($metadata['salary_gross'] ?? 0) * $factor, 2);
 
-        $workingDays = 0;
-        for ($day = $startDate->copy(); $day->lte($monthEnd); $day->addDay()) {
-            if ($day->isWeekday()) {
-                $workingDays++;
+        if ($workingDays === null) {
+            $workingDays = 0;
+            for ($day = $startDate->copy(); $day->lte($monthEnd); $day->addDay()) {
+                if ($day->isWeekday()) {
+                    $workingDays++;
+                }
             }
         }
 

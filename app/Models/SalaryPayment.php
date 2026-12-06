@@ -9,6 +9,8 @@ class SalaryPayment extends Model
 {
     protected $fillable = [
         'recurring_income_id',
+        'contract_description',
+        'meal_card_reference_date',
         'user_id',
         'workspace_id',
         'bank_account_id',
@@ -24,6 +26,7 @@ class SalaryPayment extends Model
         'irs',
         'other_deductions',
         'meal_allowance',
+        'meal_allowance_manual_override',
         'net_received',
         'bank_balance_amount',
         'paid_at',
@@ -40,12 +43,40 @@ class SalaryPayment extends Model
         'irs' => 'decimal:2',
         'other_deductions' => 'decimal:2',
         'meal_allowance' => 'decimal:2',
+        'meal_allowance_manual_override' => 'boolean',
         'net_received' => 'decimal:2',
         'bank_balance_amount' => 'decimal:2',
         'meal_allowance_bank_balance_amount' => 'decimal:2',
         'paid_at' => 'date',
+        'meal_card_reference_date' => 'date',
         'is_automatic' => 'boolean',
     ];
+
+    public function salaryMovementAmount(): float
+    {
+        return (float) $this->bank_balance_amount > 0
+            ? (float) $this->bank_balance_amount
+            : (float) $this->net_received;
+    }
+
+    public function contractDescription(): string
+    {
+        return $this->recurringIncome?->description ?: ($this->contract_description ?: 'Contrato');
+    }
+
+    public function isReceivedOnMealCard(): bool
+    {
+        $salary = $this->recurringIncome;
+        $legacyMealBankId = (int) ($salary?->metadata['meal_bank_account_id'] ?? 0);
+        $legacyMealDestination = $salary !== null
+            && $legacyMealBankId > 0
+            && (int) $this->bank_account_id === $legacyMealBankId
+            && (int) $salary->bank_account_id !== $legacyMealBankId;
+
+        return $this->status === 'paid'
+            && ($this->meal_allowance_destination ?? 'meal_card') === 'meal_card'
+            && ! $legacyMealDestination;
+    }
 
     public function recurringIncome(): BelongsTo
     {

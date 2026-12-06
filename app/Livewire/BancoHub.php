@@ -14,6 +14,7 @@ use App\Services\BusinessAccessService;
 use App\Services\IbanProofService;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
@@ -30,6 +31,8 @@ class BancoHub extends Component
     public string $acc_name = '';
     public string $acc_type = 'corrente';
     public ?float $acc_balance = null;
+    #[Locked]
+    public ?float $acc_current_balance = null;
     public $ibanProof = null;
     public string $accountEntryMode = 'manual';
     public string $ibanProofMessage = '';
@@ -95,7 +98,7 @@ class BancoHub extends Component
     protected function rules(): array
     {
         return match ($this->modalType) {
-            'account' => ['acc_name' => 'required|string|max:100', 'acc_type' => 'required|string', 'acc_balance' => 'required|numeric', 'acc_currency' => 'required|string|max:10', 'acc_color' => 'required|string', 'acc_iban' => 'nullable|string|max:34', 'acc_account_number' => 'nullable|string|max:30', 'acc_swift' => 'nullable|string|max:11'],
+            'account' => ['acc_name' => 'required|string|max:100', 'acc_type' => 'required|string', 'acc_balance' => $this->editingId ? 'prohibited' : 'required|numeric', 'acc_currency' => 'required|string|max:10', 'acc_color' => 'required|string', 'acc_iban' => 'nullable|string|max:34', 'acc_account_number' => 'nullable|string|max:30', 'acc_swift' => 'nullable|string|max:11'],
             'transfer' => ['tr_from_id' => 'required|integer|different:tr_to_id', 'tr_to_id' => 'required|integer', 'tr_amount' => 'required|numeric|min:0.01', 'tr_date' => 'required|date'],
             'reserve' => ['res_name' => 'required|string|max:100', 'res_amount' => 'required|numeric|min:0', 'res_bank_account_id' => 'required|integer'],
             'transit' => ['trs_name' => 'required|string|max:100', 'trs_amount' => 'required|numeric|min:0.01', 'trs_direction' => 'required|in:in,out', 'trs_bank_account_id' => 'required|integer'],
@@ -122,7 +125,7 @@ class BancoHub extends Component
             $this->editingId = $account->id;
             $this->acc_name = $account->name;
             $this->acc_type = $account->type;
-            $this->acc_balance = $account->balance;
+            $this->acc_current_balance = $account->current_balance;
             $this->acc_currency = $account->currency ?? 'EUR';
             $this->acc_color = $account->color ?? '#6366f1';
             $this->acc_icon = $account->icon ?? 'building-library';
@@ -278,7 +281,9 @@ class BancoHub extends Component
     public function save(): void
     {
         $this->authorizeBankMutation();
-        $this->validate();
+        $this->validate($this->rules(), [
+            'acc_balance.prohibited' => 'O saldo atual não pode ser alterado.',
+        ]);
         $user = auth()->user();
         $wsId = $user->current_workspace_id;
         $isCreating = ! $this->editingId;
@@ -314,12 +319,11 @@ class BancoHub extends Component
 
     private function saveAccount(int $wsId): void
     {
-        $this->persistWorkspaceRecord(BankAccount::class, $wsId, [
+        $attributes = [
             'workspace_id' => $wsId,
             'user_id' => auth()->id(),
             'name' => $this->acc_name,
             'type' => $this->acc_type,
-            'balance' => $this->acc_balance,
             'currency' => $this->acc_currency,
             'color' => $this->acc_color,
             'icon' => $this->acc_icon,
@@ -334,7 +338,12 @@ class BancoHub extends Component
             'include_in_total' => $this->acc_include,
             'alert_below' => $this->acc_alert_below ?: null,
             'opened_at' => $this->acc_opened_at ?: null,
-        ]);
+        ];
+        if (! $this->editingId) {
+            $attributes['balance'] = $this->acc_balance;
+        }
+
+        $this->persistWorkspaceRecord(BankAccount::class, $wsId, $attributes);
     }
 
     private function saveTransfer(int $wsId): void
@@ -442,6 +451,7 @@ class BancoHub extends Component
         $this->acc_name = '';
         $this->acc_type = 'corrente';
         $this->acc_balance = null;
+        $this->acc_current_balance = null;
         $this->acc_currency = 'EUR';
         $this->acc_color = '#6366f1';
         $this->acc_icon = 'building-library';

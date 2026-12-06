@@ -9,7 +9,7 @@ class ProcessMonthlySalaryPayments extends Command
 {
     protected $signature = 'salary:process-monthly-payments';
 
-    protected $description = 'Regista e paga automaticamente os salários vencidos este mês';
+    protected $description = 'Regista salários vencidos e subsídios anuais nas datas configuradas';
 
     public function handle(SalaryPaymentAutomationService $service): int
     {

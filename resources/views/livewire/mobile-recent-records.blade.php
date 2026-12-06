@@ -27,7 +27,7 @@
                         $remainingPercent = max(0, min(100, (1 - ($ageSeconds / 172800)) * 100));
                         $isNew = $ageSeconds < 3600;
                     @endphp
-                    <a href="{{ $record['url'] }}" wire:key="recent-record-{{ $record['id'] }}" aria-label="Abrir {{ $record['type'] }}: {{ $record['title'] }}" class="group flex items-center gap-3 rounded-2xl border border-zinc-100 bg-white/70 p-3 shadow-sm transition hover:border-emerald-300 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-zinc-800 dark:bg-zinc-950/50 dark:hover:border-emerald-700 dark:hover:bg-zinc-900">
+                    <button type="button" wire:key="recent-record-{{ $record['id'] }}" x-on:click="$dispatch('mobile-request-record', { type: @js($record['kind']), id: @js($record['record_id']) })" aria-haspopup="dialog" aria-label="Editar {{ $record['type'] }}: {{ $record['title'] }}" class="group flex w-full items-center gap-3 rounded-2xl border border-zinc-100 bg-white/70 p-3 text-left shadow-sm transition hover:border-emerald-300 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-zinc-800 dark:bg-zinc-950/50 dark:hover:border-emerald-700 dark:hover:bg-zinc-900">
                         <div @class([
                             'flex size-11 shrink-0 items-center justify-center rounded-2xl text-lg font-black transition-transform duration-200 group-hover:scale-105',
                             'bg-rose-50 text-rose-600 dark:bg-rose-950/70 dark:text-rose-300' => $record['tone'] === 'rose',
@@ -58,7 +58,7 @@
                             <p class="text-[10px] font-medium text-zinc-400">{{ $record['created_at']->diffForHumans() }}</p>
                             <span class="text-zinc-400 transition group-hover:text-emerald-600 dark:group-hover:text-emerald-400" aria-hidden="true">↗</span>
                         </div>
-                    </a>
+                    </button>
                 @endforeach
             </div>
             <p class="mt-3 text-center text-[10px] text-zinc-400">A barra indica o tempo que falta até o registo sair desta lista.</p>

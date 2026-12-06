@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\Support\MobileRecord;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -21,6 +22,9 @@ class MobileQuickActions extends Component
 
     #[Locked]
     public array $loaded = [];
+
+    #[Locked]
+    public ?array $recentScannedExpense = null;
 
     public function mount(): void
     {
@@ -65,6 +69,28 @@ class MobileQuickActions extends Component
         }
 
         $this->dispatch($event);
+    }
+
+    public function openRecord(string $type, int $id): void
+    {
+        $record = MobileRecord::find($type, $id);
+        $this->recentScannedExpense = null;
+        if ($type === 'expense' && $record->receipt_path && $record->category?->slug) {
+            $this->recentScannedExpense = ['id' => $id, 'slug' => $record->category->slug];
+            $this->dispatch('mobile-open-recent-scanned-expense', id: $id);
+
+            return;
+        }
+        $this->loaded[$type] = true;
+        $this->dispatch('mobile-open-recent-'.$type, id: $id);
+    }
+
+    #[On('mobile-open-full-record')]
+    public function openFullRecord(string $type, int $id): void
+    {
+        $url = MobileRecord::fullUrl($type, $id);
+        session()->put('mobile_access_mode', 'full');
+        $this->redirect($url);
     }
 
     public function render()

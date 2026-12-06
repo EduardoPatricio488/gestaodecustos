@@ -1,4 +1,4 @@
-<div class="{{ $dashboardMode ? '' : 'max-w-7xl mx-auto space-y-10 pb-20' }}" x-data="{ modal: @entangle('openModal'), freshMobileForm: true }" x-on:open-mobile-reminder-create.window="if (freshMobileForm) { freshMobileForm = false; modal = true } else { $wire.openReminderModal() }">
+<div class="{{ $dashboardMode ? '' : 'max-w-7xl mx-auto space-y-10 pb-20' }}" x-data="{ modal: @entangle('openModal'), freshMobileForm: true }" x-on:mobile-open-recent-reminder.window="freshMobileForm = false" x-on:open-mobile-reminder-create.window="if (freshMobileForm) { freshMobileForm = false; modal = true } else { $wire.openReminderModal() }">
 
     {{-- ── ESTILOS DE ALTA FIDELIDADE ── --}}
     @once
@@ -210,6 +210,9 @@
 
             {{-- BODY --}}
             <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar p-4 sm:p-6 space-y-6">
+                @if($dashboardMode && $editingReminderId)
+                    @include('partials.mobile-record-site-link', ['type' => 'reminder', 'id' => $editingReminderId])
+                @endif
                 @include('livewire.partials.onboarding-validation-errors')
 
                 {{-- TÍTULO --}}

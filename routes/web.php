@@ -407,6 +407,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/despesas-pessoais', Expenses::class)->name('expenses.index');
     Route::get('/expenses/create', ManageExpense::class)->name('expenses.create');
     Route::get('/expenses/{expense}/edit', ManageExpense::class)->name('expenses.edit');
+    Route::get('/expenses/{id}/modal', \App\Livewire\ExpenseForm::class)->whereNumber('id')->name('expenses.edit-modal');
     Route::get('/receitas-todas', Incomes::class)->name('incomes.index');
 
     Route::get('/categorias', Categories::class)->name('categories');

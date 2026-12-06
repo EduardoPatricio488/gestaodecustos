@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\Dashboard;
+use App\Livewire\CategoryHub;
 use App\Livewire\ExpenseForm;
 use App\Livewire\Expenses;
 use App\Livewire\GoalsHub;
@@ -17,8 +18,10 @@ use App\Livewire\SubscriptionHub;
 use App\Livewire\Hub\RemindersHub;
 use App\Models\Category;
 use App\Models\BankAccount;
+use App\Models\BankTransfer;
 use App\Models\DailyMealAllowance;
 use App\Models\Expense;
+use App\Models\Goal;
 use App\Models\Income;
 use App\Models\Investment;
 use App\Models\InvestmentIncome;
@@ -226,10 +229,10 @@ class DashboardQuickCreateTest extends TestCase
         $this->assertSame($category->id, $subscription->category_id);
         Livewire::test(MobileRecentRecords::class)
             ->assertSee('Video Teste')
-            ->assertSee(route('hub.subscriptions', ['highlight' => $subscription->id]));
+            ->assertSee("recent-record-subscription-{$subscription->id}");
     }
 
-    public function test_mobile_recent_records_refresh_after_quick_entries_and_link_to_them(): void
+    public function test_mobile_recent_records_refresh_after_quick_entries_and_open_them(): void
     {
         [$user, $workspace] = $this->signInWithWorkspace();
         $category = $this->createCategory($user, $workspace, 'Transportes');
@@ -259,9 +262,10 @@ class DashboardQuickCreateTest extends TestCase
 
         $records->dispatch('dashboard-record-created')
             ->assertSee('Bilhete de teste')
-            ->assertSee(route('expenses.edit', $expense->id))
+            ->assertSee("recent-record-expense-{$expense->id}")
             ->assertSee('Plano mobile')
-            ->assertSee(route('hub.subscriptions', ['highlight' => $subscription->id]))
+            ->assertSee("recent-record-subscription-{$subscription->id}")
+            ->assertSee('mobile-request-record')
             ->assertDontSee('Sem registos recentes')
             ->assertDontSee('Em breve');
     }
@@ -288,6 +292,311 @@ class DashboardQuickCreateTest extends TestCase
             'category' => 'work',
             'notes' => 'Notas de teste',
         ]);
+    }
+
+    public function test_recent_records_open_existing_editors_and_the_same_record_in_the_full_site(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $category = $this->createCategory($user, $workspace, 'Transportes');
+        $account = BankAccount::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'name' => 'Conta', 'type' => 'corrente', 'balance' => 100, 'currency' => 'EUR',
+        ]);
+        $expense = Expense::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'category_id' => $category->id,
+            'description' => 'Despesa original', 'amount' => 15, 'spent_at' => today(),
+            'metadata' => ['receipt_reference' => 'ABC'],
+        ]);
+        $income = Income::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'description' => 'Receita original', 'amount' => 40, 'currency' => 'EUR',
+            'received_at' => today(), 'type' => 'Extra', 'source' => 'outro', 'frequency' => 'pontual',
+        ]);
+        $investment = Investment::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'bank_account_id' => $account->id,
+            'name' => 'Ativo original', 'symbol' => 'TEST', 'type' => 'Acao',
+            'quantity' => 1, 'average_price' => 10, 'current_price' => 10,
+        ]);
+        $goal = Goal::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'name' => 'Objetivo original', 'target_amount' => 500, 'current_amount' => 0,
+        ]);
+        $reminder = Reminder::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'title' => 'Lembrete original',
+            'remind_at' => now()->addDay(), 'priority' => 'medium', 'frequency' => 'once', 'category' => 'personal',
+        ]);
+        $subscription = Subscription::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'category_id' => $category->id,
+            'name' => 'Assinatura original', 'amount' => 9, 'billing_day' => 12,
+            'cycle' => 'monthly', 'is_active' => true, 'bank_account_id' => $account->id,
+        ]);
+
+        $records = [
+            'expense' => [$expense, ExpenseForm::class, ['dashboardMode' => true], 'expenseId', 'hub.category'],
+            'income' => [$income, IncomeHub::class, ['dashboardMode' => true], 'editingSalaryExtraIncomeId', 'hub.incomes'],
+            'investment' => [$investment, InvestmentsHub::class, ['mobileMode' => true], 'editingId', 'hub.investments'],
+            'goal' => [$goal, GoalsHub::class, ['mobileMode' => true], 'editingGoalId', 'hub.goals'],
+            'reminder' => [$reminder, RemindersHub::class, ['dashboardMode' => true], 'editingReminderId', 'hub.reminders'],
+            'subscription' => [$subscription, SubscriptionHub::class, ['dashboardMode' => true, 'mobileMode' => true], 'editingId', 'hub.subscriptions'],
+        ];
+
+        foreach ($records as $type => [$record, $component, $parameters, $property, $route]) {
+            Livewire::test(MobileQuickActions::class)
+                ->call('openRecord', $type, $record->id)
+                ->assertSet("loaded.$type", true)
+                ->assertDispatched('mobile-open-recent-'.$type, id: $record->id);
+
+            Livewire::test($component, $parameters)
+                ->dispatch('mobile-open-recent-'.$type, id: $record->id)
+                ->assertSet($property, $record->id)
+                ->assertSee('Abrir registo no site completo');
+
+            $expectedUrl = $type === 'expense'
+                ? route($route, ['slug' => $category->slug, 'open_expense' => $record->id])
+                : route($route, ['edit_record' => $record->id]);
+            session()->put('mobile_access_mode', 'mobile');
+            Livewire::test(MobileQuickActions::class)
+                ->call('openFullRecord', $type, $record->id)
+                ->assertRedirect($expectedUrl);
+            $this->assertSame('full', session('mobile_access_mode'));
+
+            if ($type === 'expense') {
+                Livewire::withQueryParams(['open_expense' => $record->id])
+                    ->test(CategoryHub::class, ['slug' => (string) $category->slug])
+                    ->assertSet('editingId', $record->id)
+                    ->assertDispatched('open-add-expense-modal')
+                    ->assertSee('<option value="Outro">Outro</option>', false)
+                    ->set('description', 'Editada no site')
+                    ->call('save')
+                    ->assertHasNoErrors();
+                $this->assertSame($category->id, $expense->fresh()->category_id);
+                $this->assertNull($expense->fresh()->subcategory);
+                $this->assertSame('ABC', $expense->fresh()->metadata['receipt_reference']);
+                $this->get($expectedUrl)->assertOk();
+            } else {
+                $fullEditor = Livewire::withQueryParams(['edit_record' => $record->id])
+                    ->test($component)
+                    ->assertSet($property, $record->id);
+                if ($type === 'reminder') {
+                    $fullEditor->assertSet('openModal', true);
+                } else {
+                    $event = match ($type) {
+                        'income' => 'modal-show-receita-extra',
+                        'investment' => 'modal-show-add-investment',
+                        'goal' => 'modal-show-goal',
+                        'subscription' => 'modal-show-subscription',
+                    };
+                    $fullEditor->assertDispatched($event);
+                }
+            }
+        }
+
+        Livewire::test(ExpenseForm::class, ['dashboardMode' => true])
+            ->call('openRecentExpense', $expense->id)
+            ->set('description', 'Despesa editada')
+            ->call('save')
+            ->assertDispatched('dashboard-record-created')
+            ->assertSet('modalOpen', false);
+        $this->assertSame('ABC', $expense->fresh()->metadata['receipt_reference']);
+        $this->assertSame('Despesa editada', $expense->fresh()->description);
+
+        Livewire::test(IncomeHub::class, ['dashboardMode' => true])
+            ->call('openRecentIncome', $income->id)
+            ->set('description', 'Receita editada')
+            ->call('saveExtra')
+            ->assertHasNoErrors()
+            ->assertDispatched('dashboard-record-created');
+        $this->assertSame('outro', $income->fresh()->source);
+        $this->assertSame('Receita editada', $income->fresh()->description);
+
+        Livewire::test(GoalsHub::class, ['mobileMode' => true])
+            ->call('openRecentGoal', $goal->id)
+            ->set('name', 'Objetivo editado')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertDispatched('dashboard-record-created');
+        $this->assertSame('Objetivo editado', $goal->fresh()->name);
+
+        Livewire::test(RemindersHub::class, ['dashboardMode' => true])
+            ->call('openRecentReminder', $reminder->id)
+            ->set('title', 'Lembrete editado')
+            ->call('saveReminder')
+            ->assertHasNoErrors()
+            ->assertDispatched('dashboard-record-created');
+        $this->assertSame('Lembrete editado', $reminder->fresh()->title);
+
+        Livewire::test(InvestmentsHub::class, ['mobileMode' => true])
+            ->call('openRecentInvestment', $investment->id)
+            ->set('name', 'Ativo editado')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertDispatched('dashboard-record-created');
+        $this->assertSame('Ativo editado', $investment->fresh()->name);
+
+        Livewire::test(SubscriptionHub::class, ['dashboardMode' => true, 'mobileMode' => true])
+            ->call('openRecentSubscription', $subscription->id)
+            ->set('name', 'Assinatura editada')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertDispatched('dashboard-record-created');
+        $this->assertSame('Assinatura editada', $subscription->fresh()->name);
+    }
+
+    public function test_recent_salary_income_opens_the_matching_service_or_bonus_editor(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $salary = RecurringIncome::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'description' => 'Contrato', 'amount' => 1500, 'day_of_month' => 25,
+            'is_active' => true, 'source' => 'emprego', 'frequency' => 'mensal',
+            'metadata' => ['salary_gross' => 1500],
+        ]);
+        $service = Income::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'salary_recurring_income_id' => $salary->id, 'salary_income_type' => 'service',
+            'service_unit_amount' => 20, 'service_quantity' => 2,
+            'description' => 'Serviço', 'amount' => 40, 'currency' => 'EUR',
+            'received_at' => today(), 'type' => 'Extra',
+        ]);
+        $bonus = Income::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'salary_recurring_income_id' => $salary->id, 'salary_income_type' => 'prize',
+            'description' => 'Prémio', 'amount' => 100, 'currency' => 'EUR',
+            'received_at' => today(), 'type' => 'Extra',
+        ]);
+        $salary->metadata = ['salary_gross' => 1500, 'bonus' => ['income_id' => $bonus->id, 'gross' => 120, 'net' => 100]];
+        $salary->save();
+
+        Livewire::test(IncomeHub::class, ['dashboardMode' => true])
+            ->call('openRecentIncome', $service->id)
+            ->assertSet('editingSalaryExtraIncomeId', $service->id)
+            ->assertSet('serviceQuantity', 2)
+            ->assertDispatched('modal-show-receita-extra');
+        Livewire::test(IncomeHub::class, ['dashboardMode' => true])
+            ->call('openRecentIncome', $bonus->id)
+            ->assertSet('salaryBonusId', $salary->id)
+            ->assertSet('mobileRecentBonusIncomeId', $bonus->id)
+            ->assertSee('Abrir registo no site completo')
+            ->assertDispatched('modal-show-salary-bonus');
+        Livewire::withQueryParams(['edit_record' => $bonus->id])
+            ->test(IncomeHub::class)
+            ->assertSet('salaryBonusId', $salary->id);
+    }
+
+    public function test_recent_scanned_expense_opens_its_original_category_editor(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $category = $this->createCategory($user, $workspace, 'Alimentação');
+        $expense = Expense::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'category_id' => $category->id,
+            'description' => 'Fatura original', 'amount' => 15, 'spent_at' => today(),
+            'subcategory' => 'Supermercado / Hiper', 'receipt_path' => 'expenses/receipts/fatura.pdf',
+            'metadata' => ['item_name' => 'Produto'],
+        ]);
+        Livewire::test(MobileQuickActions::class)
+            ->call('openRecord', 'expense', $expense->id)
+            ->assertSet('recentScannedExpense.id', $expense->id)
+            ->assertDispatched('mobile-open-recent-scanned-expense', id: $expense->id);
+
+        Livewire::test(CategoryHub::class, ['slug' => 'alimentacao', 'mobileRecentExpenseId' => $expense->id])
+            ->dispatch('mobile-open-recent-scanned-expense', id: $expense->id)
+            ->assertSet('editingId', $expense->id)
+            ->assertDispatched('open-add-expense-modal')
+            ->assertSee('Abrir registo no site completo')
+            ->assertDontSee('Hub Inteligente')
+            ->set('description', 'Fatura editada')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertDispatched('dashboard-record-created');
+        $this->assertSame('Fatura editada', $expense->fresh()->description);
+        $this->assertSame('Produto', $expense->fresh()->metadata['item_name']);
+
+        Livewire::test(MobileQuickActions::class)
+            ->call('openFullRecord', 'expense', $expense->id)
+            ->assertRedirect(route('hub.category', ['slug' => 'alimentacao', 'open_expense' => $expense->id]));
+        Livewire::withQueryParams(['open_expense' => $expense->id])
+            ->test(CategoryHub::class, ['slug' => 'alimentacao'])
+            ->assertSet('editingId', $expense->id)
+            ->assertDispatched('open-add-expense-modal');
+    }
+
+    public function test_recent_expense_without_a_category_can_be_edited_without_losing_metadata(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $category = $this->createCategory($user, $workspace, 'Outros');
+        $expense = Expense::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'description' => 'Importada', 'amount' => 12, 'spent_at' => today(),
+            'metadata' => ['import_reference' => 'REF'],
+        ]);
+        Livewire::test(MobileQuickActions::class)
+            ->call('openFullRecord', 'expense', $expense->id)
+            ->assertRedirect(route('expenses.edit-modal', $expense->id));
+        Livewire::test(ExpenseForm::class, ['dashboardMode' => true])
+            ->call('openRecentExpense', $expense->id)
+            ->assertDispatched('dashboard-expense-modal-opened')
+            ->call('setCategory', $category->id)
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame($category->id, $expense->fresh()->category_id);
+        $this->assertSame('REF', $expense->fresh()->metadata['import_reference']);
+    }
+
+    public function test_full_category_editor_preserves_shared_category_and_vat_for_a_recent_expense(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $category = $this->createCategory(User::factory()->create(), $workspace, 'Carro');
+        $expense = Expense::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'category_id' => $category->id,
+            'description' => 'Inspeção', 'amount' => 200, 'vat_amount' => 23,
+            'spent_at' => today(), 'metadata' => ['import_reference' => 'REF'],
+        ]);
+        $url = route('hub.category', ['slug' => 'carro', 'open_expense' => $expense->id]);
+        Livewire::test(MobileQuickActions::class)
+            ->call('openFullRecord', 'expense', $expense->id)
+            ->assertRedirect($url);
+        Livewire::withQueryParams(['open_expense' => $expense->id])
+            ->test(CategoryHub::class, ['slug' => 'carro'])
+            ->assertSet('editingId', $expense->id)
+            ->assertSet('meta.vat_amount', '23.00')
+            ->assertDispatched('open-add-expense-modal')
+            ->set('description', 'Inspeção editada')
+            ->call('save')
+            ->assertHasNoErrors();
+        $this->assertSame($category->id, $expense->fresh()->category_id);
+        $this->assertSame('23.00', $expense->fresh()->vat_amount);
+        $this->assertSame('REF', $expense->fresh()->metadata['import_reference']);
+    }
+
+    public function test_recent_record_access_rejects_foreign_and_invalid_records_without_switching_mode(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $other = User::factory()->create();
+        $goal = Goal::create([
+            'user_id' => $other->id, 'workspace_id' => $workspace->id,
+            'name' => 'De outra pessoa', 'target_amount' => 500, 'current_amount' => 0,
+        ]);
+        session()->put('mobile_access_mode', 'mobile');
+        Livewire::test(MobileQuickActions::class)->call('openRecord', 'goal', $goal->id)->assertNotFound();
+        Livewire::test(MobileQuickActions::class)->call('openFullRecord', 'goal', $goal->id)->assertNotFound();
+        Livewire::test(MobileQuickActions::class)->call('openRecord', 'invalid', 1)->assertNotFound();
+        $this->assertSame('mobile', session('mobile_access_mode'));
+        Livewire::test(SubscriptionHub::class, ['dashboardMode' => true, 'mobileMode' => true])
+            ->call('openDashboardSubscriptionModal')->assertForbidden();
+    }
+
+    public function test_viewer_cannot_open_or_redirect_to_an_editable_recent_record(): void
+    {
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $user->workspaces()->syncWithoutDetaching([$workspace->id => ['role' => 'viewer']]);
+        $goal = Goal::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'name' => 'Objetivo', 'target_amount' => 100, 'current_amount' => 0,
+        ]);
+        session()->put('mobile_access_mode', 'mobile');
+        Livewire::test(MobileQuickActions::class)->call('openRecord', 'goal', $goal->id)->assertForbidden();
+        Livewire::test(MobileQuickActions::class)->call('openFullRecord', 'goal', $goal->id)->assertForbidden();
+        $this->assertSame('mobile', session('mobile_access_mode'));
     }
 
     public function test_mobile_goal_and_investment_creation_refresh_recent_records(): void
@@ -783,7 +1092,7 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee('Saldo estimado')
             ->assertSee('Saldo estimado no cartão')
             ->assertSee('207,16 €')
-            ->assertSee('470,00 €')
+            ->assertSee('450,00 €')
             ->assertSee('Histórico do subsídio de alimentação')
             ->assertDontSee('Histórico de pagamentos salariais')
             ->assertDontSee('Despesas pagas com o cartão')
@@ -794,6 +1103,199 @@ class DashboardQuickCreateTest extends TestCase
             ->assertSee('12,50 €')
             ->assertSee(route('hub.category', ['slug' => 'alimentacao', 'open_expense' => $expense->id]))
             ->assertSee(route('hub.category', ['slug' => 'alimentacao', 'open_expense' => $bankExpense->id]));
+    }
+
+    public function test_dashboard_bank_card_uses_recorded_movements_without_salary_forecasts_or_duplicate_credits(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-10 12:00:00'));
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $workspace->update(['type' => 'personal']);
+        $category = $this->createCategory($user, $workspace, 'Despesas');
+        $account = BankAccount::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'name' => 'Conta corrente',
+            'bank_name' => 'Santander', 'type' => 'corrente', 'balance' => 500,
+            'currency' => 'EUR', 'include_in_total' => true,
+        ]);
+        $contract = RecurringIncome::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+            'description' => 'Salário', 'amount' => 800, 'day_of_month' => 26, 'is_active' => true,
+            'source' => 'emprego', 'frequency' => 'mensal',
+            'metadata' => ['start_date' => '2026-11-01'],
+        ]);
+        SalaryPayment::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'recurring_income_id' => $contract->id,
+            'bank_account_id' => $account->id, 'payment_month' => 12, 'payment_year' => 2026,
+            'net_received' => 800, 'status' => 'pending',
+        ]);
+        SalaryPayment::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'recurring_income_id' => $contract->id,
+            'bank_account_id' => $account->id, 'payment_month' => 11, 'payment_year' => 2026,
+            'net_received' => 100, 'bank_balance_amount' => 100, 'paid_at' => '2026-11-26', 'status' => 'paid',
+            'meal_allowance_destination' => 'bank', 'meal_allowance_bank_account_id' => $account->id,
+            'meal_allowance_bank_balance_amount' => 25,
+        ]);
+        $posted = Income::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+            'salary_recurring_income_id' => $contract->id, 'salary_income_type' => 'christmas_allowance',
+            'description' => 'Subsídio já lançado', 'amount' => 125, 'received_at' => '2026-12-02',
+        ]);
+        $posted->forceFill(['bank_balance_posted' => true])->save();
+        Income::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+            'description' => 'Receita registada', 'amount' => 20, 'received_at' => '2026-12-10',
+        ]);
+        Expense::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+            'category_id' => $category->id, 'description' => 'Despesa registada', 'amount' => 30, 'spent_at' => '2026-12-10',
+        ]);
+        $this->assertSame(490.0, $account->fresh()->current_balance);
+
+        $contract->update(['day_of_month' => 5]);
+        $otherAccount = BankAccount::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'name' => 'Outra conta',
+            'bank_name' => 'Outro banco', 'type' => 'corrente', 'balance' => 9999,
+            'currency' => 'EUR', 'include_in_total' => true,
+        ]);
+        SalaryPayment::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'recurring_income_id' => $contract->id,
+            'bank_account_id' => $otherAccount->id, 'payment_month' => 10, 'payment_year' => 2026,
+            'net_received' => 200, 'bank_balance_amount' => 200, 'paid_at' => '2026-10-26', 'status' => 'paid',
+            'meal_allowance_destination' => 'bank', 'meal_allowance_bank_account_id' => $account->id,
+            'meal_allowance_bank_balance_amount' => 5,
+        ]);
+        SalaryPayment::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'recurring_income_id' => $contract->id,
+            'bank_account_id' => $account->id, 'payment_month' => 9, 'payment_year' => 2026,
+            'net_received' => 55, 'meal_allowance' => 10, 'paid_at' => '2026-09-26', 'status' => 'paid',
+        ]);
+        SalaryPayment::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'recurring_income_id' => $contract->id,
+            'bank_account_id' => $account->id, 'payment_month' => 1, 'payment_year' => 2027,
+            'net_received' => 999, 'bank_balance_amount' => 999, 'paid_at' => '2027-01-26', 'status' => 'paid',
+        ]);
+        Income::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $otherAccount->id,
+            'description' => 'Outra receita', 'amount' => 100, 'received_at' => '2026-12-10',
+        ]);
+        foreach ([
+            ['from_account_id' => $otherAccount->id, 'to_account_id' => $account->id, 'description' => 'Transferência recebida', 'status' => 'completed', 'transferred_at' => '2026-12-04'],
+            ['from_account_id' => $account->id, 'to_account_id' => $otherAccount->id, 'description' => 'Transferência enviada', 'status' => 'completed', 'transferred_at' => '2026-12-05'],
+            ['from_account_id' => $account->id, 'to_account_id' => $otherAccount->id, 'description' => 'Transferência pendente', 'status' => 'pending', 'transferred_at' => '2026-12-06'],
+            ['from_account_id' => $account->id, 'to_account_id' => $otherAccount->id, 'description' => 'Transferência futura', 'status' => 'completed', 'transferred_at' => '2026-12-11'],
+        ] as $transfer) {
+            BankTransfer::create(array_merge([
+                'workspace_id' => $workspace->id, 'user_id' => $user->id, 'amount' => 12,
+            ], $transfer));
+        }
+        Income::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+            'description' => 'Receita futura', 'amount' => 70, 'received_at' => '2026-12-11',
+        ]);
+        Expense::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+            'category_id' => $category->id, 'description' => 'Despesa futura', 'amount' => 40, 'spent_at' => '2026-12-11',
+        ]);
+
+        $dashboard = Livewire::test(Dashboard::class);
+        $this->assertSame(490.0, $dashboard->viewData('dashboardBankCardBalance'));
+        $this->assertSame(20.0, $dashboard->viewData('dashboardBankCardIncome'));
+        $this->assertSame(30.0, $dashboard->viewData('dashboardBankCardExpense'));
+        $movements = $dashboard->viewData('dashboardBankCardMovements');
+        $this->assertSame(9, $movements->count());
+        $this->assertSame(100.0, $movements->firstWhere('title', 'Salário — Salário')['amount']);
+        $this->assertSame(25.0, $movements->firstWhere('title', 'Subsídio de alimentação — Salário')['amount']);
+        $this->assertTrue($movements->contains(fn ($movement) => $movement['title'] === 'Subsídio de alimentação — Salário' && $movement['amount'] === 5.0));
+        $this->assertTrue($movements->contains(fn ($movement) => $movement['title'] === 'Salário — Salário' && $movement['amount'] === 55.0 && str_contains($movement['detail'], 'lançamento no saldo não confirmado')));
+        $this->assertFalse($movements->contains(fn ($movement) => $movement['title'] === 'Salário — Salário' && in_array($movement['amount'], [200.0, 999.0], true)));
+        $this->assertSame('in', $movements->firstWhere('title', 'Transferência recebida')['direction']);
+        $this->assertSame('out', $movements->firstWhere('title', 'Transferência enviada')['direction']);
+        $this->assertSame('2026-12-10', $movements->first()['date']->toDateString());
+        $this->assertFalse($movements->contains('title', 'Receita futura'));
+        $this->assertFalse($movements->contains('title', 'Despesa futura'));
+        $this->assertFalse($movements->contains('title', 'Transferência pendente'));
+        $this->assertFalse($movements->contains('title', 'Transferência futura'));
+        $this->assertFalse($movements->contains('title', 'Outra receita'));
+        $dashboard->assertSee('Já incluída no saldo da conta')
+            ->assertDontSee('Salário líquido incluído')
+            ->set('dashboardSelectedMonth', '2026-11');
+        $this->assertSame(490.0, $dashboard->viewData('dashboardBankCardBalance'));
+        $this->assertSame(9, $dashboard->viewData('dashboardBankCardMovements')->count());
+    }
+
+    public function test_dashboard_bank_history_does_not_limit_the_number_of_movements(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-10 12:00:00'));
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $account = BankAccount::create([
+            'workspace_id' => $workspace->id, 'user_id' => $user->id, 'name' => 'Conta corrente',
+            'bank_name' => 'Santander', 'type' => 'corrente', 'balance' => 500,
+            'currency' => 'EUR', 'include_in_total' => true,
+        ]);
+        for ($i = 1; $i <= 31; $i++) {
+            Income::create([
+                'workspace_id' => $workspace->id, 'user_id' => $user->id, 'bank_account_id' => $account->id,
+                'description' => 'Receita '.$i, 'amount' => 1, 'received_at' => '2026-11-01',
+            ]);
+        }
+
+        $dashboard = Livewire::test(Dashboard::class);
+        $this->assertCount(31, $dashboard->viewData('dashboardBankCardMovements'));
+        $dashboard->assertSee('Receita 1');
+    }
+
+    public function test_dashboard_meal_card_matches_income_page_confirmed_loads_and_projection(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-06 12:00:00'));
+        [$user, $workspace] = $this->signInWithWorkspace();
+        $workspace->update(['type' => 'personal']);
+        $contract = RecurringIncome::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'description' => 'Contrato ativo',
+            'amount' => 1000, 'day_of_month' => 26, 'is_active' => true, 'source' => 'emprego', 'frequency' => 'mensal',
+            'metadata' => ['meal_allowance_destination' => 'meal_card', 'calculated_sa' => 230.12, 'start_date' => '2026-11-16'],
+        ]);
+        $ended = RecurringIncome::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id, 'description' => 'Contrato terminado',
+            'amount' => 900, 'day_of_month' => 26, 'is_active' => false, 'source' => 'emprego', 'frequency' => 'mensal',
+            'metadata' => ['contract_status' => 'ended', 'meal_allowance_destination' => 'bank', 'calculated_sa' => 100],
+        ]);
+        $payment = SalaryPayment::create([
+            'recurring_income_id' => $contract->id, 'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'payment_year' => 2026, 'payment_month' => 11, 'meal_allowance' => 120,
+            'meal_allowance_destination' => 'meal_card', 'paid_at' => '2026-11-26', 'status' => 'paid',
+        ]);
+        SalaryPayment::create([
+            'recurring_income_id' => $ended->id, 'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'payment_year' => 2026, 'payment_month' => 10, 'meal_allowance' => 80,
+            'meal_allowance_destination' => 'meal_card', 'paid_at' => '2026-10-26', 'status' => 'paid',
+        ]);
+        SalaryPayment::create([
+            'recurring_income_id' => $contract->id, 'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'payment_year' => 2026, 'payment_month' => 12, 'meal_allowance' => 209.20,
+            'meal_allowance_destination' => 'meal_card', 'status' => 'pending',
+        ]);
+        SalaryPayment::create([
+            'recurring_income_id' => $contract->id, 'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'payment_year' => 2026, 'payment_month' => 9, 'meal_allowance' => 50,
+            'meal_allowance_destination' => 'bank', 'paid_at' => '2026-09-26', 'status' => 'paid',
+        ]);
+
+        $income = Livewire::test(IncomeHub::class);
+        $dashboard = Livewire::test(Dashboard::class);
+        $this->assertSame(200.0, (float) $income->viewData('receivedMealAllowanceTotal'));
+        $this->assertSame((float) $income->viewData('receivedMealAllowanceTotal'), (float) $dashboard->viewData('dashboardReceivedMealAllowanceTotal'));
+        $this->assertSame((float) $income->viewData('projectedMealAllowanceTotal'), (float) $dashboard->viewData('dashboardConfiguredMealAllowance'));
+        $dashboard->assertSee('Carregado até à data')->assertSee('200,00')->assertSee('2 531,32 €');
+        $this->assertCount(2, $dashboard->viewData('dashboardReceivedMealCardPayments'));
+        $this->assertEmpty($dashboard->viewData('dashboardMealCardHistory')->where('type', 'payment'));
+
+        $dashboard->set('dashboardPeriodType', 'year')->set('dashboardSelectedYear', '2025');
+        $this->assertSame(200.0, (float) $dashboard->viewData('dashboardReceivedMealAllowanceTotal'));
+
+        $payment->update(['meal_allowance' => 150]);
+        $income->call('$refresh');
+        $dashboard->call('$refresh');
+        $this->assertSame(230.0, (float) $dashboard->viewData('dashboardReceivedMealAllowanceTotal'));
+        $this->assertSame((float) $income->viewData('receivedMealAllowanceTotal'), (float) $dashboard->viewData('dashboardReceivedMealAllowanceTotal'));
     }
 
     public function test_investment_summary_refreshes_available_prices_and_reports_partial_updates(): void

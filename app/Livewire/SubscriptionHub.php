@@ -11,6 +11,7 @@ use App\Models\SubscriptionPlan;
 use App\Services\SubscriptionCycleService;
 use Illuminate\Support\Carbon;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Stripe\StripeClient;
@@ -18,6 +19,9 @@ use Stripe\StripeClient;
 #[Layout('components.layouts.app')]
 class SubscriptionHub extends Component
 {
+    #[Locked]
+    public bool $mobileMode = false;
+
     public bool $dashboardMode = false;
 
     public $name;
@@ -97,6 +101,17 @@ class SubscriptionHub extends Component
         if (request()->boolean('open_extra')) {
             $this->openExtraModal();
         }
+        if (! $dashboardMode && ($id = request()->integer('edit_record')) > 0) {
+            $this->openRecentSubscription($id);
+        }
+    }
+
+    #[On('mobile-open-recent-subscription')]
+    public function openRecentSubscription(int $id): void
+    {
+        \App\Support\MobileRecord::find('subscription', $id);
+        $this->edit($id);
+        $this->dispatch('modal-show-subscription');
     }
 
     #[On('dashboard-subscription-create')]
@@ -106,6 +121,8 @@ class SubscriptionHub extends Component
         if (! $this->dashboardMode) {
             return;
         }
+
+        abort_if($this->mobileMode, 403);
 
         if (auth()->user()->isViewer()) {
             $this->dispatch('toast', variant: 'error', text: 'Apenas utilizadores com permissões de edição podem criar assinaturas.');
@@ -489,6 +506,8 @@ class SubscriptionHub extends Component
 
     public function save()
     {
+        abort_if(auth()->user()->isViewer(), 403);
+        abort_if($this->mobileMode && ! $this->editingId, 403);
         if ($this->transportPassMode) {
             $this->saveTransportPass();
             return;
@@ -547,7 +566,7 @@ class SubscriptionHub extends Component
         if ($this->editingId) {
             Subscription::where('workspace_id', auth()->user()->current_workspace_id)
                 ->where('user_id', auth()->id())
-                ->find($this->editingId)?->update($subscriptionData);
+                ->findOrFail($this->editingId)->update($subscriptionData);
             $msg = 'Assinatura atualizada!';
         } else {
             Subscription::create($subscriptionData);
@@ -560,6 +579,9 @@ class SubscriptionHub extends Component
         $this->reset(['name', 'amount', 'category_id', 'billing_day', 'bank_account_id', 'started_at', 'renewal_date', 'notes', 'notify_days_before', 'editingId']);
 
         $this->closeExtraModal();
+        if ($this->dashboardMode && ! $isCreating) {
+            $this->dispatch('dashboard-record-created');
+        }
 
         if ($this->dashboardMode && $isCreating) {
             $this->dispatch('dashboard-record-created');

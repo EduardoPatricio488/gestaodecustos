@@ -76,9 +76,16 @@
     </div>
 
     <div>
-        <label for="{{ $accountFields['balance'] }}" class="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">Saldo Atual *</label>
-        <input id="{{ $accountFields['balance'] }}" wire:model="{{ $accountFields['balance'] }}" type="number" step="0.01" min="-999999999" placeholder="Introduz o saldo atual" required
-               class="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2.5 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        @if($balanceReadOnly ?? false)
+            <label for="{{ $accountFields['balance'] }}" class="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">Saldo atual</label>
+            <input id="{{ $accountFields['balance'] }}" type="number" value="{{ number_format($currentBalance, 2, '.', '') }}" readonly aria-describedby="account-balance-help"
+                   class="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-800 px-3 py-2.5 text-sm text-zinc-600 dark:text-zinc-300">
+            <p id="account-balance-help" class="mt-1 text-[10px] text-zinc-500">O saldo é atualizado automaticamente e não pode ser alterado aqui.</p>
+        @else
+            <label for="{{ $accountFields['balance'] }}" class="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider mb-1.5">Saldo inicial *</label>
+            <input id="{{ $accountFields['balance'] }}" wire:model="{{ $accountFields['balance'] }}" type="number" step="0.01" min="-999999999" placeholder="Introduz o saldo inicial" required
+                   class="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 px-3 py-2.5 text-sm text-zinc-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        @endif
     </div>
 
     <div>

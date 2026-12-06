@@ -135,6 +135,9 @@
                         <button type="button" wire:click="closeExtraModal" aria-label="Fechar janela" class="rounded-full p-2 text-zinc-400 transition-all hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white"><flux:icon name="x-mark" class="size-5" /></button>
                     </div>
                     <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar p-4 sm:p-6 space-y-6">
+                        @if($dashboardMode && $editingId)
+                            @include('partials.mobile-record-site-link', ['type' => 'subscription', 'id' => $editingId])
+                        @endif
                         @include('livewire.partials.onboarding-validation-errors')
                         @php
                             $subscriptionLabelClass = 'text-[10px] font-black uppercase tracking-widest text-zinc-500 dark:text-zinc-400';

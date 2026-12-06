@@ -471,7 +471,7 @@
             this.open = false;
         }
     }"
-    x-on:modal-show-goal.window="show()"
+    x-on:modal-show-goal.window="freshMobileForm = false; show()"
     x-on:open-mobile-goal-create.window="if (freshMobileForm) { freshMobileForm = false; show() } else { $wire.openGoalModal() }"
 
     x-on:modal-close-goal.window="close()"
@@ -510,6 +510,9 @@
         >
 
             <form wire:submit.prevent="save" class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-6 space-y-7">
+                @if($mobileMode && $editingGoalId)
+                    @include('partials.mobile-record-site-link', ['type' => 'goal', 'id' => $editingGoalId])
+                @endif
 
                 {{-- HEADER --}}
                 <div class="space-y-3 text-center">

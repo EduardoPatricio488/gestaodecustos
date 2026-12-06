@@ -21,6 +21,7 @@
         [x-cloak] { display: none !important; }
     </style>
 
+    @unless($mobileRecentExpenseId)
     {{-- BARRA SUPERIOR: XP E FINANCE CONNECT --}}
     <div class="p-2 sm:p-4 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-[1.5rem] sm:rounded-[2.5rem] shadow-2xl overflow-hidden">
         <div class="flex flex-col sm:flex-row items-center justify-between w-full px-2 sm:px-4 gap-4">
@@ -77,6 +78,7 @@
         </div>
     </div>
 
+    @endunless
     @php
         $themes = [
             'carro' => ['color' => 'text-amber-500', 'label' => 'Logística de Veículo', 'budgetLabel' => 'Plafond de Manutenção'],
@@ -133,6 +135,7 @@
         class="space-y-6 sm:space-y-10 pb-24"
     >
 
+    @unless($mobileRecentExpenseId)
     {{-- ── HEADER PRINCIPAL ── --}}
     <div class="relative px-2">
         <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 sm:gap-8 relative z-10 pt-4 sm:pt-6">
@@ -1044,6 +1047,7 @@
 
 
 
+    @endunless
 {{-- ══════════════════════════════════════════════════════════════ --}}
     {{-- MODAL 3 — FORMULÁRIO DE REGISTO (ESTILO CLONADO DAS ASSINATURAS) --}}
     {{-- ══════════════════════════════════════════════════════════════ --}}
@@ -1063,6 +1067,8 @@
     {{-- Wrapper --}}
     <div x-show="formOpen" x-cloak
         @click.self="formOpen = false"
+        x-trap.inert.noscroll="formOpen"
+        role="dialog" aria-modal="true" aria-label="Formulário de despesa"
         class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
 
         {{-- Painel --}}
@@ -1098,6 +1104,9 @@
 
                 {{-- BODY (Scrollable) --}}
                 <div class="min-h-0 flex-1 overflow-y-auto custom-scrollbar p-5 sm:p-6 space-y-5">
+                    @if($mobileRecentExpenseId && $editingId)
+                        @include('partials.mobile-record-site-link', ['type' => 'expense', 'id' => $editingId])
+                    @endif
                     @if($errors->any())
                         <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
                             <p class="mb-2 font-black">Não foi possível confirmar a despesa:</p>
@@ -1109,7 +1118,7 @@
                         </div>
                     @endif
 
-                    @if(str_starts_with((string) $slug, 'transporte'))
+                    @if(! $mobileRecentExpenseId && str_starts_with((string) $slug, 'transporte'))
                         <div class="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-100 dark:bg-zinc-900 p-1">
                             <button type="button" @click="transportPassMode = false; $wire.set('transportPassMode', false)" :class="!transportPassMode ? 'bg-white dark:bg-zinc-800 text-sky-600 shadow-sm' : 'text-zinc-500'" class="h-11 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">Despesa</button>
                             <button type="button" @click="transportPassMode = true; $wire.set('transportPassMode', true)" :class="transportPassMode ? 'bg-white dark:bg-zinc-800 text-sky-600 shadow-sm' : 'text-zinc-500'" class="h-11 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all">Passe mensal</button>
@@ -1170,6 +1179,9 @@
                             <select wire:model.live="subcategory" class="w-full h-12 rounded-xl border-0 bg-zinc-50 px-4 text-sm font-bold dark:bg-zinc-900 dark:text-white">
                                 <option value="">Selecionar...</option>
                                 @foreach($subcategories as $sub)<option value="{{ $sub }}">{{ $sub }}</option>@endforeach
+                                @if($editingId && $subcategory === 'Outro' && ! in_array('Outro', $subcategories, true))
+                                    <option value="Outro">Outro</option>
+                                @endif
                             </select>
                         </label>
                         <div x-show="$wire.subcategory === 'Outro'" x-cloak x-transition>
@@ -1348,6 +1360,7 @@
         </div>
     @endif
 
+    @unless($mobileRecentExpenseId)
     {{-- ── RODAPÉ DE PROTOCOLO ── --}}
     <footer class="pt-16 pb-12 text-center opacity-40 mx-4 border-t border-zinc-100 dark:border-zinc-800 mt-10">
         <div class="flex flex-col items-center gap-3">
@@ -1393,6 +1406,7 @@
             });
         });
     </script>
+    @endunless
 
 </div>{{-- /FIM DO WRAPPER x-data root --}}
 </div>{{-- /FIM DO WRAPPER DE COR --}}

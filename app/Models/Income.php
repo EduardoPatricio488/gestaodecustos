@@ -28,6 +28,7 @@ class Income extends Model
         'service_unit_amount' => 'decimal:2',
         'service_quantity' => 'integer',
         'added_to_salary' => 'boolean',
+        'bank_balance_posted' => 'boolean',
     ];
 
     protected static function booted(): void
@@ -68,6 +69,16 @@ class Income extends Model
         static::created(function (Income $income): void {
             app(AutoSavingsService::class)->applyForIncome($income);
         });
+    }
+
+    public function scopeContributingToCurrentBalance($query)
+    {
+        return $query->where('bank_balance_posted', false)
+            ->where(function ($query): void {
+                $query->whereNull('salary_income_type')
+                    ->orWhereNotIn('salary_income_type', ['holiday_allowance', 'christmas_allowance'])
+                    ->orWhereDate('received_at', '<=', now()->toDateString());
+            });
     }
 
     public function user(): BelongsTo

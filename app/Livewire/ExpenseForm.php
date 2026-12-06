@@ -4,7 +4,9 @@ namespace App\Livewire;
 
 use App\Models\Category;
 use App\Models\Expense;
+use App\Support\MobileRecord;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -19,10 +21,12 @@ class ExpenseForm extends Component
 
     public string $spent_at = '';
 
+    #[Locked]
     public ?int $expenseId = null;
 
     public array $fieldValues = [];
 
+    #[Locked]
     public bool $dashboardMode = false;
 
     public bool $modalOpen = true;
@@ -42,9 +46,7 @@ class ExpenseForm extends Component
         }
 
         if ($id) {
-            $expense = Expense::where('workspace_id', auth()->user()->current_workspace_id)
-                ->where('id', $id)
-                ->firstOrFail();
+            $expense = MobileRecord::find('expense', $id);
 
             $this->expenseId = $expense->id;
             $this->amount = (string) $expense->amount;
@@ -65,6 +67,7 @@ class ExpenseForm extends Component
         }
 
         $this->resetValidation();
+        $this->expenseId = null;
         $this->amount = '';
         $this->description = '';
         $this->category_id = null;
@@ -84,6 +87,7 @@ class ExpenseForm extends Component
         abort_if(auth()->user()->isViewer(), 403);
 
         $this->resetValidation();
+        $this->expenseId = null;
         $this->amount = '';
         $this->description = '';
         $this->category_id = null;
@@ -92,6 +96,23 @@ class ExpenseForm extends Component
         $this->setCategory($categoryId);
         $this->modalOpen = true;
         $this->dispatch('dashboard-expense-category-form-opened');
+    }
+
+    #[On('mobile-open-recent-expense')]
+    public function openRecentExpense(int $id): void
+    {
+        abort_unless($this->dashboardMode, 404);
+        $expense = MobileRecord::find('expense', $id);
+        $this->resetValidation();
+        $this->expenseId = $expense->id;
+        $this->amount = (string) $expense->amount;
+        $this->description = (string) ($expense->description ?? '');
+        $this->category_id = $expense->category_id;
+        $this->spent_at = $expense->spent_at->format('Y-m-d');
+        $this->fieldValues = is_array($expense->metadata) ? $expense->metadata : [];
+        $this->syncFieldValues();
+        $this->modalOpen = true;
+        $this->dispatch($this->category_id ? 'dashboard-expense-category-form-opened' : 'dashboard-expense-modal-opened');
     }
 
     public function setCategory(int $categoryId): void
@@ -128,9 +149,13 @@ class ExpenseForm extends Component
         }
 
         $validated = $this->validate($rules);
-        $metadata = [];
+        $existingExpense = $this->expenseId
+            ? MobileRecord::find('expense', $this->expenseId)
+            : null;
+        $metadata = $existingExpense && is_array($existingExpense->metadata) ? $existingExpense->metadata : [];
 
         foreach ($category->fields as $field) {
+            unset($metadata[$field->key]);
             $value = $this->fieldValues[$field->key] ?? null;
             if ($value !== null && $value !== '') {
                 $metadata[$field->key] = $value;
@@ -149,10 +174,16 @@ class ExpenseForm extends Component
         ];
 
         if ($this->expenseId) {
-            Expense::where('workspace_id', $user->current_workspace_id)
-                ->whereKey($this->expenseId)
-                ->firstOrFail()
-                ->update($payload);
+            $existingExpense->update($payload);
+            if ($this->dashboardMode) {
+                $this->modalOpen = false;
+                $this->dispatch('dashboard-expense-modal-closed');
+                $this->dispatch('dashboard-record-created');
+                $this->dispatch('toast', variant: 'success', text: 'Despesa atualizada com sucesso.');
+                $this->expenseId = null;
+
+                return;
+            }
             session()->flash('ok', 'Despesa atualizada com sucesso.');
         } else {
             Expense::create($payload);
@@ -197,7 +228,12 @@ class ExpenseForm extends Component
     private function categoryQuery()
     {
         return Category::where('workspace_id', auth()->user()->current_workspace_id)
-            ->sidebarVisible();
+            ->where(function ($query): void {
+                $query->sidebarVisible();
+                if ($this->expenseId && $this->category_id) {
+                    $query->orWhereKey($this->category_id);
+                }
+            });
     }
 
     private function fieldRule($field): string

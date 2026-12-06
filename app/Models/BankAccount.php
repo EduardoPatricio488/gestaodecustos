@@ -75,7 +75,7 @@ class BankAccount extends Model
     public function getCurrentBalanceAttribute(): float
     {
         $incomes = $this->attributes['current_balance_income_total']
-            ?? (float) $this->incomes()->sum('amount');
+            ?? (float) $this->incomes()->contributingToCurrentBalance()->sum('amount');
         $expenses = $this->attributes['current_balance_expense_total']
             ?? (float) $this->expenses()->sum('amount');
         $recurringDue = $this->attributes['current_balance_recurring_due']
@@ -108,7 +108,11 @@ class BankAccount extends Model
         $year = now()->year;
 
         return $query
-            ->withSum('incomes as current_balance_income_total', 'amount')
+            ->withSum([
+                'incomes as current_balance_income_total' => function ($query): void {
+                    $query->contributingToCurrentBalance();
+                },
+            ], 'amount')
             ->withSum('expenses as current_balance_expense_total', 'amount')
             ->withSum([
                 'recurringIncomes as current_balance_recurring_due' => function ($q) use ($today, $month, $year) {

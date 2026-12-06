@@ -251,7 +251,7 @@
                             <span class="pill {{ $payment->status === 'paid' ? 'pill-paid' : 'pill-pending' }}">{{ $payment->status === 'paid' ? 'Pago' : ucfirst(str_replace('_', ' ', (string) $payment->status)) }}</span>
                             <div class="details">{{ $payment->is_automatic ? 'Automático' : 'Manual' }} · #{{ $payment->id }}</div>
                         </td>
-                        <td>{{ $payment->recurringIncome?->description ?? 'Contrato não disponível' }}</td>
+                        <td>{{ $payment->contractDescription() }}</td>
                         <td class="right">{{ number_format((float) $payment->salary_base_gross, 2, ',', '.') }}</td>
                         <td class="right">{{ number_format((float) $payment->allowances_duodecimos, 2, ',', '.') }}</td>
                         <td class="right">{{ number_format((float) $payment->other_complements, 2, ',', '.') }}</td>

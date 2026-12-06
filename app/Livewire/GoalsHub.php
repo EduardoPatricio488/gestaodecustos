@@ -5,14 +5,30 @@ namespace App\Livewire;
 use App\Models\AutoSavingsRule;
 use App\Models\Goal;
 use App\Models\GoalContribution;
+use App\Support\MobileRecord;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 #[Layout('components.layouts.app')]
 class GoalsHub extends Component
 {
+    public function mount(): void
+    {
+        if (! $this->mobileMode && ($id = request()->integer('edit_record')) > 0) {
+            $this->openRecentGoal($id);
+        }
+    }
+
+    #[On('mobile-open-recent-goal')]
+    public function openRecentGoal(int $id): void
+    {
+        MobileRecord::find('goal', $id);
+        $this->edit($id);
+    }
+
     public bool $mobileMode = false;
 
     // Formulário de Meta
@@ -46,6 +62,7 @@ class GoalsHub extends Component
      */
     public function save()
     {
+        abort_if(auth()->user()->isViewer(), 403);
         $this->validate([
             'name' => 'required|string|max:255',
             'target_amount' => 'required|numeric|min:1',
@@ -58,7 +75,9 @@ class GoalsHub extends Component
         $initialAmount = (float) $this->current_amount;
         $isCreating = $this->editingGoalId === null;
 
-        $goal = Goal::where('workspace_id', $workspaceId)->where('user_id', auth()->id())->find($this->editingGoalId);
+        $goal = $this->editingGoalId
+            ? Goal::where('workspace_id', $workspaceId)->where('user_id', auth()->id())->findOrFail($this->editingGoalId)
+            : null;
         if (! $goal) {
             $goal = new Goal();
             $goal->workspace_id = $workspaceId;
@@ -96,7 +115,7 @@ class GoalsHub extends Component
         // TOAST
         $this->dispatch('toast', variant: 'success', text: $user->xpToastText($isCreating ? 15 : 0, $isCreating ? 'meta criada' : 'meta atualizada'));
 
-        if ($isCreating) {
+        if ($isCreating || $this->mobileMode) {
             $this->dispatch('dashboard-record-created');
         }
 

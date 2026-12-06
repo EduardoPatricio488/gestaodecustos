@@ -53,7 +53,7 @@
                         <div class="flex min-w-0 items-center gap-3">
                             <div class="flex size-10 shrink-0 items-center justify-center rounded-xl sm:size-12" style="background: {{ $category->color ?? '#6366f1' }}; color: white"><flux:icon name="{{ $category->icon ?? 'tag' }}" class="size-5 sm:size-6" /></div>
                             <div class="min-w-0">
-                                <p class="break-words text-xs font-semibold text-brand-400">Nova despesa · {{ $category->name }}</p>
+                                <p class="break-words text-xs font-semibold text-brand-400">{{ $isEditing ? 'Editar despesa' : 'Nova despesa' }} · {{ $category->name }}</p>
                                 <h2 class="mt-1 text-lg font-bold leading-tight text-white sm:text-xl">Dados da despesa</h2>
                             </div>
                         </div>
@@ -65,6 +65,9 @@
                 </div>
 
                 <form wire:submit="save" class="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 sm:p-6">
+                    @if($dashboardMode && $expenseId)
+                        @include('partials.mobile-record-site-link', ['type' => 'expense', 'id' => $expenseId])
+                    @endif
                     {{-- CAMPOS BASE --}}
                     <section>
                         <div class="mb-4 flex items-center gap-3"><div class="rounded-lg bg-brand-500/10 p-2 text-brand-600"><flux:icon name="banknotes" class="size-4" /></div><h3 class="text-sm font-bold text-zinc-700 dark:text-zinc-300">Informação principal</h3></div>

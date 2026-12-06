@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\BankAccount;
 use Illuminate\Support\Facades\DB;
 use App\Models\Income;
+use App\Models\SalaryPayment;
 use App\Models\Subscription;
 use App\Models\SubscriptionPayment;
 use App\Models\BankTransfer;
@@ -781,6 +782,29 @@ class MovementsHub extends Component
                         'Valor' => number_format((float) $item->amount, 2, ',', '.').' '.($item->currency ?: 'EUR'),
                         'Data de recebimento' => $item->received_at?->format('d/m/Y'),
                         'Notas' => $item->notes,
+                    ],
+                ]));
+
+            $items = $items->concat($scope(SalaryPayment::query()->with(['recurringIncome', 'bankAccount']))
+                ->where('status', 'paid')
+                ->where(fn ($q) => $q->whereNull('paid_at')->orWhereDate('paid_at', '<=', now()->toDateString()))
+                ->get()->map(fn (SalaryPayment $payment) => [
+                    'key' => 'salary-payment-'.$payment->id, 'record_id' => $payment->id,
+                    'type' => 'income', 'type_label' => 'Salário',
+                    'record_url' => route('hub.incomes'),
+                    'title' => 'Salário — '.$payment->contractDescription(),
+                    'detail' => $payment->bankAccount?->name ?: 'Salário recebido',
+                    'date' => $payment->paid_at, 'amount' => $payment->salaryMovementAmount(),
+                    'direction' => 'in', 'status' => 'Recebido',
+                    'details' => [
+                        'Contrato' => $payment->contractDescription(),
+                        'Conta bancária' => $payment->bankAccount?->name,
+                        'Valor do salário' => number_format($payment->salaryMovementAmount(), 2, ',', '.').' €',
+                        'Origem do valor' => (float) $payment->bank_balance_amount > 0
+                            ? 'Valor creditado na conta'
+                            : 'Líquido registado; pode incluir subsídio de alimentação',
+                        'Data de recebimento' => $payment->paid_at?->format('d/m/Y'),
+                        'Notas' => $payment->notes,
                     ],
                 ]));
         }
