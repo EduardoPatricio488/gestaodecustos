@@ -22,7 +22,8 @@
         },
         async openRecord({ type, id }) {
             if (this.loading) return;
-            if (type !== 'expense' && $wire.loaded[type]) {
+            const key = ({ bank_account: 'bank-account', contract: 'income' })[type] || type;
+            if (type !== 'expense' && $wire.loaded[key]) {
                 $dispatch('mobile-open-recent-' + type, { id });
                 return;
             }
@@ -72,6 +73,14 @@
 
     @if($loaded['income'] ?? false)
         <livewire:income-hub :dashboard-mode="true" :mobile-mode="true" :key="'mobile-income'" />
+    @endif
+
+    @if($loaded['bank-account'] ?? false)
+        <livewire:banco-hub :mobile-mode="true" :key="'mobile-bank-account'" />
+    @endif
+
+    @if($loaded['debt'] ?? false)
+        <livewire:debt-hub :mobile-mode="true" :key="'mobile-debt'" />
     @endif
 
     @if($loaded['investment'] ?? false)

@@ -3,9 +3,10 @@
         tab: @entangle('activeTab'),
         privacyMode: localStorage.getItem('privacyMode') === 'true'
     }"
-    class="min-h-screen bg-zinc-50 dark:bg-zinc-950"
+    class="{{ $mobileMode ? '' : 'min-h-screen bg-zinc-50 dark:bg-zinc-950' }}"
 >
 
+@unless($mobileMode)
 {{-- ═══════════════════════════════════════════════════════════════
      CABEÇALHO
 ══════════════════════════════════════════════════════════════ --}}
@@ -1431,6 +1432,7 @@
 
 </div>{{-- /main content --}}
 
+@endunless
 {{-- ═══════════════════════════════════════════════════════════════
      MODAL UNIVERSAL
 ══════════════════════════════════════════════════════════════ --}}

@@ -1330,28 +1330,11 @@ class Dashboard extends Component
             ->first(['id', 'name', 'bank_name', 'iban', 'account_number', 'swift', 'holder_name', 'balance', 'color', 'opened_at', 'created_at',
                 'statement_available_balance', 'statement_balance_date', 'statement_balance_recorded_at', 'statement_base_balance', 'statement_income_watermark', 'statement_expense_watermark']);
 
-        $dashboardBankCardIncome = $dashboardBankCardAccount
-            ? (float) Income::where('workspace_id', $currentWs->id)
-                ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
-                ->where('bank_account_id', $dashboardBankCardAccount->id)
-                ->contributingToCurrentBalance()
-                ->whereDate('received_at', '<=', now()->toDateString())
-                ->sum('amount')
-            : 0.0;
-        $dashboardBankCardExpense = $dashboardBankCardAccount
-            ? (float) Expense::where('workspace_id', $currentWs->id)
-                ->when($currentWs->type === 'personal', fn ($q) => $q->where('user_id', $user->id))
-                ->where('bank_account_id', $dashboardBankCardAccount->id)
-                ->whereDate('spent_at', '<=', now()->toDateString())
-                ->sum('amount')
-            : 0.0;
-        $dashboardBankCardSnapshot = $dashboardBankCardAccount?->statementBalanceComponents();
-        $dashboardBankCardBase = (float) ($dashboardBankCardAccount?->balance ?? 0);
-        if ($dashboardBankCardSnapshot !== null) {
-            $dashboardBankCardBase = $dashboardBankCardSnapshot['base'];
-            $dashboardBankCardIncome = $dashboardBankCardSnapshot['incomes'];
-            $dashboardBankCardExpense = $dashboardBankCardSnapshot['expenses'];
-        }
+        $dashboardBankCardComponents = $dashboardBankCardAccount?->recordedBalanceComponents()
+            ?? ['base' => 0.0, 'incomes' => 0.0, 'expenses' => 0.0];
+        $dashboardBankCardBase = $dashboardBankCardComponents['base'];
+        $dashboardBankCardIncome = $dashboardBankCardComponents['incomes'];
+        $dashboardBankCardExpense = $dashboardBankCardComponents['expenses'];
         $dashboardBankCardBalance = round($dashboardBankCardBase + $dashboardBankCardIncome - $dashboardBankCardExpense, 2);
 
         $dashboardBankCardMovements = collect();

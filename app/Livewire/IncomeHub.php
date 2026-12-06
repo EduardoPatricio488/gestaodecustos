@@ -1210,6 +1210,9 @@ class IncomeHub extends Component
             $this->dispatch('modal-close-emprego');
         }
         $this->dispatch('toast', text: 'Contrato gravado com sucesso! ✅');
+        if ($this->mobileMode) {
+            $this->dispatch('dashboard-record-created');
+        }
 
         // 5. Reset aos campos
         $this->reset([
@@ -1778,6 +1781,13 @@ class IncomeHub extends Component
     public function openMobileExtraIncome(): void
     {
         $this->openExtraModal();
+    }
+
+    #[On('mobile-open-recent-contract')]
+    public function openMobileSummaryContract(int $id): void
+    {
+        \App\Support\MobileRecord::find('contract', $id);
+        $this->editFixed($id);
     }
 
     #[On('mobile-open-recent-income')]

@@ -1,5 +1,6 @@
 <div class="space-y-10 pb-24">
 
+    @unless($mobileMode)
     {{-- ══════════════════════════════════════════════════════════════ --}}
     {{-- 1. HEADER DE TESOURARIA --}}
     {{-- ══════════════════════════════════════════════════════════════ --}}
@@ -285,6 +286,7 @@
             </div>
         </div>
     </div>
+@endunless
 {{-- 5. MODAL: REGISTAR / EDITAR --}}
 <div
     x-data="{
@@ -446,6 +448,7 @@
     </div>
 </div>
 
+@unless($mobileMode)
 {{-- 6. MODAL: CONFIRMAR LIQUIDAÇÃO (BANCO OU DINHEIRO FÍSICO) --}}
 <div
     x-data="{
@@ -548,5 +551,6 @@
             © {{ date('Y') }} {{ config('app.name') }} · Protocolo de Controlo de Tesouraria e Terceiros
         </p>
     </footer>
+    @endunless
 
 </div>

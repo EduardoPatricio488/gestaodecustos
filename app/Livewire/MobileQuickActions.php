@@ -81,7 +81,12 @@ class MobileQuickActions extends Component
 
             return;
         }
-        $this->loaded[$type] = true;
+        $key = match ($type) {
+            'bank_account' => 'bank-account',
+            'contract' => 'income',
+            default => $type,
+        };
+        $this->loaded[$key] = true;
         $this->dispatch('mobile-open-recent-'.$type, id: $id);
     }
 

@@ -6,14 +6,32 @@ use App\Models\BankAccount;
 use App\Models\Debt;
 use App\Models\Expense;
 use App\Models\Income;
+use App\Support\MobileRecord;
 use Carbon\Carbon;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 #[Layout('components.layouts.app')]
 class DebtHub extends Component
 {
+    #[Locked]
+    public bool $mobileMode = false;
+
+    public function mount(bool $mobileMode = false): void
+    {
+        $this->mobileMode = $mobileMode;
+    }
+
+    #[On('mobile-open-recent-debt')]
+    public function openMobileDebt(int $id): void
+    {
+        abort_unless($this->mobileMode, 404);
+        $this->edit($id);
+    }
+
     // Propriedades do Formulário - Inicializadas para evitar erros de tipo
     public string $type = 'owe';
 
@@ -57,6 +75,7 @@ class DebtHub extends Component
 
     public function openCreateModal()
     {
+        abort_if($this->mobileMode, 403);
         $this->reset(['bank_account_id', 'person_name', 'amount', 'description', 'due_at', 'editingId']);
         $this->type = 'owe';
         $this->dispatch('open-debt-modal');
@@ -64,6 +83,10 @@ class DebtHub extends Component
 
     public function save(): void
     {
+        if ($this->mobileMode) {
+            abort_unless($this->editingId, 403);
+            MobileRecord::find('debt', $this->editingId);
+        }
         $this->validate([
             'bank_account_id' => 'required|integer|exists:bank_accounts,id',
             'person_name' => 'required|string|max:100',
@@ -102,11 +125,17 @@ class DebtHub extends Component
         }
 
         $this->dispatch('close-debt-modal');
+        if ($this->mobileMode) {
+            $this->dispatch('dashboard-record-created');
+        }
         $this->reset(['bank_account_id', 'person_name', 'amount', 'description', 'due_at', 'editingId']);
     }
 
     public function edit(int $id)
     {
+        if ($this->mobileMode) {
+            MobileRecord::find('debt', $id);
+        }
         $debt = Debt::where('workspace_id', auth()->user()->current_workspace_id)
             ->where('user_id', auth()->id())
             ->findOrFail($id);
@@ -124,6 +153,7 @@ class DebtHub extends Component
 
     public function openSettleModal(int $id)
     {
+        abort_if($this->mobileMode, 403);
         $debt = Debt::where('workspace_id', auth()->user()->current_workspace_id)->findOrFail($id);
 
         if ($debt->is_paid) {
@@ -140,6 +170,7 @@ class DebtHub extends Component
 
     public function confirmSettle(): void
     {
+        abort_if($this->mobileMode, 403);
         $debt = $this->settlingDebt();
 
         if (! $debt) {
@@ -196,6 +227,7 @@ class DebtHub extends Component
 
     public function reopenDebt(int $id)
     {
+        abort_if($this->mobileMode, 403);
         $debt = Debt::where('workspace_id', auth()->user()->current_workspace_id)->findOrFail($id);
 
         if (! $debt->is_paid) {
@@ -216,6 +248,7 @@ class DebtHub extends Component
 
     public function delete(int $id)
     {
+        abort_if($this->mobileMode, 403);
         Debt::where('workspace_id', auth()->user()->current_workspace_id)
             ->where('user_id', auth()->id())
             ->findOrFail($id)
@@ -242,6 +275,9 @@ class DebtHub extends Component
 
     public function render()
     {
+        if ($this->mobileMode) {
+            return view('livewire.debt-hub');
+        }
         $user = auth()->user();
         $wsId = $user->current_workspace_id;
         $isPersonalWorkspace = $user->currentWorkspace?->type === 'personal';

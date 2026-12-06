@@ -15,6 +15,7 @@ use App\Services\IbanProofService;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithFileUploads;
 use Livewire\WithPagination;
@@ -24,6 +25,8 @@ class BancoHub extends Component
 {
     use WithFileUploads, WithPagination;
 
+    #[Locked]
+    public bool $mobileMode = false;
     public string $activeTab = 'overview';
     public bool $showModal = false;
     public string $modalType = '';
@@ -108,8 +111,9 @@ class BancoHub extends Component
         };
     }
 
-    public function mount(): void
+    public function mount(bool $mobileMode = false): void
     {
+        $this->mobileMode = $mobileMode;
         $this->tr_date = now()->format('Y-m-d');
         $this->trs_expected_date = now()->addDays(3)->format('Y-m-d');
         $this->crd_due_date = now()->addDays(30)->format('Y-m-d');
@@ -117,6 +121,10 @@ class BancoHub extends Component
 
     public function openAccountModal(?int $id = null): void
     {
+        if ($this->mobileMode) {
+            abort_unless($id, 404);
+            \App\Support\MobileRecord::find('bank_account', $id);
+        }
         $this->resetForm();
         $this->accountEntryMode = 'manual';
         $this->modalType = 'account';
@@ -125,7 +133,12 @@ class BancoHub extends Component
             $this->editingId = $account->id;
             $this->acc_name = $account->name;
             $this->acc_type = $account->type;
-            $this->acc_current_balance = $account->current_balance;
+            if ($this->mobileMode) {
+                $parts = $account->recordedBalanceComponents();
+                $this->acc_current_balance = round($parts['base'] + $parts['incomes'] - $parts['expenses'], 2);
+            } else {
+                $this->acc_current_balance = $account->current_balance;
+            }
             $this->acc_currency = $account->currency ?? 'EUR';
             $this->acc_color = $account->color ?? '#6366f1';
             $this->acc_icon = $account->icon ?? 'building-library';
@@ -142,6 +155,13 @@ class BancoHub extends Component
             $this->acc_opened_at = $account->opened_at ? $account->opened_at->format('Y-m-d') : '';
         }
         $this->showModal = true;
+    }
+
+    #[On('mobile-open-recent-bank_account')]
+    public function openMobileAccount(int $id): void
+    {
+        abort_unless($this->mobileMode, 404);
+        $this->openAccountModal($id);
     }
 
     public function updatedIbanProof(): void
@@ -280,6 +300,10 @@ class BancoHub extends Component
 
     public function save(): void
     {
+        if ($this->mobileMode) {
+            abort_unless($this->modalType === 'account' && $this->editingId, 404);
+            \App\Support\MobileRecord::find('bank_account', $this->editingId);
+        }
         $this->authorizeBankMutation();
         $this->validate($this->rules(), [
             'acc_balance.prohibited' => 'O saldo atual não pode ser alterado.',
@@ -314,6 +338,9 @@ class BancoHub extends Component
             $user->awardXp(15, 'registo bancário criado');
         }
         $this->dispatch('toast', variant: 'success', text: 'Registo bancário guardado com sucesso!');
+        if ($this->mobileMode) {
+            $this->dispatch('dashboard-record-created');
+        }
         $this->resetForm();
     }
 
@@ -501,6 +528,9 @@ class BancoHub extends Component
 
     public function render()
     {
+        if ($this->mobileMode) {
+            return view('livewire.banco-hub');
+        }
         $user = auth()->user();
         $wsId = $user->current_workspace_id;
         $service = new BancoService($wsId, $user->id);

@@ -138,6 +138,31 @@ class BankAccount extends Model
         ];
     }
 
+    public function recordedBalanceComponents(): array
+    {
+        $snapshot = $this->statementBalanceComponents();
+        if ($snapshot !== null) {
+            return $snapshot;
+        }
+
+        return [
+            'base' => (float) $this->balance,
+            'incomes' => array_key_exists('recorded_income_total', $this->attributes)
+                ? (float) $this->attributes['recorded_income_total']
+                : (float) $this->incomes()->contributingToCurrentBalance()->whereDate('received_at', '<=', now()->toDateString())->sum('amount'),
+            'expenses' => array_key_exists('recorded_expense_total', $this->attributes)
+                ? (float) $this->attributes['recorded_expense_total']
+                : (float) $this->expenses()->whereDate('spent_at', '<=', now()->toDateString())->sum('amount'),
+        ];
+    }
+
+    public function scopeWithRecordedBalanceTotals($query)
+    {
+        return $query
+            ->withSum(['incomes as recorded_income_total' => fn ($q) => $q->contributingToCurrentBalance()->whereDate('received_at', '<=', now()->toDateString())], 'amount')
+            ->withSum(['expenses as recorded_expense_total' => fn ($q) => $q->whereDate('spent_at', '<=', now()->toDateString())], 'amount');
+    }
+
     public function expenseAffectsCurrentBalance(?Expense $expense, string $date): bool
     {
         if ($this->statement_available_balance === null) {

@@ -95,7 +95,7 @@
         $cardClass = 'flex min-h-24 min-w-0 flex-col items-start gap-2 rounded-2xl border border-zinc-200 bg-white p-3 text-left shadow-sm transition active:scale-[.98] hover:border-emerald-500 dark:border-zinc-800 dark:bg-zinc-900 sm:flex-row sm:items-center sm:gap-3 sm:p-4';
     @endphp
 
-    <main class="mobile-main mx-auto w-full max-w-2xl space-y-5">
+    <main class="mobile-main mx-auto w-full max-w-2xl space-y-5" x-data="{ tab: 'quick' }">
         <header class="relative flex min-w-0 items-center justify-between gap-3 rounded-3xl bg-zinc-950 px-4 py-4 text-white dark:border dark:border-zinc-800 sm:px-6">
             <div class="min-w-0">
                 <p class="text-sm font-semibold text-emerald-300">{{ config('app.name', 'Finance Pro AI') }}</p>
@@ -126,6 +126,12 @@
             </div>
         </header>
 
+        <nav class="grid grid-cols-2 gap-2 rounded-2xl bg-zinc-200 p-1 dark:bg-zinc-800" aria-label="Navegação móvel">
+            <button type="button" x-on:click="tab = 'quick'" x-bind:aria-current="tab === 'quick' ? 'page' : null" x-bind:class="tab === 'quick' ? 'bg-white shadow-sm dark:bg-zinc-700' : ''" class="min-h-11 rounded-xl px-3 py-2 text-sm font-bold">Registo rápido</button>
+            <button type="button" x-on:click="tab = 'summary'; $dispatch('mobile-summary-requested')" x-bind:aria-current="tab === 'summary' ? 'page' : null" x-bind:class="tab === 'summary' ? 'bg-white shadow-sm dark:bg-zinc-700' : ''" class="min-h-11 rounded-xl px-3 py-2 text-sm font-bold">Resumo da conta</button>
+        </nav>
+
+        <div x-show="tab === 'quick'" class="space-y-5">
         <section class="space-y-2" aria-labelledby="mobile-shortcuts-title">
             <div class="flex flex-wrap items-center justify-between gap-1">
                 <h2 id="mobile-shortcuts-title" class="text-lg font-bold">Atalhos</h2>
@@ -174,6 +180,11 @@
         </section>
 
         <livewire:mobile-recent-records />
+        </div>
+
+        <div x-cloak x-show="tab === 'summary'">
+            <livewire:mobile-account-summary />
+        </div>
     </main>
 
     <dialog
