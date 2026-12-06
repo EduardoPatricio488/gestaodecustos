@@ -1,5 +1,7 @@
 <div class="dashboard-page space-y-8 pb-10">
-    @php($dashboardViewStartedAt = microtime(true))
+    @php
+        $dashboardViewStartedAt = microtime(true);
+    @endphp
     {{-- CSS dentro da root div para evitar o erro de Multiple Root Elements --}}
     <style>
         .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -190,15 +192,6 @@
                     <div class="flex flex-col">
                         <span class="text-[9px] font-black text-zinc-400 uppercase tracking-wider leading-none">{{ $symbol }}</span>
                         <span class="text-sm font-black dark:text-white tabular-nums leading-tight mt-0.5">{{ number_format($data['price'], $data['price'] < 10 ? 3 : ($data['price'] < 100 ? 2 : 0), ',', ' ') }}€</span>
-                        @php
-                            $dashboardViewDurationMs = (int) round((microtime(true) - $dashboardViewStartedAt) * 1000);
-                            if ($dashboardViewDurationMs >= 3000) {
-                                \Illuminate\Support\Facades\Log::warning('Dashboard slow stage', [
-                                    'stage' => 'dashboard_view',
-                                    'duration_ms' => $dashboardViewDurationMs,
-                                ]);
-                            }
-                        @endphp
                     </div>
                     <span class="text-[10px] font-bold {{ $data['change'] >= 0 ? 'text-emerald-500' : 'text-red-500' }} ml-1">
                         {{ $data['change'] >= 0 ? '▲' : '▼' }}{{ abs(round($data['change'], 1)) }}%
@@ -2178,4 +2171,13 @@
             </div>
         </div>
     </div>
+    @php
+        $dashboardViewDurationMs = (int) round((microtime(true) - $dashboardViewStartedAt) * 1000);
+        if ($dashboardViewDurationMs >= 3000) {
+            \Illuminate\Support\Facades\Log::warning('Dashboard slow stage', [
+                'stage' => 'dashboard_view',
+                'duration_ms' => $dashboardViewDurationMs,
+            ]);
+        }
+    @endphp
 </div>

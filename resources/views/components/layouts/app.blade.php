@@ -1,4 +1,6 @@
-@php($dashboardLayoutStartedAt = microtime(true))
+@php
+    $dashboardLayoutStartedAt = microtime(true);
+@endphp
 <!DOCTYPE html>
 <html lang="pt">
 <head>
