@@ -183,12 +183,21 @@
             $appVersion = is_file($versionFile) ? trim(file_get_contents($versionFile)) : '';
         @endphp
         <div data-mobile-update data-version="{{ $appVersion }}" data-version-url="{{ asset('build/version.txt') }}" hidden role="status" class="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950 shadow-sm dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="min-w-0">
-                    <p class="text-sm font-bold">Nova versão disponível</p>
-                    <p class="mt-1 text-xs">Atualiza o site para veres as novidades.</p>
+            <div class="flex items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <p data-mobile-update-title class="text-sm font-bold">Nova versão disponível</p>
+                    <p data-mobile-update-message class="mt-1 text-xs">Atualiza o site para veres as novidades.</p>
                 </div>
-                <button type="button" data-mobile-update-reload class="min-h-11 rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white transition hover:bg-emerald-800">Atualizar site</button>
+                <button type="button" data-mobile-update-reload class="min-h-11 shrink-0 rounded-xl bg-emerald-700 px-3 text-xs font-bold text-white transition hover:bg-emerald-800 sm:px-4 sm:text-sm">Atualizar site</button>
+            </div>
+            <div data-mobile-update-progress hidden class="mt-3">
+                <div class="mb-1 flex justify-between text-xs font-semibold">
+                    <span>Etapas da atualização</span>
+                    <span data-mobile-update-percent>0%</span>
+                </div>
+                <div data-mobile-update-bar role="progressbar" aria-label="Etapas da atualização" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="h-2 overflow-hidden rounded-full bg-emerald-200 dark:bg-emerald-900">
+                    <div data-mobile-update-fill class="h-full rounded-full bg-emerald-600 transition-all" style="width: 0%"></div>
+                </div>
             </div>
         </div>
 
