@@ -1220,6 +1220,33 @@ class PersonalCalendarMealAllowanceTest extends TestCase
             ->assertDispatched('calendar-risk-refresh');
     }
 
+    public function test_desktop_calendar_loads_creation_forms_and_transfer_editor_only_when_requested(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-12 17:00:00'));
+        $user = User::factory()->create();
+        $workspace = Workspace::factory()->create(['owner_id' => $user->id]);
+        $user->forceFill(['current_workspace_id' => $workspace->id])->save();
+        $this->actingAs($user);
+        $transfer = BankTransfer::create([
+            'user_id' => $user->id, 'workspace_id' => $workspace->id,
+            'recipient' => 'Teste', 'direction' => 'out', 'amount' => 25,
+            'currency' => 'EUR', 'status' => 'completed', 'transferred_at' => '2026-11-13',
+        ]);
+
+        Livewire::test(PersonalCalendar::class)
+            ->assertDontSee('wire:name="income-hub"', false)
+            ->assertDontSee('wire:name="bank-transactions-hub"', false)
+            ->call('loadCalendarAction', 'income', '2026-11-13')
+            ->assertDispatched('dashboard-income-create', date: '2026-11-13')
+            ->assertSee('wire:name="income-hub"', false)
+            ->assertDontSee('wire:name="bank-transactions-hub"', false)
+            ->call('openDayDetail', '2026-11-13')
+            ->call('editBankTransfer', $transfer->id)
+            ->assertDispatched('calendar-bank-transfer-edit', transferId: $transfer->id)
+            ->assertSee('wire:name="bank-transactions-hub"', false)
+            ->call('loadCalendarAction', 'invalid', '2026-11-13')->assertNotFound();
+    }
+
     public function test_monthly_forecast_includes_future_income_and_all_known_outflows(): void
     {
         $this->travelTo(Carbon::parse('2026-11-12 17:00:00'));

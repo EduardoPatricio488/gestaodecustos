@@ -19,7 +19,7 @@
         calendarActions: @js(\App\Livewire\PersonalCalendar::CALENDAR_ACTIONS),
         async openCalendarAction(action) {
             const [key, event] = this.calendarActions[action];
-            if (!this.$wire.mobileCalendar || this.$wire.calendarActionsLoaded[key]) {
+            if (this.$wire.calendarActionsLoaded[key]) {
                 Livewire.dispatch(event, { date: this.selectedDate });
                 return;
             }
@@ -510,20 +510,20 @@
     </div>
 
     <div class="contents">
-        @if(! $mobileCalendar || ($calendarActionsLoaded['expense'] ?? false))
+        @if($calendarActionsLoaded['expense'] ?? false)
             <livewire:expenses :dashboard-mode="true" />
             <livewire:expense-form :dashboard-mode="true" />
         @endif
-        @if(! $mobileCalendar || ($calendarActionsLoaded['income'] ?? false))
+        @if($calendarActionsLoaded['income'] ?? false)
             <livewire:income-hub :dashboard-mode="true" />
         @endif
-        @if(! $mobileCalendar || ($calendarActionsLoaded['subscription'] ?? false))
+        @if($calendarActionsLoaded['subscription'] ?? false)
             <livewire:subscription-hub :dashboard-mode="true" />
         @endif
-        @if(! $mobileCalendar || ($calendarActionsLoaded['transfer'] ?? false))
+        @if($calendarActionsLoaded['transfer'] ?? false)
             <livewire:bank-transactions-hub :dashboard-mode="true" />
         @endif
-        @if(! $mobileCalendar || ($calendarActionsLoaded['reminder'] ?? false))
+        @if($calendarActionsLoaded['reminder'] ?? false)
             <livewire:hub.reminders-hub :dashboard-mode="true" />
         @endif
     </div>

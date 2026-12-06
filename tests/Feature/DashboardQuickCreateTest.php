@@ -85,19 +85,30 @@ class DashboardQuickCreateTest extends TestCase
         $this->assertSame(2, $columnChecks);
     }
 
-    public function test_dashboard_prepares_quick_create_after_initial_render(): void
+    public function test_dashboard_loads_only_the_requested_quick_create_form(): void
     {
         $this->signInWithWorkspace();
 
-        Livewire::test(Dashboard::class)
-            ->assertSet('quickCreateReady', false)
-            ->assertSee('A preparar criação de registos')
-            ->call('loadQuickCreate')
-            ->assertSet('quickCreateReady', true)
+        $dashboard = Livewire::test(Dashboard::class)
+            ->assertSet('quickCreateLoaded', [])
+            ->assertDontSeeHtml('wire:init="loadQuickCreate"')
+            ->assertDontSee('wire:name="expenses"', false)
+            ->assertDontSee('wire:name="income-hub"', false)
+            ->call('loadQuickCreate', 'expense')
+            ->assertDispatched('open-expense-category-picker')
             ->assertSeeLivewire('expenses')
             ->assertSeeLivewire('expense-form')
+            ->assertDontSee('wire:name="income-hub"', false)
+            ->assertDontSee('wire:name="subscription-hub"', false);
+
+        $dashboard->call('loadQuickCreate', 'income')
+            ->assertDispatched('dashboard-income-create')
+            ->assertSeeLivewire('income-hub')
+            ->assertDontSee('wire:name="subscription-hub"', false)
+            ->call('loadQuickCreate', 'subscription')
+            ->assertDispatched('dashboard-subscription-create')
             ->assertSeeLivewire('subscription-hub')
-            ->assertSeeLivewire('income-hub');
+            ->call('loadQuickCreate', 'invalid')->assertNotFound();
     }
 
     public function test_dashboard_loads_news_after_initial_render(): void

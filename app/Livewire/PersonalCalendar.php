@@ -126,7 +126,7 @@ class PersonalCalendar extends Component
 
     public function loadCalendarAction(string $action, string $date): void
     {
-        abort_unless($this->mobileCalendar && isset(self::CALENDAR_ACTIONS[$action]), 404);
+        abort_unless(isset(self::CALENDAR_ACTIONS[$action]), 404);
         abort_if(auth()->user()->isViewer(), 403);
         Validator::make(['date' => $date], ['date' => ['required', 'date_format:Y-m-d']])->validate();
 
@@ -166,9 +166,7 @@ class PersonalCalendar extends Component
         }
 
         $this->closeDayDetail();
-        if ($this->mobileCalendar) {
-            $this->calendarActionsLoaded['transfer'] = true;
-        }
+        $this->calendarActionsLoaded['transfer'] = true;
         $this->dispatch('calendar-bank-transfer-edit', transferId: $transferId);
         $this->eventEditForm = [];
         $this->mealAllowanceForms = [];

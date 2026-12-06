@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -46,16 +47,25 @@ class Dashboard extends Component
 {
     public bool $newsReady = false;
 
-    public bool $quickCreateReady = false;
+    #[Locked]
+    public array $quickCreateLoaded = [];
+
+    private const QUICK_CREATE_ACTIONS = [
+        'expense' => 'open-expense-category-picker',
+        'income' => 'dashboard-income-create',
+        'subscription' => 'dashboard-subscription-create',
+    ];
 
     public function loadNews(): void
     {
         $this->newsReady = true;
     }
 
-    public function loadQuickCreate(): void
+    public function loadQuickCreate(string $action): void
     {
-        $this->quickCreateReady = true;
+        abort_unless(isset(self::QUICK_CREATE_ACTIONS[$action]), 404);
+        $this->quickCreateLoaded[$action] = true;
+        $this->dispatch(self::QUICK_CREATE_ACTIONS[$action]);
     }
 
     public bool $refreshingInvestmentPrices = false;
