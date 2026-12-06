@@ -5,6 +5,49 @@
 
 const cacheName = 'finance-pro-v7';
 const OFFLINE_URL = '/offline.html';
+const STARTUP_PARAM = '__fp_opening';
+const startupPage = `<!doctype html>
+<html lang="pt-PT">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#070b13">
+    <title>A preparar a tua conta</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { margin: 0; min-height: 100%; background: #070b13; color: white; }
+        body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; font-family: system-ui, sans-serif; background: radial-gradient(circle at 50% 45%, rgba(16,185,129,.18), transparent 38%), #070b13; }
+        main { display: flex; flex-direction: column; align-items: center; }
+        .wheel { position: relative; display: grid; place-items: center; width: 112px; height: 112px; border: 1px solid rgba(52,211,153,.2); border-radius: 50%; }
+        .wheel::before, .wheel::after { content: ''; position: absolute; border: 2px solid transparent; border-radius: 50%; animation: spin 1.2s linear infinite; }
+        .wheel::before { inset: 7px; border-top-color: #6ee7b7; }
+        .wheel::after { inset: 19px; border-bottom-color: #67e8f9; animation: spin 1.6s linear infinite reverse; }
+        .icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 16px; background: rgba(52,211,153,.15); color: #6ee7b7; }
+        .brand { margin: 32px 0 0; color: #6ee7b7; font-size: 12px; font-weight: 900; letter-spacing: .35em; text-transform: uppercase; }
+        h1 { margin: 12px 0 0; font-size: 24px; letter-spacing: -.025em; }
+        p.copy { max-width: 320px; margin: 8px 0 0; color: #a1a1aa; font-size: 14px; line-height: 1.6; }
+        .progress { width: 192px; height: 4px; overflow: hidden; margin-top: 32px; border-radius: 999px; background: rgba(255,255,255,.1); }
+        .progress span { display: block; width: 33%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #34d399, #67e8f9); animation: progress 1.2s ease-in-out infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes progress { from { transform: translateX(-110%); } to { transform: translateX(410%); } }
+        @media (prefers-reduced-motion: reduce) { .wheel::before, .wheel::after, .progress span { animation: none; } }
+    </style>
+</head>
+<body>
+    <main role="status" aria-live="polite">
+        <div class="wheel" aria-hidden="true"><div class="icon"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 18V9h4v9M10 18V5h4v13M16 18V2h4v16" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        <p class="brand">Finance Pro AI</p>
+        <h1>A preparar a tua conta</h1>
+        <p class="copy">Estamos a carregar os teus dados e a preparar o teu espaço de trabalho.</p>
+        <div class="progress" aria-hidden="true"><span></span></div>
+    </main>
+    <script>
+        const destination = new URL(window.location.href);
+        destination.searchParams.set('${STARTUP_PARAM}', '1');
+        requestAnimationFrame(() => requestAnimationFrame(() => window.location.replace(destination.href)));
+    </script>
+</body>
+</html>`;
 
 const staticAssets = [
     OFFLINE_URL,
@@ -50,6 +93,16 @@ self.addEventListener('fetch', event => {
 
     // Nunca servir HTML antigo na abertura da aplicação instalada.
     if (request.mode === 'navigate') {
+        if ((url.pathname === '/abrir-app' || url.pathname === '/mobile') && url.searchParams.get(STARTUP_PARAM) !== '1') {
+            event.respondWith(new Response(startupPage, {
+                headers: {
+                    'Content-Type': 'text/html; charset=utf-8',
+                    'Cache-Control': 'no-store',
+                    'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'",
+                },
+            }));
+            return;
+        }
         event.respondWith((async () => {
             try {
                 return await fetch(new Request(request, { cache: 'no-store' }));
